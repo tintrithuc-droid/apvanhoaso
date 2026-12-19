@@ -91,8 +91,8 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
       const cu = (await c.query(`SELECT ${COT_HO_SO_AP} FROM ap WHERE id = $1 FOR UPDATE`, [req.params.id])).rows[0];
       if (!cu) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy ấp');
       await c.query(`UPDATE ap SET ten = $2, thu_tu = $3, gioi_thieu = $4, so_ho = $5, so_dan = $6, dia_chi_nvh = $7,
-        vi_do = $8, kinh_do = $9, anh_bia = $10 WHERE id = $1`,
-        [cu.id, b.ten, b.thu_tu, b.gioi_thieu, b.so_ho, b.so_dan, b.dia_chi_nvh, b.vi_do, b.kinh_do, b.anh_bia]);
+        vi_do = $8, kinh_do = $9, anh_bia = $10, du_lieu_mau = du_lieu_mau AND $11::text LIKE 'du-lieu-mau:%' WHERE id = $1`,
+        [cu.id, b.ten, b.thu_tu, b.gioi_thieu, b.so_ho, b.so_dan, b.dia_chi_nvh, b.vi_do, b.kinh_do, b.anh_bia, nd.id]);
       const sau = (await c.query(`SELECT ${COT_HO_SO_AP} FROM ap WHERE id = $1`, [cu.id])).rows[0];
       await ghiNhatKy(c, nd.id, 'sua_ap', `ap:${cu.id}`, cu, sau);
       return sau;
@@ -205,9 +205,10 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
     // Điểm gắn kèm phải tồn tại và, với cán bộ ấp, thuộc ấp của sản phẩm. Cùng một thông báo cho mọi trường hợp để không dò được id.
     kiemGhi: async (c, nd, b) => {
       if (b.diem_id == null) return;
-      const { rows } = await c.query<{ ap_id: number | null }>('SELECT ap_id FROM diem WHERE id = $1', [b.diem_id]);
+      const { rows } = await c.query<{ ap_id: number | null; trang_thai: string }>('SELECT ap_id, trang_thai FROM diem WHERE id = $1', [b.diem_id]);
       const d = rows[0];
-      if (!d || (!laNguoiDuyet(nd) && d.ap_id !== b.ap_id)) {
+      // Cán bộ ấp: điểm của ấp mình, hoặc điểm chung toàn xã đã đăng.
+      if (!d || (!laNguoiDuyet(nd) && d.ap_id !== b.ap_id && !(d.ap_id === null && d.trang_thai === 'da_duyet'))) {
         throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Điểm gắn kèm không hợp lệ hoặc không thuộc ấp của sản phẩm');
       }
     },
@@ -243,7 +244,8 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
         await c.query('INSERT INTO sach_trang (noi_dung_id, so_trang, tieu_de, noi_dung, anh, chu_thich) VALUES ($1, $2, $3, $4, $5, $6)',
           [s.id, i + 1, tr.tieu_de, tr.noi_dung, tr.anh ?? null, tr.chu_thich ?? '']);
       }
-      await c.query('UPDATE noi_dung SET nguoi_sua_cuoi = $2, ngay_sua = now() WHERE id = $1', [s.id, nd.id]);
+      await c.query(`UPDATE noi_dung SET nguoi_sua_cuoi = $2, ngay_sua = now(), du_lieu_mau = du_lieu_mau AND $2::text LIKE 'du-lieu-mau:%'
+        WHERE id = $1`, [s.id, nd.id]);
       await ghiNhatKy(c, nd.id, 'sua_trang', `noi_dung:${s.id}`, truoc, { so_trang: req.body.length });
       return { so_trang: req.body.length };
     });

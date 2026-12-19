@@ -154,6 +154,16 @@ describe('xóa dữ liệu mẫu trên hệ thống mới', () => {
         lich_dang: null, lich_go: null, ngon_ngu: 'vi', ai_ho_tro: false, anh_bia: null, nguon: nhap.nguon } });
     expect(sua.statusCode).toBe(200);
     expect(JSON.parse(sua.body).du_lieu_mau).toBe(false);
-    expect(await xoaDuLieuMau(mt2.pool)).toMatch(/Đã xóa 10 nội dung/);
+    // Tài khoản mẫu được gắn lại ấp sau khi nạp lại.
+    const tk = (await mt2.pool.query(`SELECT count(*)::int AS n FROM nguoi_dung WHERE id LIKE 'du-lieu-mau:%' AND ap_id IS NOT NULL`)).rows[0];
+    expect(tk.n).toBeGreaterThan(0);
+    // Sửa trang của một sách mẫu cũng biến sách thành dữ liệu thật.
+    const sach = (await mt2.pool.query(`SELECT id FROM noi_dung WHERE loai = 'sach' AND du_lieu_mau AND trang_thai = 'da_duyet' LIMIT 1`)).rows[0];
+    await mt2.pool.query(`UPDATE noi_dung SET trang_thai = 'go' WHERE id = $1`, [sach.id]);
+    const tr = await mt2.app.inject({ method: 'PUT', url: `/api/v1/quan-tri/noi-dung/${sach.id}/trang`, headers: { authorization: `Bearer ${xa}` },
+      payload: [{ tieu_de: 'Bìa', noi_dung: 'Biên tập thật', anh: null, chu_thich: '' }] });
+    expect(tr.statusCode).toBe(200);
+    expect(await xoaDuLieuMau(mt2.pool)).toMatch(/Đã xóa 9 nội dung/);
+    expect((await mt2.pool.query('SELECT count(*)::int AS n FROM sach_trang WHERE noi_dung_id = $1', [sach.id])).rows[0].n).toBe(1);
   });
 });

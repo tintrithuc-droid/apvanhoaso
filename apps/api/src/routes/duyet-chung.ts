@@ -59,12 +59,14 @@ export interface TaiNguyen {
   kiemGhi?: (c: pg.PoolClient, nd: NguoiDungPhamVi, b: Record<string, unknown>) => Promise<void>;
 }
 
-/** Bỏ khoảng trắng thừa ở mọi ô chữ; tên, tiêu đề, chủ thể không được chỉ toàn khoảng trắng. */
+/** Ô một dòng: bỏ khoảng trắng hai đầu. Ô nhiều dòng (thân bài, mô tả) giữ nguyên để không mất định dạng. */
+const MOT_DONG = ['tieu_de', 'ten', 'chu_the', 'tom_tat', 'nguon', 'lien_he', 'dia_chi', 'gio_mo_cua', 'mua_vu', 'gia_tham_khao'];
+const TOI_THIEU: Record<string, number> = { tieu_de: 3, ten: 3, chu_the: 2 };
 function chuanHoa(b: Record<string, unknown>) {
-  for (const [k, v] of Object.entries(b)) if (typeof v === 'string') b[k] = v.trim();
-  for (const k of ['tieu_de', 'ten', 'chu_the']) {
+  for (const k of MOT_DONG) { const v = b[k]; if (typeof v === 'string') b[k] = v.trim(); }
+  for (const [k, n] of Object.entries(TOI_THIEU)) {
     const v = b[k];
-    if (typeof v === 'string' && v.length < 2) throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Tên hoặc tiêu đề không được để trống');
+    if (typeof v === 'string' && v.length < n) throw new LoiApi(400, 'du_lieu_khong_hop_le', `Tên hoặc tiêu đề cần tối thiểu ${n} ký tự, không tính khoảng trắng`);
   }
 }
 

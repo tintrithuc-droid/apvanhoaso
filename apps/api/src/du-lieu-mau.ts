@@ -38,7 +38,7 @@ export async function napDuLieuMau(pool: pg.Pool, tep = TEP): Promise<string> {
     const ap = (ma: string | null | undefined) => (ma ? apId.get(ma) ?? null : null);
     const nguoi = (k?: string) => du.nguoi_mau[k ?? 'he-thong']!.id;
     for (const n of Object.values(du.nguoi_mau)) {
-      await c.query(`INSERT INTO nguoi_dung (id, ho_ten, vai_tro, ap_id) VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO NOTHING`,
+      await c.query(`INSERT INTO nguoi_dung (id, ho_ten, vai_tro, ap_id) VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO UPDATE SET ap_id = EXCLUDED.ap_id`,
         [n.id, n.ho_ten, n.vai_tro, ap(n.ap)]);
     }
     const duyet = (tt: string) => (tt === 'da_duyet' ? nguoi('bien-tap') : tt === 'tra_lai' ? nguoi('bien-tap') : null);
