@@ -20,7 +20,10 @@ export async function napDuLieuMau(pool: pg.Pool, tep = TEP): Promise<string> {
   const c = await pool.connect();
   try {
     await c.query('BEGIN');
-    const daCo = await c.query(`SELECT 1 FROM noi_dung WHERE du_lieu_mau UNION ALL SELECT 1 FROM diem WHERE du_lieu_mau LIMIT 1`);
+    // Khóa để hai lệnh nạp chạy cùng lúc không nạp trùng.
+    await c.query(`SELECT pg_advisory_xact_lock(hashtext('apvhs:du-lieu-mau'))`);
+    const daCo = await c.query(`SELECT 1 FROM noi_dung WHERE du_lieu_mau UNION ALL SELECT 1 FROM diem WHERE du_lieu_mau
+      UNION ALL SELECT 1 FROM san_pham WHERE du_lieu_mau LIMIT 1`);
     if (daCo.rowCount) { await c.query('ROLLBACK'); return 'Dữ liệu mẫu đã có, không nạp lại'; }
 
     const apId = new Map<string, number>();
@@ -100,10 +103,14 @@ export async function xoaDuLieuMau(pool: pg.Pool): Promise<string> {
   const c = await pool.connect();
   try {
     await c.query('BEGIN');
+    await c.query(`SELECT pg_advisory_xact_lock(hashtext('apvhs:du-lieu-mau'))`);
+    // Bản ghi mẫu đã được người thật sửa thì mất cờ du_lieu_mau (xem PUT quy trình duyệt), nên không bị xóa ở đây.
     const sp = (await c.query('DELETE FROM san_pham WHERE du_lieu_mau')).rowCount;
     const d = (await c.query('DELETE FROM diem WHERE du_lieu_mau')).rowCount;
     const nd = (await c.query('DELETE FROM noi_dung WHERE du_lieu_mau')).rowCount;
-    const ap = (await c.query(`DELETE FROM ap a WHERE a.du_lieu_mau
+    // Tài khoản mẫu được giữ lại (nhật ký và người gửi còn tham chiếu) nhưng bỏ gắn ấp để xóa được ấp mẫu.
+    await c.query(`UPDATE nguoi_dung SET ap_id = NULL WHERE id LIKE 'du-lieu-mau:%'`);
+    const ap =(await c.query(`DELETE FROM ap a WHERE a.du_lieu_mau
       AND NOT EXISTS (SELECT 1 FROM noi_dung WHERE ap_id = a.id) AND NOT EXISTS (SELECT 1 FROM diem WHERE ap_id = a.id)
       AND NOT EXISTS (SELECT 1 FROM san_pham WHERE ap_id = a.id) AND NOT EXISTS (SELECT 1 FROM nguoi_dung WHERE ap_id = a.id AND id NOT LIKE 'du-lieu-mau:%')`)).rowCount;
     await c.query(`INSERT INTO nhat_ky (nguoi, hanh_dong, doi_tuong, sau) VALUES ('he-thong', 'xoa_du_lieu_mau', 'he_thong:0', $1)`,

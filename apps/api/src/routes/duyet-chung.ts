@@ -55,6 +55,17 @@ export interface TaiNguyen {
   locThem?: Record<string, { schema: object; sql: string }>;
   kiemTra?: (b: Record<string, unknown>) => void;
   sauGhi?: (c: pg.PoolClient, id: number) => Promise<void>;
+  /** Kiểm tra cần đọc CSDL (ví dụ khóa ngoại thuộc phạm vi người dùng), chạy trong giao dịch trước khi ghi. */
+  kiemGhi?: (c: pg.PoolClient, nd: NguoiDungPhamVi, b: Record<string, unknown>) => Promise<void>;
+}
+
+/** Bỏ khoảng trắng thừa ở mọi ô chữ; tên, tiêu đề, chủ thể không được chỉ toàn khoảng trắng. */
+function chuanHoa(b: Record<string, unknown>) {
+  for (const [k, v] of Object.entries(b)) if (typeof v === 'string') b[k] = v.trim();
+  for (const k of ['tieu_de', 'ten', 'chu_the']) {
+    const v = b[k];
+    if (typeof v === 'string' && v.length < 2) throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Tên hoặc tiêu đề không được để trống');
+  }
 }
 
 const CHUYEN = [
@@ -133,8 +144,10 @@ export function dangKyTaiNguyen(app: FastifyInstance, t: TaiNguyen) {
     const b = { ...req.body };
     b.ap_id = (b.ap_id as number | null) ?? (laNguoiDuyet(nd) ? null : nd.apId);
     kiemPhamVi(nd, b.ap_id as number | null, t.ten);
+    chuanHoa(b);
     t.kiemTra?.(b);
     const row = await giaoDich(app.pool, async (c) => {
+      await t.kiemGhi?.(c, nd, b);
       const cot = [...t.cotGhi, 'nguoi_gui'];
       const { rows } = await c.query<{ id: number }>(
         `INSERT INTO ${t.bang} (${cot.join(', ')}) VALUES (${cot.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`,
@@ -154,6 +167,7 @@ export function dangKyTaiNguyen(app: FastifyInstance, t: TaiNguyen) {
     const nd = nguoi(req);
     canVaiTro(nd, ...VAI_TRO_SOAN);
     const b = { ...req.body };
+    chuanHoa(b);
     t.kiemTra?.(b);
     return giaoDich(app.pool, async (c) => {
       const cu = await layKhoa(c, req.params.id);
@@ -164,10 +178,14 @@ export function dangKyTaiNguyen(app: FastifyInstance, t: TaiNguyen) {
       if (!choSua.includes(cu.trang_thai)) {
         throw new LoiApi(409, 'sai_trang_thai', `${t.ten[0]!.toUpperCase()}${t.ten.slice(1)} ở trạng thái này không sửa được`);
       }
+      await t.kiemGhi?.(c, nd, b);
       const truoc = await docMot(c, cu.id);
       const gan = t.cotGhi.map((k, i) => `${k} = $${i + 2}`).join(', ');
+      // Người thật sửa một bản ghi mẫu thì bản ghi trở thành dữ liệu thật, lệnh xóa dữ liệu mẫu không đụng tới nữa.
+      const nNd = t.cotGhi.length + 2;
       await c.query(
-        `UPDATE ${t.bang} SET ${gan}, nguoi_sua_cuoi = $${t.cotGhi.length + 2}, ngay_sua = now() WHERE id = $1`,
+        `UPDATE ${t.bang} SET ${gan}, nguoi_sua_cuoi = $${nNd}, ngay_sua = now(),
+           du_lieu_mau = du_lieu_mau AND $${nNd}::text LIKE 'du-lieu-mau:%' WHERE id = $1`,
         [cu.id, ...t.cotGhi.map((k) => b[k] ?? null), nd.id]);
       await t.sauGhi?.(c, cu.id);
       const sau = await docMot(c, cu.id);
@@ -203,6 +221,9 @@ export function dangKyTaiNguyen(app: FastifyInstance, t: TaiNguyen) {
     }, async (req) => {
       const nd = nguoi(req);
       canVaiTro(nd, ...(cd.chiNguoiDuyet ? (['quan_tri_xa', 'duyet_noi_dung'] as const) : VAI_TRO_SOAN));
+      if (cd.canLyDo && (req.body?.ly_do ?? '').trim().length < 5) {
+        throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Lý do cần tối thiểu 5 ký tự');
+      }
       return giaoDich(app.pool, async (c) => {
         const cu = await layKhoa(c, req.params.id);
         kiemPhamVi(nd, cu.ap_id, t.ten);

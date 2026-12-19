@@ -21,7 +21,7 @@ const ma = { type: 'string', pattern: '^[a-z0-9-]{2,40}$' } as const;
 const LIEN_HE = `CASE WHEN x.cong_khai_lien_he THEN x.lien_he ELSE NULL END AS lien_he`;
 const COT_DIEM = `x.id, x.loai, x.ten, x.mo_ta, x.ap_id, a.ma AS ap_ma, a.ten AS ap_ten, x.dia_chi, x.vi_do::float8 AS vi_do,
   x.kinh_do::float8 AS kinh_do, x.gio_mo_cua, x.anh_bia, x.nguon, x.du_lieu_mau, ${LIEN_HE}`;
-const COT_SP = `x.id, x.ten, x.chu_the, x.ap_id, a.ma AS ap_ma, a.ten AS ap_ten, x.diem_id, d.ten AS diem_ten, x.hang_sao, x.nam_cong_nhan,
+const COT_SP = `x.id, x.ten, x.chu_the, x.ap_id, a.ma AS ap_ma, a.ten AS ap_ten, d.id AS diem_id, d.ten AS diem_ten, x.hang_sao, x.nam_cong_nhan,
   x.mua_vu, x.mo_ta, x.gia_tham_khao, x.anh_bia, x.nguon, x.du_lieu_mau, ${LIEN_HE}`;
 
 export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
@@ -134,14 +134,14 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
     const ts: unknown[] = [];
     if (ap) { ts.push(ap); dk.push(`a.ma = $${ts.length}`); }
     if (ocop !== undefined) { ts.push(ocop); dk.push(`(x.hang_sao IS NOT NULL) = $${ts.length}`); }
-    return (await app.pool.query(`SELECT ${COT_SP} FROM san_pham x LEFT JOIN ap a ON a.id = x.ap_id LEFT JOIN diem d ON d.id = x.diem_id
+    return (await app.pool.query(`SELECT ${COT_SP} FROM san_pham x LEFT JOIN ap a ON a.id = x.ap_id LEFT JOIN diem d ON d.id = x.diem_id AND d.trang_thai = 'da_duyet'
       WHERE ${dk.join(' AND ')} ORDER BY x.hang_sao DESC NULLS LAST, x.ten LIMIT 500`, ts)).rows;
   });
 
   app.get<{ Params: { id: number } }>('/san-pham/:id', {
     schema: { ...tag, params: idParams, response: { 200: sanPhamCongKhaiSchema } },
   }, async (req) => {
-    const row = (await app.pool.query(`SELECT ${COT_SP} FROM san_pham x LEFT JOIN ap a ON a.id = x.ap_id LEFT JOIN diem d ON d.id = x.diem_id
+    const row = (await app.pool.query(`SELECT ${COT_SP} FROM san_pham x LEFT JOIN ap a ON a.id = x.ap_id LEFT JOIN diem d ON d.id = x.diem_id AND d.trang_thai = 'da_duyet'
       WHERE x.id = $1 AND x.trang_thai = 'da_duyet'`, [req.params.id])).rows[0];
     if (!row) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy sản phẩm');
     return row;

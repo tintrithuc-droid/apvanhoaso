@@ -110,10 +110,50 @@ describe('bộ dữ liệu mẫu', () => {
     expect((await goi('POST', '/api/v1/quan-tri/diem', tk.ngaSau, { loai: 'di_tich', ten: 'Ảnh ngoài', vi_do: 9.9, kinh_do: 105.8, anh_bia: 'https://x.test/a.jpg' })).status).toBe(400);
   });
 
+  it('sản phẩm công khai không lộ điểm chưa đăng', async () => {
+    const sp = (await goi('GET', '/api/v1/san-pham')).body as { id: number; diem_id: number | null }[];
+    const coDiem = sp.find((s) => s.diem_id != null)!;
+    expect(coDiem).toBeTruthy();
+    await goi('POST', `/api/v1/quan-tri/diem/${coDiem.diem_id}/go`, tk.xa, { ly_do: 'Kiểm tra lại tên điểm' });
+    const sau = (await goi('GET', `/api/v1/san-pham/${coDiem.id}`)).body;
+    expect(sau.diem_id).toBeNull();
+    expect(sau.diem_ten).toBeNull();
+  });
+
+  it('cán bộ ấp không gắn sản phẩm vào điểm của ấp khác; tên toàn khoảng trắng bị từ chối', async () => {
+    const diemNs = (await goi('GET', '/api/v1/quan-tri/diem', tk.ngaSau)).body.muc[0];
+    const r = await goi('POST', '/api/v1/quan-tri/san-pham', tk.tanHung, { ten: 'Thử', chu_the: 'Hộ B', diem_id: diemNs.id });
+    expect(r.status).toBe(400);
+    expect(JSON.stringify(r.body)).not.toContain(diemNs.ten);
+    expect((await goi('POST', '/api/v1/quan-tri/san-pham', tk.tanHung, { ten: 'Thử', chu_the: 'Hộ B', diem_id: 999999 })).body.thong_bao).toBe(r.body.thong_bao);
+    expect((await goi('POST', '/api/v1/quan-tri/diem', tk.ngaSau, { loai: 'di_tich', ten: '     ', vi_do: 9.9, kinh_do: 105.8 })).status).toBe(400);
+  });
+
   it('xóa dữ liệu mẫu chỉ xóa bản ghi mẫu', async () => {
     expect(await xoaDuLieuMau(mt.pool)).toMatch(/Đã xóa 11 nội dung, 9 điểm, 5 sản phẩm/);
     const con = (await goi('GET', '/api/v1/quan-tri/diem', tk.xa)).body.muc;
     expect(con.map((d: { ten: string }) => d.ten)).toEqual(['Miếu ông Tà']);
     expect((await goi('GET', '/api/v1/ap')).body.map((a: { ma: string }) => a.ma)).toEqual(['nga-sau', 'tan-hung']); // còn dữ liệu thật hoặc tài khoản thật gắn với ấp thì giữ
+  });
+});
+
+describe('xóa dữ liệu mẫu trên hệ thống mới', () => {
+  let mt2: Awaited<ReturnType<typeof dungMoiTruong>>;
+  beforeAll(async () => { mt2 = await dungMoiTruong(); });
+  afterAll(async () => { await mt2.app.close(); await mt2.pool.end(); });
+
+  it('nạp rồi xóa ngay được, xóa hết 9 ấp mẫu; nạp lại được; bản ghi mẫu đã được người thật sửa thì giữ', async () => {
+    await napDuLieuMau(mt2.pool);
+    expect(await xoaDuLieuMau(mt2.pool)).toMatch(/9 ấp mẫu/);
+    expect(await napDuLieuMau(mt2.pool)).toMatch(/Đã nạp 9 ấp/);
+    const xa = await mt2.token('dv2', ['duyet_noi_dung']);
+    const ds = await mt2.app.inject({ method: 'GET', url: '/api/v1/quan-tri/noi-dung?trang_thai=nhap', headers: { authorization: `Bearer ${xa}` } });
+    const nhap = JSON.parse(ds.body).muc[0];
+    const sua = await mt2.app.inject({ method: 'PUT', url: `/api/v1/quan-tri/noi-dung/${nhap.id}`, headers: { authorization: `Bearer ${xa}` },
+      payload: { loai: nhap.loai, tieu_de: nhap.tieu_de, tom_tat: nhap.tom_tat, than_bai: 'Đã biên tập thật', ap_id: nhap.ap_id,
+        lich_dang: null, lich_go: null, ngon_ngu: 'vi', ai_ho_tro: false, anh_bia: null, nguon: nhap.nguon } });
+    expect(sua.statusCode).toBe(200);
+    expect(JSON.parse(sua.body).du_lieu_mau).toBe(false);
+    expect(await xoaDuLieuMau(mt2.pool)).toMatch(/Đã xóa 10 nội dung/);
   });
 });

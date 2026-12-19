@@ -202,6 +202,15 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
     kiemTra: (b) => {
       if (b.hang_sao != null && b.nam_cong_nhan == null) throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Sản phẩm có hạng sao OCOP cần năm công nhận');
     },
+    // Điểm gắn kèm phải tồn tại và, với cán bộ ấp, thuộc ấp của sản phẩm. Cùng một thông báo cho mọi trường hợp để không dò được id.
+    kiemGhi: async (c, nd, b) => {
+      if (b.diem_id == null) return;
+      const { rows } = await c.query<{ ap_id: number | null }>('SELECT ap_id FROM diem WHERE id = $1', [b.diem_id]);
+      const d = rows[0];
+      if (!d || (!laNguoiDuyet(nd) && d.ap_id !== b.ap_id)) {
+        throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Điểm gắn kèm không hợp lệ hoặc không thuộc ấp của sản phẩm');
+      }
+    },
   });
 
   // ---- Trang sách lật trang ----
