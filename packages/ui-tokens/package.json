@@ -1,0 +1,18 @@
+{
+  "name": "@apvhs/ui-tokens",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js",
+    "./themes.css": "./dist/themes.css"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node dist/build-css.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test dist/*.test.js"
+  },
+  "devDependencies": { "typescript": "^5.7.0", "@types/node": "^22.10.0" }
+}

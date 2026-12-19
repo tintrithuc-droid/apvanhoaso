@@ -17,7 +17,7 @@ Một nền tảng, hai phân hệ (Văn hóa số; Bản đồ số và OCOP), 
 ```
 - Môi trường phát triển: máy .22, /opt/ap-van-hoa-so (compose "apvhs"), dữ liệu /home/ap-van-hoa-so/data, tên miền apvanhoaso.trithucsoft.vn (+ auth., s3.).
 - Monorepo `apvanhoaso`:
-  - `apps/api` – Fastify + TypeScript, Drizzle ORM, đặc tả OpenAPI 3.1 sinh từ schema (zod).
+  - `apps/api` – Fastify + TypeScript, SQL thuần qua `pg` với migration đánh số (`migrations/NNN_*.sql`), kiểm tra dữ liệu bằng JSON Schema của từng tuyến, đặc tả OpenAPI 3.1 sinh tự động từ chính các schema đó.
   - `apps/admin` – React + Vite + TypeScript, đăng nhập OIDC (Keycloak), i18n vi.
   - `apps/web` – PWA công khai (React/Vite, MapLibre GL), tối ưu 3G, SSR không bắt buộc.
   - `apps/kiosk-android` – Kotlin + Jetpack Compose, Android 11+, Device Owner/Lock Task, Room (lưu ngoại tuyến), WorkManager (đồng bộ), CameraX + MediaPipe (phát hiện người, xử lý trên máy), TextToSpeech vi-VN.
@@ -51,7 +51,7 @@ Tài khoản quản trị bắt buộc xác thực hai lớp (TOTP).
 
 ## 5. API (tóm tắt, tiền tố /api/v1)
 - Công khai (không đăng nhập): `GET /ap`, `GET /ap/{id}/trang-chu`, `GET /noi-dung?ap=&loai=`, `GET /diem?bbox=&loai=`, `GET /diem/{id}`, `GET /san-pham/{id}`, `GET /tuyen`, `POST /thong-ke/su-kien` (giới hạn tần suất).
-- Quản trị (OIDC): CRUD `noi-dung`, `diem`, `san-pham`, `tuyen`, `lich-phat`; `POST /noi-dung/{id}/duyet|tra-lai|go`; `GET /hang-cho`; `GET/PUT /giao-dien`; `GET /man-hinh`, `POST /man-hinh/{id}/lenh` (tat, bat, khoi_dong_lai, cap_nhat); `GET /thong-ke/tong-hop`; `GET /xuat-du-lieu` (CSV, GeoJSON, zip ảnh gốc).
+- Quản trị (OIDC, tiền tố `/api/v1/quan-tri`): CRUD `noi-dung`, `diem`, `san-pham`, `tuyen`, `lich-phat`; `POST /noi-dung/{id}/gui-duyet|duyet|tra-lai|go`; `GET /nhat-ky`; `GET /toi`; `GET /hang-cho`; `GET/PUT /giao-dien`; `GET /man-hinh`, `POST /man-hinh/{id}/lenh` (tat, bat, khoi_dong_lai, cap_nhat); `GET /thong-ke/tong-hop`; `GET /xuat-du-lieu` (CSV, GeoJSON, zip ảnh gốc).
 - Máy trạm (khóa thiết bị cấp khi quét mã cấu hình): `POST /may-tram/dang-ky`, `GET /may-tram/dong-bo?tu=<mốc>` (delta), `POST /may-tram/bao-tinh-trang`, `GET /may-tram/lenh`.
 - Mã QR: `https://apvanhoaso.trithucsoft.vn/d/{ma}` chuyển tới trang điểm/sản phẩm, ghi lượt quét.
 

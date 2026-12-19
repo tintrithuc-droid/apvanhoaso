@@ -7,3 +7,34 @@ Nền tảng số dùng chung của xã: một nơi biên tập, duyệt nội d
 - Bản mẫu giao diện (phương án A mặc định): https://claude.ai/artifact/8MJJ5KikuwKARcHYiddn6t
 
 Toàn bộ thành phần là mã nguồn mở. Mã nguồn thuộc phạm vi bàn giao cho chủ đầu tư.
+
+## Cấu trúc
+
+| Thư mục | Nội dung |
+|---|---|
+| `packages/ui-tokens` | Bộ màu 4 giao diện (A Sông nước mặc định), kiểm thử tương phản WCAG 2.2 AA |
+| `apps/api` | API Fastify + TypeScript, PostgreSQL, xác thực token Keycloak; OpenAPI 3.1 tại `/api/v1/openapi.json` |
+| `apps/admin` | Trang quản trị React (đăng nhập OIDC + PKCE): danh sách nội dung, hàng chờ duyệt |
+| `infra/` | Realm Keycloak `apvhs`, compose dịch vụ ứng dụng, mẫu Caddy |
+
+## Chạy trên máy phát triển
+
+Cần Node 22, pnpm 10 và một PostgreSQL trống.
+
+```sh
+pnpm install
+pnpm build
+TEST_DATABASE_URL=postgres://user@localhost:5432/apvhs_test pnpm test
+```
+
+Chạy API: đặt `DATABASE_URL`, `OIDC_ISSUER` rồi `pnpm --filter @apvhs/api dev`.
+Chạy trang quản trị: `pnpm --filter @apvhs/admin dev` (chuyển tiếp `/api` sang cổng 3000).
+
+## Quy trình nội dung
+
+`nhap` → gửi duyệt → `cho_duyet` → duyệt → `da_duyet` (hiện công khai trong khung lịch đăng/gỡ)
+`cho_duyet` → trả lại kèm lý do → `tra_lai` → sửa, gửi lại.
+`da_duyet` → gỡ kèm lý do → `go` → sửa, gửi lại.
+
+Cán bộ ấp chỉ thao tác trong ấp được phân công (thuộc tính `ap_ma` trên Keycloak). Người tạo không tự duyệt
+nội dung của mình. Mọi thao tác ghi vào `nhat_ky`, bảng này chỉ được thêm.
