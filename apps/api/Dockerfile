@@ -15,6 +15,7 @@ COPY --from=dung /out/node_modules node_modules
 COPY --from=dung /out/package.json ./
 COPY --from=dung /src/apps/api/dist dist
 COPY --from=dung /src/apps/api/migrations migrations
+COPY --from=dung /src/apps/api/seed seed
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:3000/api/v1/suc-khoe || exit 1

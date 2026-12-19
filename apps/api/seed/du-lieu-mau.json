@@ -1,0 +1,471 @@
+{
+ "phien_ban": 1,
+ "mo_ta": "Bộ dữ liệu mẫu cho bản trình diễn: ấp Ngã Sáu và 8 ấp còn lại của xã Châu Thành. Do Công ty CP Tin học Tri Thức biên soạn.",
+ "nguoi_mau": {
+  "he-thong": {
+   "id": "du-lieu-mau:he-thong",
+   "ho_ten": "Dữ liệu mẫu (Tri Thức)",
+   "vai_tro": [
+    "duyet_noi_dung"
+   ]
+  },
+  "can-bo": {
+   "id": "du-lieu-mau:can-bo-nga-sau",
+   "ho_ten": "Cán bộ ấp Ngã Sáu (mẫu)",
+   "vai_tro": [
+    "can_bo_ap"
+   ],
+   "ap": "nga-sau"
+  },
+  "bien-tap": {
+   "id": "du-lieu-mau:bien-tap-xa",
+   "ho_ten": "Biên tập viên xã (mẫu)",
+   "vai_tro": [
+    "duyet_noi_dung"
+   ]
+  }
+ },
+ "ap": [
+  {
+   "ma": "nga-sau",
+   "ten": "Ấp Ngã Sáu",
+   "thu_tu": 1,
+   "vi_do": 9.931,
+   "kinh_do": 105.807,
+   "anh_bia": "/api/v1/anh-mau/nga-sau-sau-dong-kenh.svg",
+   "dia_chi_nvh": "Nhà văn hóa ấp Ngã Sáu, xã Châu Thành (địa chỉ cụ thể cập nhật sau khảo sát)",
+   "gioi_thieu": "Ấp Ngã Sáu nằm ở khu vực trung tâm cũ của thị trấn Ngã Sáu, nơi sáu dòng kênh Cái Dầu, Xẻo Chồi, Cái Muồng Nhỏ, Cái Muồng Lớn, Kinh Xáng và Long Thạnh gặp nhau. Tên gọi Ngã Sáu gắn với nét đặc trưng sông nước ấy.\n\nThị trấn Ngã Sáu được thành lập ngày 10/7/2001 trên cơ sở một phần xã Đông Phước và từng là trung tâm hành chính của huyện Châu Thành. Từ ngày 01/7/2025, thị trấn Ngã Sáu, thị trấn Mái Dầm và xã Đông Phú hợp thành xã Châu Thành, thành phố Cần Thơ.\n\nẤp Ngã Sáu là một trong bốn ấp của xã không còn hộ nghèo (số liệu cuối năm 2026)."
+  },
+  {
+   "ma": "tan-hung",
+   "ten": "Ấp Tân Hưng",
+   "thu_tu": 2,
+   "gioi_thieu": "Ngày 17/12/2026, xã Châu Thành tổ chức ra mắt mô hình gia đình hạnh phúc, nói không với bạo lực tại ấp Tân Hưng. Ấp không còn hộ nghèo."
+  },
+  {
+   "ma": "thuan-hung",
+   "ten": "Ấp Thuận Hưng",
+   "thu_tu": 3,
+   "gioi_thieu": "Ấp Thuận Hưng là một trong bốn ấp của xã không còn hộ nghèo (số liệu cuối năm 2026)."
+  },
+  {
+   "ma": "dong-phu",
+   "ten": "Ấp Đông Phú",
+   "thu_tu": 4,
+   "gioi_thieu": "Ấp Đông Phú là một trong bốn ấp của xã không còn hộ nghèo (số liệu cuối năm 2026)."
+  },
+  {
+   "ma": "ap-5",
+   "ten": "Ấp số 5",
+   "thu_tu": 5,
+   "gioi_thieu": "Tên ấp và thông tin chờ xã cung cấp."
+  },
+  {
+   "ma": "ap-6",
+   "ten": "Ấp số 6",
+   "thu_tu": 6,
+   "gioi_thieu": "Tên ấp và thông tin chờ xã cung cấp."
+  },
+  {
+   "ma": "ap-7",
+   "ten": "Ấp số 7",
+   "thu_tu": 7,
+   "gioi_thieu": "Tên ấp và thông tin chờ xã cung cấp."
+  },
+  {
+   "ma": "ap-8",
+   "ten": "Ấp số 8",
+   "thu_tu": 8,
+   "gioi_thieu": "Tên ấp và thông tin chờ xã cung cấp."
+  },
+  {
+   "ma": "ap-9",
+   "ten": "Ấp số 9",
+   "thu_tu": 9,
+   "gioi_thieu": "Tên ấp và thông tin chờ xã cung cấp."
+  }
+ ],
+ "noi_dung": [
+  {
+   "loai": "lich_su",
+   "ap": "nga-sau",
+   "trang_thai": "da_duyet",
+   "anh_bia": "/api/v1/anh-mau/nga-sau-sau-dong-kenh.svg",
+   "nguon": "Người Lao Động/Tuổi Trẻ, 07/2025: \"Những địa danh độc đáo Ngã Năm, Ngã Sáu, Ngã Bảy ở Cần Thơ\"; Wikipedia: Châu Thành, Cần Thơ; Nghị quyết số 1668/NQ-UBTVQH15 ngày 16/6/2025 (cần đối chiếu văn bản gốc)",
+   "tieu_de": "Ngã Sáu – nơi sáu dòng kênh gặp nhau",
+   "tom_tat": "Tên đất gắn với sáu dòng kênh, từ thị trấn huyện lỵ đến một ấp của xã Châu Thành hôm nay.",
+   "than_bai": "Ngã Sáu là nơi giao nhau của sáu dòng kênh: Cái Dầu, Xẻo Chồi, Cái Muồng Nhỏ, Cái Muồng Lớn, Kinh Xáng và Long Thạnh. Từ bao đời, ghe xuồng chở trái cây, lúa gạo theo các ngả kênh về đây trao đổi, hình thành nên khu chợ đông vui của vùng.\n\nNgày 10/7/2001, thị trấn Ngã Sáu được thành lập trên cơ sở một phần xã Đông Phước. Thị trấn trở thành trung tâm hành chính của huyện Châu Thành, tỉnh Hậu Giang.\n\nTừ ngày 01/7/2025, theo Nghị quyết số 1668/NQ-UBTVQH15 của Ủy ban Thường vụ Quốc hội, thị trấn Ngã Sáu cùng thị trấn Mái Dầm và xã Đông Phú hợp thành xã Châu Thành, thành phố Cần Thơ. Tên Ngã Sáu tiếp tục được gìn giữ qua tên ấp."
+  },
+  {
+   "loai": "tin",
+   "ap": null,
+   "trang_thai": "da_duyet",
+   "anh_bia": "/api/v1/anh-mau/gia-dinh-hanh-phuc.svg",
+   "nguon": "Dân trí, 17/12/2026: \"Cần Thơ ra mắt mô hình gia đình hạnh phúc, nói không với bạo lực\" (dantri.com.vn)",
+   "tieu_de": "Ra mắt mô hình gia đình hạnh phúc, nói không với bạo lực tại ấp Tân Hưng",
+   "tom_tat": "Chiều 17/12/2026, UBND xã Châu Thành ra mắt mô hình với sự tham gia của đại diện 30 hộ gia đình.",
+   "than_bai": "Chiều 17/12/2026, Ủy ban nhân dân xã Châu Thành tổ chức hội nghị ra mắt mô hình gia đình hạnh phúc, nói không với bạo lực tại ấp Tân Hưng, với sự tham gia của đại diện 30 hộ gia đình.\n\nXã Châu Thành có 9 ấp, 10.475 hộ với 40.126 nhân khẩu. Trong tháng 11 và 12/2026, xã đã tổ chức 3 hội nghị truyền thông trực tiếp tại 9 ấp với 267 người tham dự."
+  },
+  {
+   "loai": "tin",
+   "ap": null,
+   "trang_thai": "da_duyet",
+   "nguon": "Dân trí, 17/12/2026: \"Cần Thơ ra mắt mô hình gia đình hạnh phúc, nói không với bạo lực\" (dantri.com.vn)",
+   "tieu_de": "Bốn ấp của xã không còn hộ nghèo",
+   "tom_tat": "Ngã Sáu, Tân Hưng, Thuận Hưng và Đông Phú là 4/9 ấp của xã Châu Thành không còn hộ nghèo.",
+   "than_bai": "Theo số liệu được công bố cuối năm 2026, xã Châu Thành có 4/9 ấp không còn hộ nghèo, gồm Ngã Sáu, Tân Hưng, Thuận Hưng và Đông Phú."
+  },
+  {
+   "loai": "tin",
+   "ap": null,
+   "trang_thai": "da_duyet",
+   "anh_bia": "/api/v1/anh-mau/xa-chau-thanh-phat-trien.svg",
+   "nguon": "Cổng TTĐT Đảng bộ TP Cần Thơ, 07/10/2025: \"Xã Châu Thành phấn đấu trở thành trung tâm công nghiệp, đô thị, thương mại - dịch vụ và logistics\" (dangcongsan.org.vn)",
+   "tieu_de": "Xã Châu Thành hướng tới trung tâm công nghiệp, đô thị và logistics của thành phố",
+   "tom_tat": "Với gần 10 km bờ sông Hậu, xã định hướng phát triển công nghiệp, đô thị, thương mại - dịch vụ và logistics.",
+   "than_bai": "Xã Châu Thành có diện tích tự nhiên 47,71 km², gần 10 km giáp sông Hậu, được hình thành từ thị trấn Mái Dầm, thị trấn Ngã Sáu và xã Đông Phú.\n\nTrên địa bàn có 1 khu công nghiệp, 3 cụm công nghiệp và Trung tâm Điện lực Sông Hậu với tổng diện tích 885 ha. Giao thông thuận lợi với cao tốc Cần Thơ - Cà Mau, đường tỉnh 925, 927C, cùng các tuyến đường thủy sông Hậu, sông Mái Dầm, sông Cái Côn và cảng VIMC Hậu Giang.\n\nXã phấn đấu trở thành trung tâm công nghiệp, đô thị, thương mại - dịch vụ và logistics của thành phố Cần Thơ, đạt chuẩn xã nông thôn mới vào năm 2030."
+  },
+  {
+   "loai": "tin",
+   "ap": "nga-sau",
+   "trang_thai": "da_duyet",
+   "anh_bia": "/api/v1/anh-mau/nha-van-hoa-ap.svg",
+   "nguon": "Giả lập minh họa cho bản trình diễn, cần thay bằng dữ liệu khảo sát thực tế",
+   "tieu_de": "Lịch sinh hoạt Nhà văn hóa ấp Ngã Sáu tháng 01/2027",
+   "tom_tat": "Đọc sách điện tử, sinh hoạt câu lạc bộ, họp ấp định kỳ.",
+   "than_bai": "Thứ Hai đến thứ Sáu, 7 giờ - 11 giờ và 13 giờ 30 - 17 giờ: mở cửa đọc sách, tra cứu thông tin trên màn hình cảm ứng.\nThứ Bảy: sinh hoạt câu lạc bộ đờn ca tài tử, thiếu nhi đọc sách.\nNgày 15 hằng tháng: họp ấp định kỳ."
+  },
+  {
+   "loai": "tin",
+   "ap": "nga-sau",
+   "trang_thai": "cho_duyet",
+   "nguoi": "can-bo",
+   "nguon": "Giả lập minh họa cho bản trình diễn, cần thay bằng dữ liệu khảo sát thực tế",
+   "tieu_de": "Ra quân vệ sinh tuyến kênh Cái Muồng chào Xuân 2027",
+   "tom_tat": "Đề xuất của ấp: huy động đoàn viên, hội viên vệ sinh bờ kênh, trồng hoa.",
+   "than_bai": "Sáng Chủ nhật, ấp Ngã Sáu phối hợp chi đoàn, chi hội phụ nữ ra quân vệ sinh tuyến kênh Cái Muồng, trồng hoa hai bên đường dẫn vào Nhà văn hóa ấp."
+  },
+  {
+   "loai": "tin",
+   "ap": "nga-sau",
+   "trang_thai": "tra_lai",
+   "nguoi": "can-bo",
+   "nguon": "Giả lập minh họa cho bản trình diễn, cần thay bằng dữ liệu khảo sát thực tế",
+   "ly_do": "Bổ sung thời gian, địa điểm cụ thể và ảnh minh họa của buổi tập huấn.",
+   "tieu_de": "Tập huấn kỹ năng số cho người dân ấp Ngã Sáu",
+   "tom_tat": "Hướng dẫn cài ứng dụng VNeID, nộp hồ sơ trực tuyến.",
+   "than_bai": "Tổ công nghệ số cộng đồng ấp tổ chức buổi hướng dẫn người dân cài đặt, sử dụng ứng dụng định danh điện tử và nộp hồ sơ dịch vụ công trực tuyến."
+  },
+  {
+   "loai": "tin",
+   "ap": "nga-sau",
+   "trang_thai": "nhap",
+   "nguoi": "can-bo",
+   "nguon": "Giả lập minh họa cho bản trình diễn, cần thay bằng dữ liệu khảo sát thực tế",
+   "tieu_de": "Gương người tốt việc tốt: ông bà Tư giữ vườn cây trăm tuổi",
+   "tom_tat": "Bản nháp đang soạn.",
+   "than_bai": ""
+  },
+  {
+   "loai": "sach",
+   "ap": "nga-sau",
+   "trang_thai": "da_duyet",
+   "anh_bia": "/api/v1/anh-mau/sach-nga-sau.svg",
+   "nguon": "Tri Thức biên soạn từ: Người Lao Động/Tuổi Trẻ, 07/2025: \"Những địa danh độc đáo Ngã Năm, Ngã Sáu, Ngã Bảy ở Cần Thơ\"; Wikipedia: Châu Thành, Cần Thơ; Nghị quyết số 1668/NQ-UBTVQH15 ngày 16/6/2025 (cần đối chiếu văn bản gốc); Dân trí, 17/12/2026: \"Cần Thơ ra mắt mô hình gia đình hạnh phúc, nói không với bạo lực\" (dantri.com.vn)",
+   "tieu_de": "Ngã Sáu – nơi sáu dòng kênh gặp nhau (sách ảnh)",
+   "tom_tat": "Sách điện tử lật trang giới thiệu lịch sử tên đất, dòng kênh, chợ quê và con người ấp Ngã Sáu.",
+   "trang": [
+    {
+     "tieu_de": "Ngã Sáu",
+     "noi_dung": "Nơi sáu dòng kênh gặp nhau\n\nSách ảnh giới thiệu ấp Ngã Sáu, xã Châu Thành, thành phố Cần Thơ",
+     "anh": "/api/v1/anh-mau/nga-sau-sau-dong-kenh.svg",
+     "chu_thich": "Ảnh minh họa"
+    },
+    {
+     "tieu_de": "Lời mở đầu",
+     "noi_dung": "Mỗi miền quê đều có một câu chuyện về tên đất. Với Ngã Sáu, câu chuyện ấy bắt đầu từ những dòng kênh. Cuốn sách nhỏ này giúp các em thiếu nhi, bà con trong ấp và khách phương xa hiểu thêm về quê hương mình.",
+     "anh": null,
+     "chu_thich": ""
+    },
+    {
+     "tieu_de": "Sáu dòng kênh",
+     "noi_dung": "Cái Dầu, Xẻo Chồi, Cái Muồng Nhỏ, Cái Muồng Lớn, Kinh Xáng và Long Thạnh: sáu dòng kênh gặp nhau tại một điểm, tạo nên tên gọi Ngã Sáu.",
+     "anh": "/api/v1/anh-mau/nga-sau-sau-dong-kenh.svg",
+     "chu_thich": "Sơ đồ minh họa sáu ngả kênh"
+    },
+    {
+     "tieu_de": "Chợ quê",
+     "noi_dung": "Theo các ngả kênh, ghe xuồng chở trái cây, lúa gạo về chợ. Chợ Ngã Sáu từ lâu là nơi giao thương sầm uất của vùng.",
+     "anh": "/api/v1/anh-mau/cho-nga-sau.svg",
+     "chu_thich": "Ảnh minh họa"
+    },
+    {
+     "tieu_de": "Từ thị trấn đến ấp",
+     "noi_dung": "Ngày 10/7/2001, thị trấn Ngã Sáu được thành lập trên cơ sở một phần xã Đông Phước và trở thành trung tâm hành chính của huyện Châu Thành.",
+     "anh": null,
+     "chu_thich": ""
+    },
+    {
+     "tieu_de": "Xã Châu Thành hôm nay",
+     "noi_dung": "Từ ngày 01/7/2025, thị trấn Ngã Sáu, thị trấn Mái Dầm và xã Đông Phú hợp thành xã Châu Thành, thành phố Cần Thơ. Xã có 9 ấp với hơn 40 nghìn nhân khẩu.",
+     "anh": null,
+     "chu_thich": ""
+    },
+    {
+     "tieu_de": "Miệt vườn trái ngọt",
+     "noi_dung": "Vùng đất phù sa ven sông Hậu nổi tiếng với bưởi Năm Roi, chanh không hạt, mít Thái. Nhiều nhà vườn đã chuyển sang canh tác sinh học, đưa trái cây đi xa.",
+     "anh": "/api/v1/anh-mau/vuon-trai-cay.svg",
+     "chu_thich": "Ảnh minh họa"
+    },
+    {
+     "tieu_de": "Nghĩa tình xóm ấp",
+     "noi_dung": "Ấp Ngã Sáu là một trong bốn ấp của xã không còn hộ nghèo. Đó là kết quả của sự chung sức giữa chính quyền và bà con.",
+     "anh": "/api/v1/anh-mau/gia-dinh-hanh-phuc.svg",
+     "chu_thich": "Ảnh minh họa"
+    },
+    {
+     "tieu_de": "Nhà văn hóa ấp",
+     "noi_dung": "Nhà văn hóa ấp là nơi họp ấp, sinh hoạt câu lạc bộ, đọc sách và tra cứu thông tin trên màn hình cảm ứng.",
+     "anh": "/api/v1/anh-mau/nha-van-hoa-ap.svg",
+     "chu_thich": "Ảnh minh họa"
+    },
+    {
+     "tieu_de": "Lời kết",
+     "noi_dung": "Mời bà con và các em tiếp tục góp ảnh, câu chuyện về quê hương để cuốn sách ngày càng đầy đặn.\n\nNguồn tư liệu: báo Người Lao Động, Dân trí và các văn bản của Nhà nước.",
+     "anh": null,
+     "chu_thich": ""
+    }
+   ]
+  },
+  {
+   "loai": "sach",
+   "ap": null,
+   "trang_thai": "da_duyet",
+   "anh_bia": "/api/v1/anh-mau/sach-nguoi-dan-so.svg",
+   "nguon": "Tri Thức biên soạn, nội dung hướng dẫn chung",
+   "tieu_de": "Sổ tay người dân số",
+   "tom_tat": "Hướng dẫn ngắn gọn để dùng điện thoại an toàn, tra cứu thông tin và làm thủ tục trực tuyến.",
+   "trang": [
+    {
+     "tieu_de": "Sổ tay người dân số",
+     "noi_dung": "Những việc nên biết để dùng điện thoại an toàn và tiện lợi",
+     "anh": "/api/v1/anh-mau/sach-nguoi-dan-so.svg",
+     "chu_thich": ""
+    },
+    {
+     "tieu_de": "1. Định danh điện tử",
+     "noi_dung": "Tài khoản định danh điện tử giúp đăng nhập các dịch vụ công trực tuyến. Hãy đến công an xã để được hướng dẫn kích hoạt.",
+     "anh": null,
+     "chu_thich": ""
+    },
+    {
+     "tieu_de": "2. Dịch vụ công trực tuyến",
+     "noi_dung": "Nhiều thủ tục có thể nộp hồ sơ trực tuyến, theo dõi kết quả trên điện thoại, không phải đi lại nhiều lần.",
+     "anh": null,
+     "chu_thich": ""
+    },
+    {
+     "tieu_de": "3. Nhận biết lừa đảo",
+     "noi_dung": "Không cung cấp mã OTP, mật khẩu cho bất kỳ ai. Cơ quan nhà nước không yêu cầu chuyển tiền qua điện thoại.",
+     "anh": null,
+     "chu_thich": ""
+    },
+    {
+     "tieu_de": "4. Hỏi ở đâu?",
+     "noi_dung": "Liên hệ Trung tâm Phục vụ hành chính công xã hoặc tổ công nghệ số cộng đồng tại ấp để được hỗ trợ.",
+     "anh": "/api/v1/anh-mau/phuc-vu-hanh-chinh-cong.svg",
+     "chu_thich": ""
+    }
+   ]
+  },
+  {
+   "loai": "sach",
+   "ap": null,
+   "trang_thai": "cho_duyet",
+   "nguoi": "bien-tap",
+   "anh_bia": "/api/v1/anh-mau/sach-san-pham-dac-trung.svg",
+   "nguon": "VnBusiness: \"Huyện Châu Thành: Trái cây OCOP tự tin xuất ngoại\" (vnbusiness.vn). Vị trí trong xã và hạng sao chưa xác minh; một phần giả lập minh họa cho bản trình diễn, cần thay bằng dữ liệu khảo sát thực tế",
+   "tieu_de": "Sản phẩm đặc trưng xã Châu Thành",
+   "tom_tat": "Giới thiệu trái cây và sản phẩm đặc trưng của xã.",
+   "trang": [
+    {
+     "tieu_de": "Sản phẩm đặc trưng",
+     "noi_dung": "Xã Châu Thành, thành phố Cần Thơ",
+     "anh": "/api/v1/anh-mau/sach-san-pham-dac-trung.svg",
+     "chu_thich": ""
+    },
+    {
+     "tieu_de": "Bưởi Năm Roi",
+     "noi_dung": "Trồng theo hướng sinh học, ngọt thanh, mọng nước.",
+     "anh": "/api/v1/anh-mau/buoi-nam-roi.svg",
+     "chu_thich": ""
+    },
+    {
+     "tieu_de": "Chanh không hạt",
+     "noi_dung": "Vỏ mỏng, nhiều nước, được thị trường ưa chuộng.",
+     "anh": "/api/v1/anh-mau/chanh-khong-hat.svg",
+     "chu_thich": ""
+    },
+    {
+     "tieu_de": "Mít Thái",
+     "noi_dung": "Múi dày, giòn, ngọt.",
+     "anh": "/api/v1/anh-mau/mit-thai.svg",
+     "chu_thich": ""
+    }
+   ]
+  }
+ ],
+ "diem": [
+  {
+   "loai": "nha_van_hoa",
+   "ap": "nga-sau",
+   "ten": "Nhà văn hóa ấp Ngã Sáu",
+   "vi_do": 9.9322,
+   "kinh_do": 105.806,
+   "anh_bia": "/api/v1/anh-mau/nha-van-hoa-ap.svg",
+   "mo_ta": "Nơi họp ấp, sinh hoạt câu lạc bộ, đọc sách và tra cứu thông tin trên màn hình cảm ứng.",
+   "gio_mo_cua": "Thứ Hai - thứ Bảy: 7:00 - 11:00, 13:30 - 17:00",
+   "nguon": "Giả lập minh họa cho bản trình diễn, cần thay bằng dữ liệu khảo sát thực tế"
+  },
+  {
+   "loai": "diem_van_hoa",
+   "ap": "nga-sau",
+   "ten": "Ngã sáu dòng kênh",
+   "vi_do": 9.931,
+   "kinh_do": 105.807,
+   "anh_bia": "/api/v1/anh-mau/nga-sau-sau-dong-kenh.svg",
+   "mo_ta": "Nơi sáu dòng kênh Cái Dầu, Xẻo Chồi, Cái Muồng Nhỏ, Cái Muồng Lớn, Kinh Xáng và Long Thạnh gặp nhau, gốc của tên gọi Ngã Sáu.",
+   "nguon": "Người Lao Động/Tuổi Trẻ, 07/2025: \"Những địa danh độc đáo Ngã Năm, Ngã Sáu, Ngã Bảy ở Cần Thơ\". Tọa độ ước lượng, cần đo lại"
+  },
+  {
+   "loai": "cho_dich_vu",
+   "ap": "nga-sau",
+   "ten": "Chợ Ngã Sáu",
+   "vi_do": 9.9302,
+   "kinh_do": 105.8082,
+   "anh_bia": "/api/v1/anh-mau/cho-nga-sau.svg",
+   "mo_ta": "Chợ truyền thống của vùng Ngã Sáu, nơi bà con trao đổi nông sản, trái cây miệt vườn.",
+   "gio_mo_cua": "Sáng sớm đến trưa hằng ngày",
+   "nguon": "Có thật; mô tả và tọa độ giả lập minh họa cho bản trình diễn, cần thay bằng dữ liệu khảo sát thực tế"
+  },
+  {
+   "loai": "co_quan",
+   "ap": null,
+   "ten": "Trung tâm Phục vụ hành chính công xã Châu Thành",
+   "vi_do": 9.933,
+   "kinh_do": 105.8095,
+   "anh_bia": "/api/v1/anh-mau/phuc-vu-hanh-chinh-cong.svg",
+   "mo_ta": "Tiếp nhận, trả kết quả thủ tục hành chính; có ki-ốt tự động nộp, nhận hồ sơ 24/7.",
+   "dia_chi": "Trụ sở UBND xã Châu Thành (địa chỉ cần xác minh)",
+   "gio_mo_cua": "Giờ hành chính; ki-ốt tự động 24/7",
+   "nguon": "Cổng TTĐT Đảng bộ TP Cần Thơ, 07/10/2025: \"Xã Châu Thành phấn đấu trở thành trung tâm công nghiệp, đô thị, thương mại - dịch vụ và logistics\" (dangcongsan.org.vn). Tọa độ giả lập"
+  },
+  {
+   "loai": "co_so_ocop",
+   "ap": "nga-sau",
+   "ten": "Vườn trái cây sinh học ven kênh Cái Muồng",
+   "vi_do": 9.927999999999999,
+   "kinh_do": 105.8035,
+   "anh_bia": "/api/v1/anh-mau/vuon-trai-cay.svg",
+   "mo_ta": "Vườn bưởi, chanh, mít canh tác theo hướng sinh học; nhận khách tham quan theo hẹn.",
+   "gio_mo_cua": "Theo hẹn",
+   "lien_he": "[Số điện thoại chủ vườn]",
+   "cong_khai_lien_he": false,
+   "nguon": "Giả lập minh họa cho bản trình diễn, cần thay bằng dữ liệu khảo sát thực tế"
+  },
+  {
+   "loai": "du_lich",
+   "ap": "nga-sau",
+   "ten": "Điểm dừng chân miệt vườn Cái Muồng",
+   "vi_do": 9.926499999999999,
+   "kinh_do": 105.806,
+   "anh_bia": "/api/v1/anh-mau/vuon-trai-cay.svg",
+   "mo_ta": "Điểm dừng chân ven kênh, thưởng thức trái cây tại vườn, đi xuồng ngắm kênh rạch.",
+   "trang_thai": "cho_duyet",
+   "nguoi": "can-bo",
+   "nguon": "Giả lập minh họa cho bản trình diễn, cần thay bằng dữ liệu khảo sát thực tế"
+  },
+  {
+   "loai": "nha_van_hoa",
+   "ap": "tan-hung",
+   "ten": "Nhà văn hóa ấp Tân Hưng",
+   "vi_do": 9.943,
+   "kinh_do": 105.81700000000001,
+   "anh_bia": "/api/v1/anh-mau/nha-van-hoa-ap.svg",
+   "mo_ta": "Nhà văn hóa ấp.",
+   "nguon": "Giả lập minh họa cho bản trình diễn, cần thay bằng dữ liệu khảo sát thực tế"
+  },
+  {
+   "loai": "nha_van_hoa",
+   "ap": "thuan-hung",
+   "ten": "Nhà văn hóa ấp Thuận Hưng",
+   "vi_do": 9.921,
+   "kinh_do": 105.821,
+   "anh_bia": "/api/v1/anh-mau/nha-van-hoa-ap.svg",
+   "mo_ta": "Nhà văn hóa ấp.",
+   "nguon": "Giả lập minh họa cho bản trình diễn, cần thay bằng dữ liệu khảo sát thực tế"
+  },
+  {
+   "loai": "nha_van_hoa",
+   "ap": "dong-phu",
+   "ten": "Nhà văn hóa ấp Đông Phú",
+   "vi_do": 9.949,
+   "kinh_do": 105.837,
+   "anh_bia": "/api/v1/anh-mau/nha-van-hoa-ap.svg",
+   "mo_ta": "Nhà văn hóa ấp.",
+   "nguon": "Giả lập minh họa cho bản trình diễn, cần thay bằng dữ liệu khảo sát thực tế"
+  }
+ ],
+ "san_pham": [
+  {
+   "ten": "Bưởi Năm Roi sinh học",
+   "chu_the": "HTX Trái cây sinh học OCOP",
+   "ap": "nga-sau",
+   "diem": "Vườn trái cây sinh học ven kênh Cái Muồng",
+   "anh_bia": "/api/v1/anh-mau/buoi-nam-roi.svg",
+   "mua_vu": "Quanh năm, rộ tháng 8 - 12",
+   "mo_ta": "Bưởi canh tác bằng phân hữu cơ và chế phẩm sinh học, có kho lạnh bảo quản sau thu hoạch; đã xuất khẩu sang một số nước châu Âu.",
+   "nguon": "VnBusiness: \"Huyện Châu Thành: Trái cây OCOP tự tin xuất ngoại\" (vnbusiness.vn). Vị trí trong xã và hạng sao chưa xác minh"
+  },
+  {
+   "ten": "Chanh không hạt",
+   "chu_the": "HTX Trái cây sinh học OCOP",
+   "ap": "nga-sau",
+   "diem": "Vườn trái cây sinh học ven kênh Cái Muồng",
+   "anh_bia": "/api/v1/anh-mau/chanh-khong-hat.svg",
+   "mua_vu": "Quanh năm",
+   "mo_ta": "Chanh không hạt canh tác sinh học, vỏ mỏng, nhiều nước.",
+   "nguon": "VnBusiness: \"Huyện Châu Thành: Trái cây OCOP tự tin xuất ngoại\" (vnbusiness.vn). Vị trí trong xã và hạng sao chưa xác minh"
+  },
+  {
+   "ten": "Mít Thái",
+   "chu_the": "HTX Trái cây sinh học OCOP",
+   "ap": "nga-sau",
+   "anh_bia": "/api/v1/anh-mau/mit-thai.svg",
+   "mua_vu": "Quanh năm",
+   "mo_ta": "Mít Thái múi dày, giòn, ngọt.",
+   "nguon": "VnBusiness: \"Huyện Châu Thành: Trái cây OCOP tự tin xuất ngoại\" (vnbusiness.vn). Vị trí trong xã và hạng sao chưa xác minh"
+  },
+  {
+   "ten": "Trà mãng cầu xiêm sấy lạnh",
+   "chu_the": "[Tên chủ thể giả lập]",
+   "ap": "nga-sau",
+   "anh_bia": "/api/v1/anh-mau/tra-mang-cau.svg",
+   "hang_sao": 3,
+   "nam_cong_nhan": 2026,
+   "mua_vu": "Quanh năm",
+   "gia_tham_khao": "[Giá tham khảo]",
+   "mo_ta": "Sản phẩm giả lập để minh họa cách hiển thị sản phẩm OCOP có hạng sao.",
+   "nguon": "Giả lập minh họa cho bản trình diễn, cần thay bằng dữ liệu khảo sát thực tế"
+  },
+  {
+   "ten": "Mứt chanh dây (đề nghị đăng)",
+   "chu_the": "[Tên hộ sản xuất giả lập]",
+   "ap": "nga-sau",
+   "trang_thai": "cho_duyet",
+   "nguoi": "can-bo",
+   "mo_ta": "Đề nghị của ấp đưa sản phẩm của hộ sản xuất lên bản đồ.",
+   "nguon": "Giả lập minh họa cho bản trình diễn, cần thay bằng dữ liệu khảo sát thực tế"
+  }
+ ]
+}
