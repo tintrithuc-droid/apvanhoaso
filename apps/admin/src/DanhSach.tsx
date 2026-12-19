@@ -35,7 +35,7 @@ export function DanhSach() {
     try { await viec(); setThongBao(tb); await tai(); } catch (e) { setLoi((e as Error).message); }
   };
   const tenAp = (n: NoiDung) => (n.ap_id ? dsAp.find((a) => a.id === n.ap_id)?.ten ?? n.ap_ma : 'Toàn xã');
-  const duocSua = (n: NoiDung) => n.trang_thai === 'nhap' || n.trang_thai === 'tra_lai' || (duyet && (n.trang_thai === 'cho_duyet' || n.trang_thai === 'go'));
+  const duocSua = (n: NoiDung) => n.trang_thai === 'nhap' || n.trang_thai === 'tra_lai' || (duyet && n.trang_thai === 'go');
   const soTrang = kq ? Math.max(1, Math.ceil(kq.tong / SO_MOI_TRANG)) : 1;
 
   return (

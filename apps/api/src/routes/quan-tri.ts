@@ -2,7 +2,7 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { canVaiTro, coVaiTro, type NguoiDung } from '../auth.js';
 import { LoiApi } from '../loi.js';
-import { LOAI, TRANG_THAI, apSchema, idParams, lyDoDauVao, noiDungDauVao, noiDungQuanTriSchema } from './schema.js';
+import { LOAI, TRANG_THAI, apSchema, idParams, lyDoDauVao, noiDungDauVao, noiDungQuanTriSchema, noiDungSuaDauVao } from './schema.js';
 
 interface NguoiDungPhamVi extends NguoiDung {
   apId: number | null;
@@ -15,11 +15,11 @@ interface NoiDungVao {
   lich_dang: string | null; lich_go: string | null; ngon_ngu: string; ai_ho_tro: boolean;
 }
 interface DongNoiDung extends Record<string, unknown> {
-  id: number; ap_id: number | null; trang_thai: TrangThai; nguoi_gui: string;
+  id: number; ap_id: number | null; trang_thai: TrangThai; nguoi_gui: string; nguoi_sua_cuoi: string | null;
 }
 
 const COT = `n.id, n.loai, n.tieu_de, n.tom_tat, n.than_bai, n.ap_id, a.ma AS ap_ma, n.trang_thai, n.ly_do,
-  n.nguoi_gui, g.ho_ten AS nguoi_gui_ten, n.nguoi_duyet, n.ngay_duyet, n.lich_dang, n.lich_go, n.ngon_ngu,
+  n.nguoi_gui, g.ho_ten AS nguoi_gui_ten, n.nguoi_sua_cuoi, n.nguoi_duyet, n.ngay_duyet, n.lich_dang, n.lich_go, n.ngon_ngu,
   n.ai_ho_tro, n.ngay_tao, n.ngay_sua`;
 const TU = `FROM noi_dung n LEFT JOIN ap a ON a.id = n.ap_id LEFT JOIN nguoi_dung g ON g.id = n.nguoi_gui`;
 
@@ -76,6 +76,7 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
   // Mọi tuyến quản trị đều cần đăng nhập; đồng bộ hồ sơ người dùng vào CSDL.
   app.addHook('onRequest', async (req) => {
     const nd = await app.xacThuc(req);
+    if (nd.vaiTro.length === 0) throw new LoiApi(403, 'chua_phan_quyen', 'Tài khoản chưa được phân quyền trong hệ thống');
     let apId: number | null = null;
     if (nd.apMa) {
       const r = await app.pool.query<{ id: number }>('SELECT id FROM ap WHERE ma = $1', [nd.apMa]);
@@ -223,7 +224,7 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
   });
 
   app.put<{ Params: { id: number }; Body: NoiDungVao }>('/noi-dung/:id', {
-    schema: { tags: ['Quản trị'], summary: 'Sửa nội dung', params: idParams, body: noiDungDauVao, response: { 200: noiDungQuanTriSchema }, ...bao },
+    schema: { tags: ['Quản trị'], summary: 'Sửa nội dung', params: idParams, body: noiDungSuaDauVao, response: { 200: noiDungQuanTriSchema }, ...bao },
   }, async (req) => {
     const nd = nguoi(req);
     canVaiTro(nd, ...VAI_TRO_NOI_DUNG);
@@ -233,15 +234,16 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
       const cu = await layKhoa(c, req.params.id);
       kiemPhamVi(nd, cu.ap_id);
       const apMoi = laNguoiDuyet(nd) ? b.ap_id : cu.ap_id;
-      const choSua: TrangThai[] = laNguoiDuyet(nd) ? ['nhap', 'tra_lai', 'cho_duyet', 'go'] : ['nhap', 'tra_lai'];
+      // Đang chờ duyệt thì không sửa: người duyệt trả lại kèm lý do để người gửi sửa.
+      const choSua: TrangThai[] = laNguoiDuyet(nd) ? ['nhap', 'tra_lai', 'go'] : ['nhap', 'tra_lai'];
       if (!choSua.includes(cu.trang_thai)) {
         throw new LoiApi(409, 'sai_trang_thai', 'Nội dung ở trạng thái này không sửa được; cần gỡ trước khi sửa');
       }
       const truoc = await docMot(c, cu.id);
       await c.query(
         `UPDATE noi_dung SET loai = $2, tieu_de = $3, tom_tat = $4, than_bai = $5, ap_id = $6, lich_dang = $7, lich_go = $8,
-           ngon_ngu = $9, ai_ho_tro = $10, ngay_sua = now() WHERE id = $1`,
-        [cu.id, b.loai, b.tieu_de.trim(), b.tom_tat, b.than_bai, apMoi, b.lich_dang, b.lich_go, b.ngon_ngu, b.ai_ho_tro]);
+           ngon_ngu = $9, ai_ho_tro = $10, nguoi_sua_cuoi = $11, ngay_sua = now() WHERE id = $1`,
+        [cu.id, b.loai, b.tieu_de.trim(), b.tom_tat, b.than_bai, apMoi, b.lich_dang, b.lich_go, b.ngon_ngu, b.ai_ho_tro, nd.id]);
       const sau = await docMot(c, cu.id);
       await ghiNhatKy(c, nd.id, 'sua', `noi_dung:${cu.id}`, truoc, sau);
       return sau;
@@ -293,8 +295,8 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
         if (!cd.tu.includes(cu.trang_thai)) {
           throw new LoiApi(409, 'sai_trang_thai', `Không thể ${cd.hanhDong.replace('_', ' ')} nội dung đang ở trạng thái ${cu.trang_thai}`);
         }
-        if (cd.hanhDong === 'duyet' && cu.nguoi_gui === nd.id) {
-          throw new LoiApi(409, 'tu_duyet', 'Người tạo nội dung không tự duyệt nội dung của mình');
+        if (cd.hanhDong === 'duyet' && (cu.nguoi_gui === nd.id || cu.nguoi_sua_cuoi === nd.id)) {
+          throw new LoiApi(409, 'tu_duyet', 'Người tạo hoặc người sửa sau cùng không tự duyệt nội dung này');
         }
         const truoc = await docMot(c, cu.id);
         if (cd.den === 'da_duyet') {

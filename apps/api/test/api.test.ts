@@ -4,7 +4,10 @@ import { dungMoiTruong } from './ho-tro.js';
 type MT = Awaited<ReturnType<typeof dungMoiTruong>>;
 let mt: MT;
 let tk: Record<string, string>;
+let apMotId: number;
 
+const day = (p: Record<string, unknown>) => ({ loai: 'tin', tom_tat: '', than_bai: '', ap_id: null, lich_dang: null,
+  lich_go: null, ngon_ngu: 'vi', ai_ho_tro: false, ...p });
 const goi = async (method: string, url: string, token?: string, payload?: unknown) => {
   const r = await mt.app.inject({ method: method as 'GET', url, payload: payload as object,
     headers: token ? { authorization: `Bearer ${token}` } : {} });
@@ -23,6 +26,7 @@ beforeAll(async () => {
   };
   await goi('POST', '/api/v1/quan-tri/ap', tk.quanTri, { ma: 'ap-mot', ten: 'Ấp Một', thu_tu: 1 });
   await goi('POST', '/api/v1/quan-tri/ap', tk.quanTri, { ma: 'ap-hai', ten: 'Ấp Hai', thu_tu: 2 });
+  apMotId = (await goi('GET', '/api/v1/ap')).body.find((x: { ma: string }) => x.ma === 'ap-mot').id;
 });
 afterAll(async () => { await mt.app.close(); await mt.pool.end(); });
 
@@ -74,7 +78,7 @@ describe('quy trình nội dung', () => {
   });
   it('cán bộ ấp khác không xem, không sửa được', async () => {
     expect((await goi('GET', `/api/v1/quan-tri/noi-dung/${id}`, tk.apHai)).status).toBe(403);
-    expect((await goi('PUT', `/api/v1/quan-tri/noi-dung/${id}`, tk.apHai, { loai: 'tin', tieu_de: 'Sửa trái phép' })).status).toBe(403);
+    expect((await goi('PUT', `/api/v1/quan-tri/noi-dung/${id}`, tk.apHai, day({ tieu_de: 'Sửa trái phép' }))).status).toBe(403);
     const ds = await goi('GET', '/api/v1/quan-tri/noi-dung', tk.apHai);
     expect(ds.body.tong).toBe(0);
   });
@@ -101,7 +105,7 @@ describe('quy trình nội dung', () => {
     expect((await goi('POST', `/api/v1/quan-tri/noi-dung/${id}/duyet`, tk.apMot)).status).toBe(403);
   });
   it('cán bộ ấp không sửa khi đang chờ duyệt', async () => {
-    expect((await goi('PUT', `/api/v1/quan-tri/noi-dung/${id}`, tk.apMot, { loai: 'tin', tieu_de: 'Sửa khi chờ' })).status).toBe(409);
+    expect((await goi('PUT', `/api/v1/quan-tri/noi-dung/${id}`, tk.apMot, day({ tieu_de: 'Sửa khi chờ' }))).status).toBe(409);
   });
   it('trả lại phải có lý do', async () => {
     expect((await goi('POST', `/api/v1/quan-tri/noi-dung/${id}/tra-lai`, tk.duyet, {})).status).toBe(400);
@@ -109,7 +113,7 @@ describe('quy trình nội dung', () => {
     expect(r.body).toMatchObject({ trang_thai: 'tra_lai', ly_do: 'Bổ sung ảnh minh họa' });
   });
   it('sửa lại, gửi lại, duyệt thì công khai thấy', async () => {
-    expect((await goi('PUT', `/api/v1/quan-tri/noi-dung/${id}`, tk.apMot, { loai: 'tin', tieu_de: 'Họp dân ấp Một (đã bổ sung)' })).status).toBe(200);
+    expect((await goi('PUT', `/api/v1/quan-tri/noi-dung/${id}`, tk.apMot, day({ tieu_de: 'Họp dân ấp Một (đã bổ sung)', ap_id: apMotId }))).status).toBe(200);
     await goi('POST', `/api/v1/quan-tri/noi-dung/${id}/gui-duyet`, tk.apMot);
     const r = await goi('POST', `/api/v1/quan-tri/noi-dung/${id}/duyet`, tk.duyet);
     expect(r.body).toMatchObject({ trang_thai: 'da_duyet', nguoi_duyet: 'dv', ly_do: null });
@@ -121,7 +125,7 @@ describe('quy trình nội dung', () => {
     expect((await goi('GET', '/api/v1/noi-dung?ap=ap-hai')).body.map((n: { id: number }) => n.id)).not.toContain(id);
   });
   it('đã duyệt thì không sửa, không xóa; gỡ thì công khai hết thấy', async () => {
-    expect((await goi('PUT', `/api/v1/quan-tri/noi-dung/${id}`, tk.duyet, { loai: 'tin', tieu_de: 'Sửa khi đã đăng' })).status).toBe(409);
+    expect((await goi('PUT', `/api/v1/quan-tri/noi-dung/${id}`, tk.duyet, day({ tieu_de: 'Sửa khi đã đăng' }))).status).toBe(409);
     expect((await goi('DELETE', `/api/v1/quan-tri/noi-dung/${id}`, tk.apMot)).status).toBe(409);
     expect((await goi('POST', `/api/v1/quan-tri/noi-dung/${id}/go`, tk.duyet, { ly_do: 'Hết thời hạn thông báo' })).body.trang_thai).toBe('go');
     expect((await goi('GET', `/api/v1/noi-dung/${id}`)).status).toBe(404);
@@ -152,6 +156,32 @@ describe('quy trình nội dung', () => {
     expect(r.body.map((k: { hanh_dong: string }) => k.hanh_dong).reverse())
       .toEqual(['tao', 'gui_duyet', 'tra_lai', 'sua', 'gui_duyet', 'duyet', 'go']);
     await expect(mt.pool.query('DELETE FROM nhat_ky')).rejects.toThrow(/chỉ được thêm/);
+  });
+});
+
+describe('tách bạch người sửa và người duyệt', () => {
+  it('người duyệt sửa nội dung của người khác thì không tự duyệt được', async () => {
+    const t = await goi('POST', '/api/v1/quan-tri/noi-dung', tk.apMot, { loai: 'tin', tieu_de: 'Tin gốc' });
+    await goi('POST', `/api/v1/quan-tri/noi-dung/${t.body.id}/gui-duyet`, tk.apMot);
+    // đang chờ duyệt thì không ai sửa được, kể cả người duyệt
+    expect((await goi('PUT', `/api/v1/quan-tri/noi-dung/${t.body.id}`, tk.duyet, day({ tieu_de: 'Thay ruột', ap_id: apMotId }))).status).toBe(409);
+    await goi('POST', `/api/v1/quan-tri/noi-dung/${t.body.id}/duyet`, tk.duyet2);
+    await goi('POST', `/api/v1/quan-tri/noi-dung/${t.body.id}/go`, tk.duyet2, { ly_do: 'Cần sửa nội dung' });
+    const s = await goi('PUT', `/api/v1/quan-tri/noi-dung/${t.body.id}`, tk.duyet, day({ tieu_de: 'Thay ruột', ap_id: apMotId }));
+    expect(s.body.nguoi_sua_cuoi).toBe('dv');
+    await goi('POST', `/api/v1/quan-tri/noi-dung/${t.body.id}/gui-duyet`, tk.duyet);
+    expect((await goi('POST', `/api/v1/quan-tri/noi-dung/${t.body.id}/duyet`, tk.duyet)).body.loi).toBe('tu_duyet');
+    expect((await goi('POST', `/api/v1/quan-tri/noi-dung/${t.body.id}/duyet`, tk.duyet2)).status).toBe(200);
+  });
+  it('sửa thiếu trường thì báo lỗi, không tự đổi phạm vi', async () => {
+    const t = await goi('POST', '/api/v1/quan-tri/noi-dung', tk.apMot, { loai: 'tin', tieu_de: 'Giữ phạm vi' });
+    expect((await goi('PUT', `/api/v1/quan-tri/noi-dung/${t.body.id}`, tk.duyet, { loai: 'tin', tieu_de: 'Thiếu ap_id' })).status).toBe(400);
+    expect((await goi('GET', `/api/v1/quan-tri/noi-dung/${t.body.id}`, tk.duyet)).body.ap_id).toBe(apMotId);
+  });
+  it('tài khoản chưa có vai trò bị chặn và không được ghi vào CSDL', async () => {
+    const r = await goi('GET', '/api/v1/quan-tri/toi', await mt.token('khach', []));
+    expect(r.status).toBe(403);
+    expect((await mt.pool.query("SELECT 1 FROM nguoi_dung WHERE id = 'khach'")).rowCount).toBe(0);
   });
 });
 

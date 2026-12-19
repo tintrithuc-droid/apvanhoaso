@@ -28,10 +28,17 @@ export function BieuMau(p: { cu: NoiDung | null; dsAp: Ap[]; onXong: (n: NoiDung
     if (tomTat.length > 500) l.tomTat = 'Tóm tắt tối đa 500 ký tự.';
     if (lichDang && lichGo && new Date(lichGo) <= new Date(lichDang)) l.lichGo = 'Thời điểm gỡ phải sau thời điểm đăng.';
     setLoi(l);
-    if (Object.keys(l).length) return;
+    const dau = Object.keys(l)[0];
+    if (dau) {
+      // Đưa tiêu điểm tới ô lỗi đầu tiên để người dùng bàn phím, trình đọc màn hình biết ngay.
+      const ma: Record<string, string> = { tieuDe: 'bm-tieu-de', tomTat: 'bm-tom-tat', lichGo: 'bm-lich-go' };
+      document.getElementById(ma[dau] ?? '')?.focus();
+      return;
+    }
     const b: NoiDungVao = {
       loai, tieu_de: tieuDe.trim(), tom_tat: tomTat, than_bai: thanBai,
-      ap_id: apId ? Number(apId) : null, lich_dang: sangIso(lichDang), lich_go: sangIso(lichGo), ai_ho_tro: aiHoTro,
+      ap_id: apId ? Number(apId) : null, lich_dang: sangIso(lichDang), lich_go: sangIso(lichGo),
+      ngon_ngu: p.cu?.ngon_ngu ?? 'vi', ai_ho_tro: aiHoTro,
     };
     setDangLuu(true);
     try {
@@ -42,7 +49,7 @@ export function BieuMau(p: { cu: NoiDung | null; dsAp: Ap[]; onXong: (n: NoiDung
   }
 
   const moTa = (k: string) => (loi[k] ? { 'aria-invalid': true, 'aria-describedby': `loi-${k}` } : {});
-  const baoLoi = (k: string) => loi[k] && <p id={`loi-${k}`} className="loi-o">{loi[k]}</p>;
+  const baoLoi = (k: string) => loi[k] && <p id={`loi-${k}`} className="loi-o" role="alert">{loi[k]}</p>;
 
   return (
     <form onSubmit={luu} noValidate className="bieu-mau">

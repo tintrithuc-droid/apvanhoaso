@@ -29,6 +29,7 @@ CREATE TABLE noi_dung (
   trang_thai     trang_thai_noi_dung NOT NULL DEFAULT 'nhap',
   ly_do          text,                        -- lý do trả lại / gỡ
   nguoi_gui      text NOT NULL REFERENCES nguoi_dung(id),
+  nguoi_sua_cuoi text REFERENCES nguoi_dung(id), -- để chặn người đã sửa tự duyệt
   nguoi_duyet    text REFERENCES nguoi_dung(id),
   ngay_duyet     timestamptz,
   lich_dang      timestamptz,

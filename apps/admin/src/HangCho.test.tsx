@@ -8,7 +8,7 @@ import type { NoiDung, Toi } from './kieu';
 
 const mau = (id: number, nguoi_gui = 'cb1'): NoiDung => ({
   id, loai: 'tin', tieu_de: `Tin số ${id}`, tom_tat: '', than_bai: 'Nội dung', ap_id: 1, ap_ma: 'ap-mot',
-  trang_thai: 'cho_duyet', ly_do: null, nguoi_gui, nguoi_gui_ten: 'Cán bộ ấp Một', nguoi_duyet: null,
+  trang_thai: 'cho_duyet', ly_do: null, nguoi_gui, nguoi_gui_ten: 'Cán bộ ấp Một', nguoi_sua_cuoi: null, nguoi_duyet: null,
   ngay_duyet: null, lich_dang: null, lich_go: null, ngon_ngu: 'vi', ai_ho_tro: false,
   ngay_tao: '2026-12-19T01:00:00Z', ngay_sua: '2026-12-19T01:00:00Z',
 });
@@ -54,8 +54,12 @@ describe('Hàng chờ duyệt', () => {
   });
 
   it('không cho người tạo tự duyệt', async () => {
-    dung([mau(4, 'dv')]);
+    const api = dung([mau(4, 'dv')]);
     const the = (await screen.findByText('Tin số 4')).closest('li')!;
-    expect(within(the).getByRole('button', { name: 'Duyệt' })).toBeDisabled();
+    const nut = within(the).getByRole('button', { name: 'Duyệt' });
+    expect(nut).toHaveAttribute('aria-disabled', 'true');
+    expect(nut).toHaveAccessibleDescription(/cần người duyệt khác/);
+    await userEvent.click(nut);
+    expect(api.duyet).not.toHaveBeenCalled();
   });
 });

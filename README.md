@@ -36,5 +36,5 @@ Chạy trang quản trị: `pnpm --filter @apvhs/admin dev` (chuyển tiếp `/a
 `cho_duyet` → trả lại kèm lý do → `tra_lai` → sửa, gửi lại.
 `da_duyet` → gỡ kèm lý do → `go` → sửa, gửi lại.
 
-Cán bộ ấp chỉ thao tác trong ấp được phân công (thuộc tính `ap_ma` trên Keycloak). Người tạo không tự duyệt
-nội dung của mình. Mọi thao tác ghi vào `nhat_ky`, bảng này chỉ được thêm.
+Cán bộ ấp chỉ thao tác trong ấp được phân công (thuộc tính `ap_ma` trên Keycloak). Người tạo hoặc người sửa sau cùng
+không tự duyệt nội dung đó; đang chờ duyệt thì không sửa, người duyệt trả lại kèm lý do. Mọi thao tác ghi vào `nhat_ky`, bảng này chỉ được thêm.

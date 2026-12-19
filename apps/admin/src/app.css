@@ -92,3 +92,4 @@ input, select, textarea { font: inherit; color: var(--chu); background: var(--be
   .bang td { border: 0; padding: 4px 12px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.nut[aria-disabled='true'] { opacity: 0.55; cursor: not-allowed; }

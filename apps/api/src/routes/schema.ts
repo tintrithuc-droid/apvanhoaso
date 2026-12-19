@@ -37,6 +37,7 @@ export const noiDungQuanTriSchema = {
     ly_do: { type: ['string', 'null'] },
     nguoi_gui: { type: 'string' },
     nguoi_gui_ten: { type: ['string', 'null'] },
+    nguoi_sua_cuoi: { type: ['string', 'null'] },
     nguoi_duyet: { type: ['string', 'null'] },
     lich_dang: ngay,
     lich_go: ngay,
@@ -73,4 +74,17 @@ export const lyDoDauVao = {
   additionalProperties: false,
   required: ['ly_do'],
   properties: { ly_do: { type: 'string', minLength: 5, maxLength: 1000 } },
+} as const;
+
+/** Sửa: gửi đủ mọi trường, không gán mặc định, để không vô tình đổi phạm vi hay ngôn ngữ. */
+export const noiDungSuaDauVao = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['loai', 'tieu_de', 'tom_tat', 'than_bai', 'ap_id', 'lich_dang', 'lich_go', 'ngon_ngu', 'ai_ho_tro'],
+  properties: Object.fromEntries(
+    Object.entries(noiDungDauVao.properties).map(([k, v]) => {
+      const { default: _boQua, ...con } = v as Record<string, unknown>;
+      return [k, con];
+    }),
+  ),
 } as const;

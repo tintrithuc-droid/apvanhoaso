@@ -7,13 +7,13 @@ export interface Toi { id: string; ho_ten: string; vai_tro: VaiTro[]; ap_ma: str
 export interface NoiDung {
   id: number; loai: LoaiNoiDung; tieu_de: string; tom_tat: string; than_bai: string;
   ap_id: number | null; ap_ma: string | null; trang_thai: TrangThai; ly_do: string | null;
-  nguoi_gui: string; nguoi_gui_ten: string | null; nguoi_duyet: string | null;
+  nguoi_gui: string; nguoi_gui_ten: string | null; nguoi_sua_cuoi: string | null; nguoi_duyet: string | null;
   ngay_duyet: string | null; lich_dang: string | null; lich_go: string | null;
   ngon_ngu: string; ai_ho_tro: boolean; ngay_tao: string; ngay_sua: string;
 }
 export interface NoiDungVao {
   loai: LoaiNoiDung; tieu_de: string; tom_tat: string; than_bai: string; ap_id: number | null;
-  lich_dang: string | null; lich_go: string | null; ai_ho_tro: boolean;
+  lich_dang: string | null; lich_go: string | null; ngon_ngu: string; ai_ho_tro: boolean;
 }
 
 export const TEN_LOAI: Record<LoaiNoiDung, string> = {

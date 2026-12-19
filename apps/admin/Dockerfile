@@ -13,6 +13,9 @@ COPY apps/admin apps/admin
 RUN pnpm --filter @apvhs/ui-tokens build && pnpm --filter @apvhs/admin exec vite build
 
 FROM caddy:2-alpine
+# Bỏ capability gắn sẵn trên tệp caddy để chạy được với cap_drop ALL, chạy bằng người dùng không đặc quyền.
+RUN apk add --no-cache libcap && setcap -r /usr/bin/caddy && apk del libcap
 COPY apps/admin/Caddyfile /etc/caddy/Caddyfile
 COPY --from=dung /src/apps/admin/dist /srv/quan-tri
+USER nobody
 EXPOSE 8080

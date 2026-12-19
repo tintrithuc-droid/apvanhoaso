@@ -13,6 +13,7 @@ export function HangCho() {
   const [lyDo, setLyDo] = useState('');
   const [loiLyDo, setLoiLyDo] = useState('');
   const [dangGui, setDangGui] = useState(false);
+  const tuMinh = (n: NoiDung) => n.nguoi_gui === toi.id || n.nguoi_sua_cuoi === toi.id;
 
   const tai = useCallback(async () => {
     setLoi('');
@@ -61,12 +62,13 @@ export function HangCho() {
               <p className="phu">{TEN_LOAI[n.loai]} · {n.ap_ma ? `Ấp ${n.ap_ma}` : 'Toàn xã'} · gửi {ngayGio(n.ngay_sua)}</p>
               <h2 className="the-tieu-de">{n.tieu_de}</h2>
               <p className="phu">Người gửi: {n.nguoi_gui_ten || n.nguoi_gui}</p>
+              {tuMinh(n) && <p id={`tu-duyet-${n.id}`} className="phu">Anh/chị đã tạo hoặc sửa nội dung này nên cần người duyệt khác.</p>}
             </div>
             <div className="the-nut">
               <button type="button" className="nut phu-nut" onClick={() => setDangXem(n)}>Xem</button>
-              <button type="button" className="nut chinh" disabled={dangGui || n.nguoi_gui === toi.id}
-                title={n.nguoi_gui === toi.id ? 'Người tạo không tự duyệt nội dung của mình' : undefined}
-                onClick={() => duyet(n)}>Duyệt</button>
+              <button type="button" className="nut chinh" disabled={dangGui} aria-disabled={tuMinh(n) || undefined}
+                aria-describedby={tuMinh(n) ? `tu-duyet-${n.id}` : undefined}
+                onClick={() => { if (!tuMinh(n)) void duyet(n); }}>Duyệt</button>
               <button type="button" className="nut nguy-hiem-vien" onClick={() => { setTraLai(n); setLyDo(''); setLoiLyDo(''); }}>Trả lại</button>
             </div>
           </li>
@@ -82,7 +84,8 @@ export function HangCho() {
             <div className="hang-nut">
               <button type="button" className="nut phu-nut" onClick={() => setDangXem(null)}>Đóng</button>
               <button type="button" className="nut nguy-hiem-vien" onClick={() => setTraLai(dangXem)}>Trả lại</button>
-              <button type="button" className="nut chinh" disabled={dangGui || dangXem.nguoi_gui === toi.id} onClick={() => duyet(dangXem)}>Duyệt và đăng</button>
+              <button type="button" className="nut chinh" disabled={dangGui} aria-disabled={tuMinh(dangXem) || undefined}
+                onClick={() => { if (!tuMinh(dangXem)) void duyet(dangXem); }}>Duyệt và đăng</button>
             </div>
           </>
         )}
