@@ -172,7 +172,10 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
     cotGhi: ['loai', 'tieu_de', 'tom_tat', 'than_bai', 'ap_id', 'lich_dang', 'lich_go', 'ngon_ngu', 'ai_ho_tro', 'anh_bia', 'nguon'],
     timTheo: 'x.tieu_de',
     dauVao: noiDungDauVao, dauVaoSua: noiDungSuaDauVao, schemaRa: noiDungQuanTriSchema,
-    locThem: { loai: { schema: { type: 'string', enum: LOAI }, sql: 'x.loai = ?' } },
+    locThem: {
+      loai: { schema: { type: 'string', enum: LOAI }, sql: 'x.loai = ?' },
+      la_sach: { schema: { type: 'boolean' }, sql: "(x.loai = 'sach') = ?" },
+    },
     kiemTra: kiemLich,
   });
 
