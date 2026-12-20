@@ -3,7 +3,7 @@
 import java.util.Properties
 
 plugins {
-    id("com.android.application") version "8.13.0"
+    id("com.android.application") // AGP 8.13.0, khai báo ở build.gradle.kts gốc
     kotlin("android") // cùng phiên bản Kotlin khai báo ở build.gradle.kts gốc
 }
 
