@@ -125,7 +125,8 @@ export function taoBoNhanDien(pool: pg.Pool, ch: CauHinhDonVi, tuyChon: { thoiGi
         ghi(khoaMd, kqMd, g);
         return kqMd;
       }
-      const kq = await nhanDien(pool, ch, h);
+      // Tra thuần theo mã/tên miền, KHÔNG rơi về đơn vị mặc định: tên miền vừa bị gỡ (danh sách còn cũ) phải ra khong_ro.
+      const kq = await nhanDien(pool, { tenMienGoc: ch.tenMienGoc }, h);
       ghi(h, kq, g);
       return kq;
     },

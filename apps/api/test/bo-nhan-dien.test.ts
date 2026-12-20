@@ -129,4 +129,13 @@ describe('bộ nhận diện đơn vị theo tên miền', () => {
     await cu;
     expect(g.goi.filter((x) => x === 'ds').length).toBe(2);
   });
+
+  it('tên miền riêng vừa gỡ (danh sách còn cũ) không bị phục vụ như đơn vị mặc định', async () => {
+    const dv = [{ ma: 'chau-thanh', ten_mien_rieng: [] as string[] }, { ma: 'xa-b', ten_mien_rieng: ['vanhoa.xab.vn'] }];
+    const g = poolGia(dv);
+    const bo = taoBoNhanDien(g.pool, { tenMienGoc: GOC, donViMacDinh: 'chau-thanh' });
+    await bo.nhanDien('localhost');
+    dv[1]!.ten_mien_rieng = []; // gỡ ở tiến trình khác hoặc bằng SQL, danh sách nạp sẵn còn cũ
+    expect((await bo.nhanDien('vanhoa.xab.vn')).cheDo).toBe('khong_ro');
+  });
 });
