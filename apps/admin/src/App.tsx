@@ -12,14 +12,16 @@ import { DanhMucAp, HoSoMotAp } from './HoSoAp';
 import { NhatKy } from './NhatKy';
 import { Rong } from './ThanhPhan';
 import { ApCuaToi, TongQuanXa } from './TongQuan';
+import { TrangCuaToi, TrangDeNghi, TrangGiaoDien, TrangLichPhat, TrangManHinh, TrangThongKe, TrangTuyen } from './VanHanh';
 import { laNguoiDuyet, TEN_VAI_TRO, type Toi } from './kieu';
 
 interface MucMenu { duong: string; nhan: string; bt: TenBieuTuong; dem?: number }
 interface NhomMenu { ten: string; muc: MucMenu[] }
 
 /** Menu theo vai trò: cấp xã điều hành và duyệt; cấp ấp soạn và theo dõi việc của ấp mình. */
-export function menuTheoVaiTro(toi: Toi, choDuyet = 0, tg: TenGoi = TG): NhomMenu[] {
+export function menuTheoVaiTro(toi: Toi, choDuyet = 0, tg: TenGoi = TG, deNghi = 0): NhomMenu[] {
   const duyet = laNguoiDuyet(toi);
+  const v = (x: Toi['vai_tro'][number]) => toi.vai_tro.includes(x);
   const soan: MucMenu[] = [
     { duong: 'noi-dung', nhan: 'Bài viết', bt: 'noiDung' },
     { duong: 'sach', nhan: 'Sách điện tử', bt: 'sach' },
@@ -28,38 +30,53 @@ export function menuTheoVaiTro(toi: Toi, choDuyet = 0, tg: TenGoi = TG): NhomMen
     { duong: 'diem', nhan: 'Điểm trên bản đồ', bt: 'diem' },
     { duong: 'san-pham', nhan: 'Sản phẩm, OCOP', bt: 'sanPham' },
   ];
+  const manHinh = (coLich: boolean): MucMenu[] => [
+    { duong: 'man-hinh', nhan: 'Màn hình', bt: 'manHinh' },
+    ...(coLich ? [{ duong: 'lich-phat', nhan: 'Lịch phát', bt: 'lich' as const }] : []),
+    ...(v('quan_tri_xa') ? [{ duong: 'giao-dien', nhan: 'Giao diện', bt: 'giaoDien' as const }] : []),
+    { duong: 'thong-ke', nhan: 'Thống kê', bt: 'thongKe' },
+  ];
   if (duyet) {
     return [
       { ten: 'Điều hành', muc: [
         { duong: 'tong-quan', nhan: `Tổng quan toàn ${tg.capTren}`, bt: 'tongQuan' },
         { duong: 'hang-cho', nhan: 'Hàng chờ duyệt', bt: 'hangCho', dem: choDuyet },
+        { duong: 'de-nghi', nhan: 'Đề nghị của chủ thể', bt: 'deNghi', dem: deNghi },
       ] },
       { ten: 'Nội dung', muc: soan },
-      { ten: 'Bản đồ số', muc: banDo },
+      { ten: 'Bản đồ số', muc: [...banDo, { duong: 'tuyen', nhan: 'Tuyến tham quan', bt: 'tuyen' }] },
+      { ten: `Màn hình ${tg.coSo}`, muc: manHinh(true) },
       { ten: 'Danh mục', muc: [
         { duong: 'ap', nhan: `Hồ sơ các ${tg.coSo}`, bt: 'ap' },
         { duong: 'nhat-ky', nhan: 'Nhật ký thao tác', bt: 'nhatKy' },
       ] },
     ];
   }
-  if (toi.vai_tro.includes('can_bo_ap')) {
-    return [
+  const nhom: NhomMenu[] = [];
+  if (v('can_bo_ap')) {
+    nhom.push(
       { ten: `${tg.CoSo} của tôi`, muc: [{ duong: 'ap-cua-toi', nhan: `Trang của ${tg.coSo}`, bt: 'ap' }] },
       { ten: 'Nội dung', muc: soan },
       { ten: 'Bản đồ số', muc: banDo },
-    ];
+    );
   }
-  return [];
+  if (v('ky_thuat')) nhom.push({ ten: 'Kỹ thuật', muc: manHinh(true) });
+  else if (v('can_bo_ap')) nhom.push({ ten: `Màn hình ${tg.coSo}`, muc: manHinh(false) });
+  if (v('chu_the_ocop')) nhom.push({ ten: 'Chủ thể OCOP', muc: [{ duong: 'cua-toi', nhan: 'Cơ sở, sản phẩm của tôi', bt: 'sanPham' }] });
+  return nhom;
 }
 
 export function trangMacDinh(toi: Toi): string {
   if (laNguoiDuyet(toi)) return 'tong-quan';
   if (toi.vai_tro.includes('can_bo_ap')) return 'ap-cua-toi';
+  if (toi.vai_tro.includes('ky_thuat')) return 'man-hinh';
+  if (toi.vai_tro.includes('chu_the_ocop')) return 'cua-toi';
   return '';
 }
 
 function NoiDungTrang({ tuyen, toi }: { tuyen: string; toi: Toi }): ReactNode {
   const duyet = laNguoiDuyet(toi);
+  const coVaiTro = (t: Toi, ...ds: Toi['vai_tro']) => ds.some((x) => t.vai_tro.includes(x));
   const [goc, thamSo] = tuyen.split('/');
   switch (goc) {
     case 'tong-quan': return duyet ? <TongQuanXa /> : null;
@@ -75,6 +92,13 @@ function NoiDungTrang({ tuyen, toi }: { tuyen: string; toi: Toi }): ReactNode {
     case 'sach': return <TrangSachDienTu />;
     case 'diem': return <TrangDiem />;
     case 'san-pham': return <TrangSanPham />;
+    case 'man-hinh': return coVaiTro(toi, 'quan_tri_xa', 'ky_thuat', 'can_bo_ap') || duyet ? <TrangManHinh /> : null;
+    case 'lich-phat': return duyet || coVaiTro(toi, 'ky_thuat') ? <TrangLichPhat /> : null;
+    case 'giao-dien': return coVaiTro(toi, 'quan_tri_xa') ? <TrangGiaoDien /> : null;
+    case 'thong-ke': return <TrangThongKe />;
+    case 'tuyen': return duyet ? <TrangTuyen /> : null;
+    case 'de-nghi': return duyet ? <TrangDeNghi /> : null;
+    case 'cua-toi': return coVaiTro(toi, 'chu_the_ocop') ? <TrangCuaToi /> : null;
     default: return null;
   }
 }
@@ -84,6 +108,7 @@ export function App() {
   const [toi, setToi] = useState<Toi | null>(null);
   const [loi, setLoi] = useState('');
   const [choDuyet, setChoDuyet] = useState(0);
+  const [deNghi, setDeNghi] = useState(0);
   const [moMenu, setMoMenu] = useState(false);
   const tuyen = useTuyen();
   const tg = TG;
@@ -112,6 +137,7 @@ export function App() {
   useEffect(() => {
     if (!toi || !laNguoiDuyet(toi)) return;
     api.hangCho().then((d) => setChoDuyet(d.length)).catch(() => undefined);
+    api.deNghi('cho_duyet').then((d) => setDeNghi(d.length)).catch(() => undefined);
     setMoMenu(false);
   }, [toi, api, tuyen]);
 
@@ -136,7 +162,7 @@ export function App() {
   }
   if (!toi) return <main className="giua">{loi ? <p role="alert" className="bao-loi">{loi}</p> : <p className="dang-tai">Đang tải…</p>}</main>;
 
-  const menu = menuTheoVaiTro(toi, choDuyet, tg);
+  const menu = menuTheoVaiTro(toi, choDuyet, tg, deNghi);
   const macDinh = trangMacDinh(toi);
   const hienTai = tuyen || macDinh;
   const goc = hienTai.split('/')[0];

@@ -1,4 +1,5 @@
 import type {
+  CauHinhManHinh, DeNghi, DongLenh, LenhManHinh, LichPhat, LichPhatVao, ManHinh, MucCuaToi, ThongKe, Tuyen, TuyenVao,
   Ap, Diem, DiemVao, DongNhatKy, HoSoAp, MucCho, NoiDung, NoiDungVao, SanPham, SanPhamVao, Toi, TongQuan, TrangSach, TrangThai,
 } from './kieu';
 
@@ -53,6 +54,38 @@ export function taoApi(layToken: LayToken, goc = '/api/v1') {
     diem: quyTrinh<Diem, DiemVao>('diem'),
     sanPham: quyTrinh<SanPham, SanPhamVao>('san-pham'),
     trangSach: (id: number) => goi<TrangSach[]>('GET', `/quan-tri/noi-dung/${id}/trang`),
+    // ---- Vận hành ----
+    manHinh: () => goi<ManHinh[]>('GET', '/quan-tri/man-hinh'),
+    themManHinh: (b: { ten: string; ap_id: number | null }) => goi<ManHinh & { ma_kich_hoat: string }>('POST', '/quan-tri/man-hinh', b),
+    suaManHinh: (id: number, b: { ten?: string; ap_id?: number | null; cau_hinh?: Partial<CauHinhManHinh> }) => goi<ManHinh>('PUT', `/quan-tri/man-hinh/${id}`, b),
+    capLaiMa: (id: number) => goi<{ ma_kich_hoat: string; han_kich_hoat: string }>('POST', `/quan-tri/man-hinh/${id}/ma-kich-hoat`),
+    voHieuManHinh: (id: number) => goi<{ ok: true }>('POST', `/quan-tri/man-hinh/${id}/vo-hieu`),
+    guiLenh: (id: number, lenh: LenhManHinh) => goi<unknown>('POST', `/quan-tri/man-hinh/${id}/lenh`, { lenh }),
+    dsLenh: (id: number) => goi<DongLenh[]>('GET', `/quan-tri/man-hinh/${id}/lenh`),
+    giaoDien: () => goi<{ xa: string; ap: { id: number; ma: string; ten: string; giao_dien: string | null }[] }>('GET', '/quan-tri/giao-dien'),
+    luuGiaoDien: (b: { xa?: string; ap?: { id: number; giao_dien: string | null }[] }) => goi<{ ok: true }>('PUT', '/quan-tri/giao-dien', b),
+    lichPhat: () => goi<LichPhat[]>('GET', '/quan-tri/lich-phat'),
+    themLichPhat: (b: LichPhatVao) => goi<LichPhat>('POST', '/quan-tri/lich-phat', b),
+    suaLichPhat: (id: number, b: Partial<LichPhatVao>) => goi<LichPhat>('PUT', `/quan-tri/lich-phat/${id}`, b),
+    xoaLichPhat: (id: number) => goi<void>('DELETE', `/quan-tri/lich-phat/${id}`),
+    thongKe: (loc: { tu?: string; den?: string; ap_id?: number }) => goi<ThongKe>('GET', `/quan-tri/thong-ke${qs(loc)}`),
+    tuyen: () => goi<Tuyen[]>('GET', '/quan-tri/tuyen'),
+    themTuyen: (b: TuyenVao) => goi<Tuyen>('POST', '/quan-tri/tuyen', b),
+    suaTuyen: (id: number, b: Partial<TuyenVao>) => goi<Tuyen>('PUT', `/quan-tri/tuyen/${id}`, b),
+    xoaTuyen: (id: number) => goi<void>('DELETE', `/quan-tri/tuyen/${id}`),
+    nguoiDung: (vai_tro?: string) => goi<{ id: string; ho_ten: string; vai_tro: string[]; ap_ten: string | null }[]>('GET', `/quan-tri/nguoi-dung${qs({ vai_tro })}`),
+    ganChuThe: (kieu: 'diem' | 'san-pham', id: number, chu_so_huu: string | null) => goi<unknown>('PUT', `/quan-tri/${kieu}/${id}/chu-so-huu`, { chu_so_huu }),
+    cuaToi: () => goi<{ diem: MucCuaToi[]; san_pham: MucCuaToi[] }>('GET', '/quan-tri/cua-toi'),
+    guiDeNghi: (b: { doi_tuong: 'diem' | 'san_pham'; id: number; du_lieu_moi: Record<string, unknown>; ghi_chu?: string }) => goi<unknown>('POST', '/quan-tri/de-nghi', b),
+    deNghi: (trang_thai?: string) => goi<DeNghi[]>('GET', `/quan-tri/de-nghi${qs({ trang_thai })}`),
+    xuLyDeNghi: (id: number, dong_y: boolean, ly_do?: string) => goi<unknown>('POST', `/quan-tri/de-nghi/${id}/xu-ly`, { dong_y, ...(ly_do ? { ly_do } : {}) }),
+    /** Tải tệp có đăng nhập (QR, xuất dữ liệu): trả Blob để lưu hoặc hiển thị. */
+    taiTep: async (duong: string) => {
+      const token = await layToken();
+      const r = await fetch(goc + duong, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (!r.ok) { const du = await r.json().catch(() => ({})); throw new LoiGoiApi(r.status, du.loi ?? 'loi', du.thong_bao ?? 'Không tải được tệp'); }
+      return { blob: await r.blob(), duongDan: r.headers.get('X-Duong-Dan') };
+    },
     luuTrangSach: (id: number, ds: TrangSach[]) => goi<{ so_trang: number }>('PUT', `/quan-tri/noi-dung/${id}/trang`,
       ds.map(({ tieu_de, noi_dung, anh, chu_thich }) => ({ tieu_de, noi_dung, anh, chu_thich }))),
   };
