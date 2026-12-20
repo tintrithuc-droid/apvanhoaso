@@ -1,4 +1,4 @@
-# Đặc tả kỹ thuật – Ấp văn hóa số Châu Thành (V1, 19/12/2026)
+# Đặc tả kỹ thuật – Ấp văn hóa số (V2, 20/12/2026)
 
 Tài liệu nội bộ cho Team Lập trình. Bám bản định hướng gửi xã (V3) và bản mẫu giao diện đã chốt (phương án A):
 https://claude.ai/artifact/8MJJ5KikuwKARcHYiddn6t
@@ -20,7 +20,9 @@ Một nền tảng, hai phân hệ (Văn hóa số; Bản đồ số và OCOP), 
   - `apps/api` – Fastify + TypeScript, SQL thuần qua `pg` với migration đánh số (`migrations/NNN_*.sql`), kiểm tra dữ liệu bằng JSON Schema của từng tuyến, đặc tả OpenAPI 3.1 sinh tự động từ chính các schema đó.
   - `apps/admin` – React + Vite + TypeScript, đăng nhập OIDC (Keycloak), i18n vi.
   - `apps/web` – PWA công khai (React/Vite, MapLibre GL), tối ưu 3G, SSR không bắt buộc.
-  - `apps/kiosk-android` – Kotlin + Jetpack Compose, Android 11+, Device Owner/Lock Task, Room (lưu ngoại tuyến), WorkManager (đồng bộ), lớp `PhatHienNguoi` với hai nguồn: radar sóng mm qua cổng USB nối tiếp (usb-serial-for-android, mặc định) và CameraX + MediaPipe (tùy chọn, xử lý trên máy); TextToSpeech vi-VN.
+  - `apps/web` – một bản dựng cho mọi xã: trang điện thoại (PWA, `/`) và giao diện màn hình tại ấp (`/man-hinh`, 1080×1920). Service worker giữ trang và dữ liệu khi mất mạng; màn hình lưu gói đồng bộ trong IndexedDB.
+  - `apps/kiosk-android` – lớp vỏ Android (Kotlin, Android 9+): WebView mở `/man-hinh`, Device Owner/Lock Task, đọc radar qua USB–UART (usb-serial-for-android, mặc định), camera đo chuyển động trên máy (CameraX, tùy chọn), khóa thiết bị trong Android Keystore, tự cập nhật qua `/ung-dung/phien-ban.json`. Thư viện `radar/` (Kotlin thuần) có kiểm thử riêng. Chi tiết: `apps/kiosk-android/README.md`.
+    Lý do không viết giao diện riêng bằng Compose: một mã giao diện duy nhất cho màn hình, điện thoại và bản xem thử trên trình duyệt; sửa giao diện không cần phát hành APK; chế độ ngoại tuyến do service worker + IndexedDB đảm nhận.
   - `packages/ui-tokens` – design tokens 4 giao diện (Trang nhã, A Sông nước mặc định, B Vườn trái, C Đêm hội), dùng chung web và Android (xuất JSON → CSS vars / Compose theme).
   - `infra/` – docker-compose, Caddy, Keycloak realm export, sao lưu.
 
@@ -31,7 +33,15 @@ Một nền tảng, hai phân hệ (Văn hóa số; Bản đồ số và OCOP), 
 - Đăng nhập: mỗi đơn vị một realm `apvhs-<mã>` (Châu Thành giữ realm cũ `apvhs`); API chỉ nhận token đúng realm của tên miền đang truy cập. Nhà sản xuất dùng realm `nha-san-xuat`, vai trò `quan_ly_cao_nhat` (tạo, cấu hình, tạm dừng đơn vị) và `ky_thuat_nsx` (xem).
 - Cổng nhà sản xuất (`/api/v1/nsx/*`): danh sách đơn vị kèm số liệu tổng hợp (chỉ đếm, không trả nội dung), tạo đơn vị (tự tạo realm, tài khoản quản trị đầu tiên, danh mục ấp; Keycloak lỗi thì hoàn tác), sửa cấu hình, đổi trạng thái có lý do, nhật ký `nhat_ky_nsx` chỉ thêm.
 - Nhà sản xuất XEM được nội dung, điểm bản đồ, sản phẩm của nhiều xã cùng lúc (`GET /nsx/noi-dung`, `GET /nsx/don-vi/{mã}/{kiểu}/{id}`; anh Trí chốt 20/12/2026), không sửa: RLS `nsx_doc` chỉ mở quyền đọc.
-- Chưa làm (đợt sau): phát hành APK theo kênh, xuất/nhập trọn gói một đơn vị.
+- Chưa làm (đợt sau): phát hành APK theo kênh (hiện một kênh cho mọi xã, đặt tệp tại `/ung-dung/`), xuất/nhập trọn gói một đơn vị.
+
+## 2b. Đã lập trình đến 20/12/2026 (PR #4)
+- **Quản trị:** chọn giao diện (cả xã hoặc từng ấp), lịch phát, tuyến tham quan, màn hình tại ấp (mã kích hoạt, cấu hình nhận biết, lệnh từ xa, tình trạng), thống kê (lượt chạm, lượt có người đến, lượt quét QR, lượt xem), xuất dữ liệu đã đăng (CSV, GeoJSON), in mã QR, gán chủ thể OCOP cho điểm/sản phẩm.
+- **Tải ảnh:** trình duyệt thu nhỏ ảnh (tối đa 1920 px, WebP/JPEG, bỏ EXIF/GPS) rồi gửi `POST /quan-tri/tep`; API kiểm tra magic bytes, tối đa 5 MB, đặt tên theo SHA-256 (chống trùng), lưu trong bảng `tep` theo đơn vị; đọc qua `GET /tep/{tên}` (cache bất biến, CSP sandbox).
+- **Điện thoại (PWA):** trang chủ xã/ấp, tin, bài viết + nghe đọc (giọng tiếng Việt của máy), sách lật trang, bản đồ MapLibre (lọc loại điểm, chỉ đường), tuyến tham quan, OCOP, tìm kiếm không dấu, song ngữ Việt–Anh, cài lên màn hình chính, chạy khi mất mạng.
+- **Màn hình tại ấp:** kích hoạt bằng mã XXXX-XXXX; đồng bộ delta 5 phút/lần; báo tình trạng và nhận lệnh 60 giây/lần; chế độ chờ trình chiếu theo lịch phát; trang chính 6 ô; giờ bật/tắt; tự về chế độ chờ sau thời gian không dùng; nhận biết người đến qua cầu nối Android.
+- **Mã QR:** `https://<tên miền xã>/d/{tiền tố}{id}` (Caddy chuyển tới `/api/v1/qr/…`), ghi lượt quét rồi chuyển đến trang tương ứng.
+- **Bản đồ nền:** mặc định ô bản đồ OpenStreetMap (chỉ dùng thử). Chạy chính thức nên dùng máy chủ ô bản đồ riêng (PMTiles/OpenMapTiles trên VPS Tri Thức, `VITE_KIEU_BAN_DO` + `BAN_DO_ORIGIN`) để tuân thủ chính sách sử dụng của OSM và thể hiện đúng chủ quyền (Hoàng Sa, Trường Sa).
 
 ## 3. Mô hình dữ liệu (chính)
 | Bảng | Trường chính |
@@ -39,7 +49,7 @@ Một nền tảng, hai phân hệ (Văn hóa số; Bản đồ số và OCOP), 
 | `ap` | id, ma, ten, thu_tu, vi_tri (geometry Point) |
 | `nguoi_dung` | id (sub Keycloak), ho_ten, vai_tro, ap_id (null = cấp xã) |
 | `noi_dung` | id, loai (tin, lich_su, sach, anh, video), tieu_de, tom_tat, than_bai, ap_id/null=toàn xã, trang_thai (nhap, cho_duyet, da_duyet, tra_lai, go), ly_do_tra_lai, nguoi_gui, nguoi_duyet, ngay_duyet, lich_dang, lich_go, ngon_ngu, ai_ho_tro (bool, gắn nhãn) |
-| `tep` | id, noi_dung_id, s3_key, loai, kich_co, cac_phien_ban (json) |
+| `tep` | id, don_vi_id, ten (sha256 + đuôi), loai, kich_co, du_lieu (ảnh ≤ 5 MB) hoặc s3_key (video, tệp lớn), nguoi_tai |
 | `diem` | id, loai (di_tich, diem_vh, nvh, ocop, dac_san), ten, mo_ta, ap_id, vi_tri (Point), gio_mo_cua, lien_he (chỉ công khai khi co_dong_y), co_dong_y, trang_thai duyệt như noi_dung |
 | `san_pham` | id, diem_id, ten, hang_sao_ocop, mua_vu, mo_ta, anh |
 | `de_nghi_cap_nhat` | id, doi_tuong (diem/san_pham), du_lieu_moi (json), nguoi_gui, trang_thai |
@@ -58,11 +68,11 @@ Một nền tảng, hai phân hệ (Văn hóa số; Bản đồ số và OCOP), 
 - `ky_thuat`: quản lý màn hình, lệnh từ xa.
 Tài khoản quản trị bắt buộc xác thực hai lớp (TOTP).
 
-## 5. API (tóm tắt, tiền tố /api/v1)
-- Công khai (không đăng nhập): `GET /ap`, `GET /ap/{id}/trang-chu`, `GET /noi-dung?ap=&loai=`, `GET /diem?bbox=&loai=`, `GET /diem/{id}`, `GET /san-pham/{id}`, `GET /tuyen`, `POST /thong-ke/su-kien` (giới hạn tần suất).
-- Quản trị (OIDC, tiền tố `/api/v1/quan-tri`): CRUD `noi-dung`, `diem`, `san-pham`, `tuyen`, `lich-phat`; `POST /noi-dung/{id}/gui-duyet|duyet|tra-lai|go`; `GET /nhat-ky`; `GET /toi`; `GET /hang-cho`; `GET/PUT /giao-dien`; `GET /man-hinh`, `POST /man-hinh/{id}/lenh` (tat, bat, khoi_dong_lai, cap_nhat); `GET /thong-ke/tong-hop`; `GET /xuat-du-lieu` (CSV, GeoJSON, zip ảnh gốc).
-- Máy trạm (khóa thiết bị cấp khi quét mã cấu hình): `POST /may-tram/dang-ky`, `GET /may-tram/dong-bo?tu=<mốc>` (delta), `POST /may-tram/bao-tinh-trang`, `GET /may-tram/lenh`.
-- Mã QR: `https://apvanhoaso.trithucsoft.vn/d/{ma}` chuyển tới trang điểm/sản phẩm, ghi lượt quét.
+## 5. API (tóm tắt, tiền tố /api/v1; đặc tả đầy đủ tại /api/v1/openapi.json)
+- Công khai (không đăng nhập): `GET /cau-hinh`, `GET /ap`, `GET /ap/{mã}`, `GET /noi-dung`, `GET /noi-dung/{id}`, `GET /diem`, `GET /diem/{id}`, `GET /san-pham`, `GET /san-pham/{id}`, `GET /tuyen`, `GET /tuyen/{id}`, `GET /tep/{tên}`, `GET /qr/{mã}`, `POST /thong-ke/su-kien` (giới hạn tần suất).
+- Quản trị (OIDC, tiền tố `/api/v1/quan-tri`): nội dung, điểm, sản phẩm (tạo/sửa/gửi duyệt/duyệt/trả lại/gỡ), `GET /hang-cho`, `GET /tong-quan`, đề nghị cập nhật (`GET /de-nghi`, `POST /de-nghi/{id}/xu-ly`), `GET/PUT /giao-dien`, `/lich-phat`, `/tuyen`, `GET /man-hinh`, `POST /man-hinh/{id}/ma-kich-hoat|vo-hieu|lenh`, `GET /thong-ke`, `GET /xuat/{tên}`, `POST /tep`, `GET /nhat-ky`, `GET /nguoi-dung`.
+- Máy trạm (`Authorization: May-Tram <khóa>`, khóa cấp khi kích hoạt): `POST /may-tram/kich-hoat`, `GET /may-tram/dong-bo?tu=<mốc>` (delta + danh sách id còn lại), `POST /may-tram/bao-tinh-trang` (trả cấu hình và lệnh chờ), `POST /may-tram/lenh/{id}/ket-qua`, `POST /may-tram/thong-ke`.
+- Nhà sản xuất (`/api/v1/nsx`, realm `nha-san-xuat`): đơn vị, trạng thái, xem nội dung nhiều xã.
 
 ## 6. Yêu cầu phi chức năng (nghiệm thu)
 - WCAG 2.2 AA; vùng chạm ≥ 44 px (kiosk ≥ 72 px); chữ thân kiosk ≥ 28 px.
@@ -73,7 +83,7 @@ Tài khoản quản trị bắt buộc xác thực hai lớp (TOTP).
 - Sao lưu hằng ngày mã hóa, 3-2-1, diễn tập khôi phục hằng quý.
 - AI hỗ trợ biên tập: bật/tắt, hạn mức tháng, gắn nhãn nội dung có AI hỗ trợ, không gửi dữ liệu cá nhân ra ngoài.
 
-## 7. Kế hoạch các đợt (mỗi đợt có bản chạy được trên .22 để anh Trí xem)
+## 7. Kế hoạch các đợt (đợt 1–5 đã lập trình đến 20/12/2026; còn lại là phần cần thiết bị và môi trường thật, mục 8)
 | Đợt | Nội dung | Vai trò chính |
 |---|---|---|
 | 1 | Monorepo, CI, API khung + CSDL + Keycloak realm, đăng nhập quản trị, CRUD nội dung + hàng chờ duyệt | Lập trình, Hệ thống |
@@ -82,3 +92,15 @@ Tài khoản quản trị bắt buộc xác thực hai lớp (TOTP).
 | 4 | App Android kiosk: giao diện A, đồng bộ ngoại tuyến, nghe đọc, chế độ chờ, quản lý từ xa | Lập trình Android |
 | 5 | Mô-đun nhận biết người đến (radar mặc định, camera tùy chọn) và nội dung theo ngữ cảnh, lịch phát, chọn giao diện (4 theme), thống kê | Lập trình |
 | 6 | Kiểm thử (ISO 29119, OWASP), hiệu năng, tiếp cận; tài liệu theo vai trò; kiểm tra chéo độc lập | Kiểm thử, Tài liệu, Kiểm tra chéo |
+
+## 8. Việc cần môi trường thật (làm tiếp khi có)
+| Việc | Cần gì | Ghi chú |
+|---|---|---|
+| Triển khai lên máy chủ | DNS `*.apvanhoaso` → máy chủ; VPS dự án | Theo `infra/README-nhieu-don-vi.md`; dựng ảnh `api`, `admin`, `web` |
+| Hai tài khoản CSDL, realm Keycloak | Quyền quản trị PostgreSQL, Keycloak | `apvhs_chu`/`apvhs_api`; client `apvhs-cap-phat`; SMTP gửi thư mời |
+| Máy chủ ô bản đồ riêng | Dung lượng VPS (~1–2 GB cho Việt Nam) | Thay ô OSM dùng thử; kiểm tra thể hiện Hoàng Sa, Trường Sa |
+| Video dung lượng lớn | SeaweedFS (S3) | Bảng `tep` đã có cột `s3_key`; ảnh hiện lưu trong CSDL |
+| Dựng, ký APK | Máy có Android SDK, khóa ký chính thức | CI dựng bản gỡ lỗi để kiểm tra; khóa ký giữ tại Tri Thức |
+| Thử trên màn hình thật | Màn hình 55 inch Android | Device Owner, lock task, tắt/bật màn hình, âm lượng, cập nhật im lặng, chạy 7 ngày |
+| Module radar | Mã module, cáp USB–UART | Đã hỗ trợ khung LD2410 và dòng chữ; giao thức khác thêm bộ đọc trong `radar/` |
+| Kiểm thử bảo mật, hiệu năng | Môi trường chạy thử có tên miền thật | OWASP ZAP, Lighthouse, đo tải đồng bộ 9 màn hình |
