@@ -1,0 +1,50 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import '@fontsource/be-vietnam-pro/vietnamese-400.css';
+import '@fontsource/be-vietnam-pro/vietnamese-700.css';
+import '@fontsource/be-vietnam-pro/vietnamese-800.css';
+import '@fontsource/be-vietnam-pro/latin-400.css';
+import '@fontsource/be-vietnam-pro/latin-700.css';
+import '@fontsource/be-vietnam-pro/latin-800.css';
+import '@apvhs/ui-tokens/themes.css';
+import './web.css';
+import { api } from './api';
+import { layNgonNgu } from './ngon-ngu';
+import { datTenGoi } from './ten-goi';
+
+const goc = createRoot(document.getElementById('goc')!);
+document.documentElement.lang = layNgonNgu();
+
+// Trình phục vụ ngoại tuyến: điện thoại xem lại trang đã mở khi mất sóng; màn hình tại ấp chạy khi mất mạng.
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => undefined); });
+}
+
+async function chay() {
+  const laManHinh = window.location.pathname.startsWith('/man-hinh');
+  if (laManHinh) {
+    await import('./man-hinh.css');
+    const { ManHinhTaiAp } = await import('./man-hinh/ManHinh');
+    document.title = 'Màn hình tại ấp';
+    goc.render(<StrictMode><ManHinhTaiAp /></StrictMode>);
+    return;
+  }
+  const ch = await api.cauHinh();
+  if (ch.che_do !== 'don_vi') throw new Error('Địa chỉ này dành cho trang quản trị nhà sản xuất.');
+  datTenGoi(ch.don_vi);
+  if (ch.don_vi.giao_dien) document.documentElement.dataset.giaoDien = ch.don_vi.giao_dien;
+  document.title = ch.don_vi.ten;
+  const { KhungDienThoai } = await import('./dien-thoai/Khung');
+  goc.render(<StrictMode><KhungDienThoai dv={ch.don_vi} /></StrictMode>);
+}
+
+chay().catch((e: Error) => {
+  goc.render(
+    <main className="giua">
+      <div className="khung-loi" role="alert">
+        <p>{e.message || 'Không tải được trang.'}</p>
+        <button type="button" className="nut nut-chinh" onClick={() => window.location.reload()}>Thử lại</button>
+      </div>
+    </main>,
+  );
+});

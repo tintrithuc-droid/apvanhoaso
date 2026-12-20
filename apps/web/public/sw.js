@@ -1,0 +1,69 @@
+/*
+ * Trình phục vụ ngoại tuyến (service worker) của trang điện thoại và màn hình tại ấp.
+ * - Trang (HTML): lấy mạng trước, mất mạng thì dùng bản đã lưu.
+ * - Mã, kiểu dáng, phông chữ (/assets/): lưu lâu dài (tên tệp có mã băm nên không bao giờ cũ).
+ * - Ảnh (/api/v1/tep, /api/v1/anh-mau): lưu trước, dùng bản đã lưu (tên ảnh tải lên là băm nội dung).
+ * - Dữ liệu công khai (GET /api/v1/...): lấy mạng trước, mất mạng thì dùng bản đã lưu.
+ * - Không lưu: trang quản trị, API quản trị, API máy trạm, bản đồ nền bên ngoài.
+ */
+const PHIEN_BAN = 'apvhs-v1';
+const KHO_TRANG = `${PHIEN_BAN}-trang`;
+const KHO_TAI_NGUYEN = `${PHIEN_BAN}-tai-nguyen`;
+const KHO_ANH = `${PHIEN_BAN}-anh`;
+const KHO_DU_LIEU = `${PHIEN_BAN}-du-lieu`;
+const TOI_DA_ANH = 600;
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(KHO_TRANG).then((c) => c.addAll(['/', '/man-hinh/'])).catch(() => undefined).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil((async () => {
+    for (const k of await caches.keys()) if (!k.startsWith(PHIEN_BAN)) await caches.delete(k);
+    await self.clients.claim();
+  })());
+});
+
+async function gioiHan(tenKho, toiDa) {
+  const c = await caches.open(tenKho);
+  const ds = await c.keys();
+  for (let i = 0; i < ds.length - toiDa; i++) await c.delete(ds[i]);
+}
+
+async function mangTruoc(req, tenKho, duPhong) {
+  const c = await caches.open(tenKho);
+  try {
+    const r = await fetch(req);
+    if (r.ok) c.put(req, r.clone());
+    return r;
+  } catch (loi) {
+    const cu = (await c.match(req)) || (duPhong && (await c.match(duPhong)));
+    if (cu) return cu;
+    throw loi;
+  }
+}
+
+async function khoTruoc(req, tenKho, toiDa) {
+  const c = await caches.open(tenKho);
+  const cu = await c.match(req);
+  if (cu) return cu;
+  const r = await fetch(req);
+  if (r.ok) { await c.put(req, r.clone()); if (toiDa) gioiHan(tenKho, toiDa); }
+  return r;
+}
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  const p = url.pathname;
+  if (p.startsWith('/quan-tri') || p.startsWith('/api/v1/quan-tri') || p.startsWith('/api/v1/may-tram') || p.startsWith('/api/v1/nsx') || p.startsWith('/d/') || p.startsWith('/api/v1/qr/')) return;
+  if (req.mode === 'navigate') {
+    e.respondWith(mangTruoc(req, KHO_TRANG, p.startsWith('/man-hinh') ? '/man-hinh/' : '/'));
+    return;
+  }
+  if (p.startsWith('/assets/') || p.endsWith('.woff2')) { e.respondWith(khoTruoc(req, KHO_TAI_NGUYEN)); return; }
+  if (p.startsWith('/api/v1/tep/') || p.startsWith('/api/v1/anh-mau/')) { e.respondWith(khoTruoc(req, KHO_ANH, TOI_DA_ANH)); return; }
+  if (p.startsWith('/api/v1/')) { e.respondWith(mangTruoc(req, KHO_DU_LIEU)); return; }
+});
