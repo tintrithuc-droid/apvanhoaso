@@ -162,6 +162,7 @@ export const tuyenNhaSanXuat: FastifyPluginAsync<TuyChonNsx> = async (app, tc) =
         daTaoRealm = true;
         return { ...sau, da_gui_thu_moi: tao.daGuiThu };
       });
+      app.xoaBoNhoDonVi();
       return reply.status(201).send(kq);
     } catch (e) {
       if (daTaoRealm) await app.capPhat.xoaRealm(realm).catch((x) => req.log.error(x, 'không dọn được realm'));
@@ -203,6 +204,7 @@ export const tuyenNhaSanXuat: FastifyPluginAsync<TuyChonNsx> = async (app, tc) =
       await ghi(c, req, 'sua_don_vi', cu.id, cu, sau);
       return { cu, sau };
     });
+    app.xoaBoNhoDonVi();
     // Cập nhật địa chỉ được phép đăng nhập trên Keycloak sau khi CSDL đã chốt (không để hai bên lệch khi chốt lỗi).
     if (b.ten_mien_rieng) {
       try {
@@ -229,7 +231,7 @@ export const tuyenNhaSanXuat: FastifyPluginAsync<TuyChonNsx> = async (app, tc) =
     },
   }, async (req) => {
     can(req, 'quan_ly_cao_nhat');
-    return giaoDich(req.db, async (c) => {
+    const kq = await giaoDich(req.db, async (c) => {
       const cu = (await c.query<{ id: number; trang_thai: string }>('SELECT id, trang_thai FROM don_vi WHERE ma = $1 FOR UPDATE', [req.params.ma])).rows[0];
       if (!cu) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy đơn vị');
       if (cu.trang_thai === req.body.trang_thai) throw new LoiApi(409, 'khong_doi', 'Đơn vị đang ở trạng thái này');
@@ -237,6 +239,8 @@ export const tuyenNhaSanXuat: FastifyPluginAsync<TuyChonNsx> = async (app, tc) =
       await ghi(c, req, 'doi_trang_thai', cu.id, { trang_thai: cu.trang_thai }, { trang_thai: req.body.trang_thai, ly_do: req.body.ly_do.trim() });
       return (await c.query(`SELECT ${COT_CHI_TIET} FROM don_vi WHERE id = $1`, [cu.id])).rows[0];
     });
+    app.xoaBoNhoDonVi();
+    return kq;
   });
 
   app.get<{ Querystring: { don_vi?: string; trang: number; so_luong: number } }>('/nhat-ky', {

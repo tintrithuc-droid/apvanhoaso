@@ -29,6 +29,17 @@ describe('nâng cấp hệ thống một đơn vị lên nhiều đơn vị', ()
     }
   });
 
+  it('chỉ bảng tệp có dữ liệu vẫn nâng cấp được', async () => {
+    await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+    const tam = await mkdtemp(path.join(tmpdir(), 'mig-'));
+    for (const f of ['001_khoi_tao.sql', '002_ban_do_ocop_sach.sql']) await cp(path.join(goc, f), path.join(tam, f));
+    await chayMigration(pool, tam);
+    await pool.query(`INSERT INTO tep (s3_key, loai, kich_co) VALUES ('a/b.jpg', 'image/jpeg', 10)`);
+    await rm(tam, { recursive: true });
+    await chayMigration(pool);
+    expect((await pool.query('SELECT don_vi_id FROM tep')).rows).toEqual([{ don_vi_id: 1 }]);
+  });
+
   it('hệ thống mới tinh: không tự tạo đơn vị nào', async () => {
     await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
     await chayMigration(pool);

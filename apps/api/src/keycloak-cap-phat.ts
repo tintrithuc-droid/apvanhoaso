@@ -34,6 +34,9 @@ export interface CauHinhCapPhat {
 
 export class LoiCapPhat extends Error {}
 
+/** Mỗi lệnh gọi Keycloak chờ tối đa 15 giây, để Keycloak treo không giữ khóa tạo đơn vị lâu. */
+const CHO_TOI_DA = 15_000;
+
 function apNguon(r: Record<string, unknown>, nguon: string[]) {
   const ds = nguon.map((n) => n.replace(/\/$/, ''));
   for (const c of r.clients as Record<string, unknown>[]) {
@@ -61,6 +64,7 @@ export function taoCapPhatKeycloak(ch: CauHinhCapPhat): CapPhatRealm {
     if (token && token.het > Date.now() + 10_000) return token.gt;
     const r = await fetch(`${goc}/realms/master/protocol/openid-connect/token`, {
       method: 'POST',
+      signal: AbortSignal.timeout(CHO_TOI_DA),
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ grant_type: 'client_credentials', client_id: ch.clientId, client_secret: ch.secret }),
     });
@@ -73,6 +77,7 @@ export function taoCapPhatKeycloak(ch: CauHinhCapPhat): CapPhatRealm {
   async function goi(method: string, duong: string, body?: unknown): Promise<Response> {
     const r = await fetch(`${goc}/admin/realms${duong}`, {
       method,
+      signal: AbortSignal.timeout(CHO_TOI_DA),
       headers: { Authorization: `Bearer ${await layToken()}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
@@ -87,8 +92,9 @@ export function taoCapPhatKeycloak(ch: CauHinhCapPhat): CapPhatRealm {
       try {
         return await hoanTatRealm(yc);
       } catch (e) {
-        await goi('DELETE', `/${encodeURIComponent(yc.realm)}`).catch(() => undefined);
-        throw e;
+        const don = await goi('DELETE', `/${encodeURIComponent(yc.realm)}`).then(() => true, () => false);
+        const ly = e instanceof Error ? e.message : String(e);
+        throw new LoiCapPhat(don ? ly : `${ly}. Không dọn được realm ${yc.realm}: cần xóa tay trên Keycloak trước khi tạo lại`);
       }
     },
     async xoaRealm(realm) {
@@ -122,6 +128,7 @@ export function taoCapPhatKeycloak(ch: CauHinhCapPhat): CapPhatRealm {
       await goi('POST', `/${r}/users/${id}/role-mappings/realm`, [vaiTro]);
       const thu = await fetch(`${goc}/admin/realms/${r}/users/${id}/execute-actions-email?lifespan=259200`, {
         method: 'PUT',
+        signal: AbortSignal.timeout(CHO_TOI_DA),
         headers: { Authorization: `Bearer ${await layToken()}`, 'Content-Type': 'application/json' },
         body: JSON.stringify(['UPDATE_PASSWORD', 'CONFIGURE_TOTP', 'VERIFY_EMAIL']),
       });

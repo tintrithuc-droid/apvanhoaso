@@ -54,6 +54,9 @@ describe('nhận đơn vị theo tên miền', () => {
     expect((await goi('127.0.0.1', 'GET', `/api/v1/kiem-ten-mien?domain=${CT}`)).status).toBe(200);
     expect((await goi('127.0.0.1', 'GET', `/api/v1/kiem-ten-mien?domain=gia.${TEN_MIEN_GOC}`)).status).toBe(404);
     expect((await goi('127.0.0.1', 'GET', '/api/v1/kiem-ten-mien?domain=vi-du.com')).status).toBe(404);
+    // Qua proxy (có X-Forwarded-For) tức là từ ngoài: không trả lời.
+    const ngoai = await mt.app.inject({ method: 'GET', url: `/api/v1/kiem-ten-mien?domain=${CT}`, headers: { host: CT, 'x-forwarded-for': '1.2.3.4' } });
+    expect(ngoai.statusCode).toBe(404);
   });
 });
 

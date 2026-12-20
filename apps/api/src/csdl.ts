@@ -63,6 +63,12 @@ export const csdlHeThong = (pool: pg.Pool): Csdl => tao(pool, { donVi: '', nsx: 
 export async function kiemTaiKhoanCsdl(pool: pg.Pool): Promise<void> {
   const r = await pool.query<{ vuot: boolean; ten: string }>(
     'SELECT rolsuper OR rolbypassrls AS vuot, rolname AS ten FROM pg_roles WHERE rolname = current_user');
+  // Bảng don_vi, nhat_ky_nsx không FORCE RLS: chủ sở hữu bảng vượt RLS ở hai bảng này.
+  const chu = await pool.query<{ la_chu: boolean }>(
+    `SELECT tableowner = current_user AS la_chu FROM pg_tables WHERE schemaname = 'public' AND tablename = 'don_vi'`);
+  if (chu.rows[0]?.la_chu) {
+    throw new Error('Tài khoản CSDL của API đang là chủ sở hữu bảng; dùng tài khoản riêng cho API (xem infra/README-nhieu-don-vi.md).');
+  }
   if (r.rows[0]?.vuot) {
     throw new Error(`Tài khoản CSDL "${r.rows[0].ten}" là superuser hoặc có BYPASSRLS nên bỏ qua việc tách dữ liệu giữa các đơn vị. `
       + 'Dùng tài khoản riêng cho API (xem infra/README-nhieu-don-vi.md).');

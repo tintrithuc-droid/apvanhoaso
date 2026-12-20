@@ -9,7 +9,7 @@ import pg from 'pg';
 pg.types.setTypeParser(20, (v) => Number(v));
 import { issuerCua, taoXacThuc, type NguoiDung, type TuyChonXacThuc } from './auth.js';
 import { csdlDonVi, csdlHeThong, csdlNhaSanXuat, type Csdl } from './csdl.js';
-import { nhanDien, type CauHinhDonVi, type DonVi } from './don-vi.js';
+import { nhanDien, type CauHinhDonVi, type DonVi, type KetQuaNhanDien } from './don-vi.js';
 import type { CapPhatRealm } from './keycloak-cap-phat.js';
 import { LoiApi } from './loi.js';
 import { tuyenCongKhai } from './routes/cong-khai.js';
@@ -29,6 +29,8 @@ declare module 'fastify' {
     xacThuc: ReturnType<typeof taoXacThuc>;
     capPhat: CapPhatRealm;
     oidcGoc: string;
+    /** Xóa bộ nhớ đệm nhận diện đơn vị (sau khi nhà sản xuất tạo, sửa, đổi trạng thái đơn vị). */
+    xoaBoNhoDonVi: () => void;
     /** Bể kết nối gốc: chỉ dùng trong các hàm tạo Csdl có phạm vi. */
     bePool: pg.Pool;
   }
@@ -59,6 +61,19 @@ export async function taoUngDung(tc: TuyChonUngDung): Promise<FastifyInstance> {
   app.decorate('xacThuc', taoXacThuc(tc.xacThuc));
   app.decorate('capPhat', tc.capPhat);
   app.decorate('oidcGoc', tc.xacThuc.oidcGoc);
+  // Bộ nhớ đệm ngắn cho nhận diện đơn vị theo tên miền: yêu cầu dồn dập (kể cả tên miền rác) không truy vấn CSDL mỗi lần.
+  // Hook cấp ứng dụng chạy trước giới hạn tần suất (gắn theo tuyến), nên cần lớp này.
+  const boNho = new Map<string, { kq: KetQuaNhanDien; het: number }>();
+  const nhanDienNho = async (host: string) => {
+    const h = host.toLowerCase();
+    const co = boNho.get(h);
+    if (co && co.het > Date.now()) return co.kq;
+    const kq = await nhanDien(tc.pool, tc.donVi ?? {}, h);
+    if (boNho.size >= 2000) boNho.clear();
+    boNho.set(h, { kq, het: Date.now() + 10_000 });
+    return kq;
+  };
+  app.decorate('xoaBoNhoDonVi', () => boNho.clear());
   app.decorateRequest('donVi', null);
   app.decorateRequest('cheDo', 'khong_ro');
   app.decorateRequest('db', null as unknown as Csdl);
@@ -75,7 +90,7 @@ export async function taoUngDung(tc: TuyChonUngDung): Promise<FastifyInstance> {
   app.addHook('onRequest', async (req) => {
     const url = req.url.split('?')[0]!;
     if (!url.startsWith('/api/v1/') || ['/api/v1/suc-khoe', '/api/v1/openapi.json', '/api/v1/kiem-ten-mien'].includes(url)) return;
-    const kq = await nhanDien(tc.pool, tc.donVi ?? {}, req.hostname);
+    const kq = await nhanDienNho(req.hostname);
     req.cheDo = kq.cheDo;
     if (kq.cheDo === 'don_vi') {
       req.donVi = kq.donVi;
@@ -124,6 +139,11 @@ export async function taoUngDung(tc: TuyChonUngDung): Promise<FastifyInstance> {
   app.get<{ Querystring: { domain: string } }>('/api/v1/kiem-ten-mien', {
     schema: { hide: true, querystring: { type: 'object', required: ['domain'], properties: { domain: { type: 'string', maxLength: 253 } } } },
   }, async (req, reply) => {
+    // Chỉ Caddy trên cùng máy hỏi trực tiếp (loopback, không qua proxy); từ ngoài coi như không có tuyến này.
+    const ra = req.socket.remoteAddress ?? '';
+    if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(ra) || req.headers['x-forwarded-for']) {
+      return reply.status(404).send({ loi: 'khong_tim_thay', thong_bao: 'Không tìm thấy' });
+    }
     const kq = await nhanDien(tc.pool, { tenMienGoc: tc.donVi?.tenMienGoc }, req.query.domain);
     return kq.cheDo === 'khong_ro' ? reply.status(404).send({ loi: 'khong_tim_thay' }) : { dong_y: true };
   });
