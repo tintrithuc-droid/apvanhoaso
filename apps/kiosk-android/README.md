@@ -25,7 +25,7 @@ Module `app` chỉ được thêm vào bản dựng khi máy có Android SDK (`A
 
 ## Dựng bản phát hành
 
-1. Cài JDK 17 và Android SDK (API 35). Tạo `local.properties` với `sdk.dir=...`.
+1. Cài JDK 17 và Android SDK (API 36). Tạo `local.properties` với `sdk.dir=...`.
 2. Tạo khóa ký **một lần** và giữ an toàn. Mọi bản cập nhật về sau phải ký bằng đúng khóa này, nếu không Android sẽ từ chối cài.
    ```
    keytool -genkeypair -v -keystore ap-van-hoa-so.jks -alias apvhs -keyalg RSA -keysize 4096 -validity 10000

@@ -14,7 +14,7 @@ val khoaKy = Properties().apply {
 
 android {
     namespace = "vn.trithuc.apvhs.manhinh"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "vn.trithuc.apvhs.manhinh"
         minSdk = 28            // Android 9 trở lên (màn hình cảm ứng thương mại phổ biến chạy Android 11–14)
