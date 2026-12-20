@@ -42,14 +42,14 @@ Module `app` chỉ được thêm vào bản dựng khi máy có Android SDK (`A
    ```
    ./tao-phien-ban.sh app/build/outputs/apk/release/app-release.apk /home/ap-van-hoa-so/data/ung-dung
    ```
-   Thư mục này được dịch vụ `web` phục vụ tại `https://<tên miền xã>/ung-dung/`. Màn hình tự kiểm tra bản mới lúc 03:30 hằng ngày, hoặc ngay khi trang quản trị gửi lệnh "Cập nhật ứng dụng". Ứng dụng tải tệp, kiểm tra SHA-256 và cài. Máy là Device Owner thì cài không cần hỏi.
+   Thư mục này được dịch vụ `web` phục vụ tại `https://<tên miền xã>/ung-dung/`. Màn hình tự kiểm tra bản mới lúc 03:30 hằng ngày, hoặc ngay khi trang quản trị gửi lệnh "Cập nhật ứng dụng". Ứng dụng tải tệp, kiểm tra SHA-256 và cài. Máy là Device Owner thì cài không cần hỏi. Bản mới nhất luôn có thêm tên cố định `https://<tên miền xã>/ung-dung/ap-van-hoa-so.apk` để tải khi lắp đặt.
 
 ## Cài lên màn hình (chế độ một ứng dụng)
 
 Chế độ Device Owner chỉ đặt được trên máy **vừa khôi phục cài đặt gốc và chưa đăng nhập tài khoản Google nào**.
 
 1. Khôi phục cài đặt gốc. Bỏ qua bước đăng nhập Google. Bật *Tùy chọn nhà phát triển* → *Gỡ lỗi USB*.
-2. Cài ứng dụng: `adb install ap-van-hoa-so-<phiên bản>.apk`
+2. Cài ứng dụng: `adb install ap-van-hoa-so.apk` (tải tại `https://<tên miền xã>/ung-dung/ap-van-hoa-so.apk`)
 3. Đặt làm chủ thiết bị:
    ```
    adb shell dpm set-device-owner vn.trithuc.apvhs.manhinh/.QuanTriThietBi

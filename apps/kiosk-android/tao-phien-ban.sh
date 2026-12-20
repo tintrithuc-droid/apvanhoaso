@@ -15,4 +15,6 @@ cp "$apk" "$dich/$tep.tam" && mv "$dich/$tep.tam" "$dich/$tep"
 sha=$(sha256sum "$dich/$tep" | cut -d' ' -f1)
 printf '{"version_code": %s, "version_name": "%s", "duong_dan": "/ung-dung/%s", "sha256": "%s"}\n' "$ma" "$ten" "$tep" "$sha" > "$dich/phien-ban.json.tam"
 mv "$dich/phien-ban.json.tam" "$dich/phien-ban.json"
+# Bản mới nhất có tên cố định để kỹ thuật viên tải khi lắp đặt: https://<tên miền xã>/ung-dung/ap-van-hoa-so.apk
+cp "$dich/$tep" "$dich/ap-van-hoa-so.apk.tam" && mv "$dich/ap-van-hoa-so.apk.tam" "$dich/ap-van-hoa-so.apk"
 echo "Đã đưa lên $tep (mã $ma). Ra lệnh \"Cập nhật ứng dụng\" cho từng màn hình trong trang quản trị, hoặc chờ lệnh định kỳ."

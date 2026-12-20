@@ -54,8 +54,6 @@ class ManHinhActivity : ComponentActivity() {
     private var ngayTaiLaiDem = -1
     private var demCham = 0
     private var lanChamDau = 0L
-    private var soLanSaiPin = 0
-    private var khoaPinDen = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -197,8 +195,6 @@ class ManHinhActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    @Deprecated("Màn hình công cộng: nút Quay lại của hệ thống chỉ lùi trang web, không thoát ứng dụng")
-
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) anThanhHeThong() }
 
     private fun anThanhHeThong() {
@@ -223,7 +219,7 @@ class ManHinhActivity : ComponentActivity() {
     }
 
     private fun hoiPin() {
-        if (SystemClock.elapsedRealtime() < khoaPinDen) {
+        if (System.currentTimeMillis() < ud.caiDat.khoaPinDen) {
             AlertDialog.Builder(this).setMessage("Nhập sai nhiều lần. Thử lại sau 5 phút.").setPositiveButton("Đóng", null).show(); return
         }
         val o = EditText(this).apply {
@@ -231,9 +227,11 @@ class ManHinhActivity : ComponentActivity() {
         }
         AlertDialog.Builder(this).setTitle("Cài đặt màn hình").setView(o)
             .setPositiveButton("Mở") { _, _ ->
-                if (ud.caiDat.dungPin(o.text.toString())) { soLanSaiPin = 0; startActivity(Intent(this, CaiDatActivity::class.java)) }
+                if (ud.caiDat.dungPin(o.text.toString())) { ud.caiDat.soLanSaiPin = 0; startActivity(Intent(this, CaiDatActivity::class.java)) }
                 else {
-                    if (++soLanSaiPin >= 5) { soLanSaiPin = 0; khoaPinDen = SystemClock.elapsedRealtime() + 5 * 60_000 }
+                    val sai = ud.caiDat.soLanSaiPin + 1
+                    if (sai >= 5) { ud.caiDat.soLanSaiPin = 0; ud.caiDat.khoaPinDen = System.currentTimeMillis() + 5 * 60_000 }
+                    else ud.caiDat.soLanSaiPin = sai
                     AlertDialog.Builder(this).setMessage("Mã PIN không đúng.").setPositiveButton("Đóng", null).show()
                 }
             }

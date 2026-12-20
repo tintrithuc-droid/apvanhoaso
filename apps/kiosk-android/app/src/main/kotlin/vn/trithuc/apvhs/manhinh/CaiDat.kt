@@ -35,6 +35,14 @@ class CaiDat(private val ctx: Context) {
 
     val diaChiManHinh: String? get() = tenMien?.let { "https://$it/man-hinh" }
 
+    /** Bộ đếm sai PIN và mốc khóa lưu bền, để khởi động lại ứng dụng không xóa được lượt khóa. */
+    var soLanSaiPin: Int
+        get() = sp.getInt("pin_sai", 0)
+        set(v) { sp.edit().putInt("pin_sai", v).apply() }
+    var khoaPinDen: Long
+        get() = sp.getLong("pin_khoa_den", 0L)
+        set(v) { sp.edit().putLong("pin_khoa_den", v).apply() }
+
     val coPin: Boolean get() = tuXa("ma_pin") != null || sp.contains("pin_bam")
 
     fun datPin(pin: String) {

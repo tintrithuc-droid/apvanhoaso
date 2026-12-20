@@ -73,7 +73,7 @@ class CaiDatActivity : Activity() {
                     trangThai.text = "Đã xóa kích hoạt."
                 }.setNegativeButton("Hủy", null).show()
         }
-        if (ud.caiDat.diaChiManHinh != null && ud.caiDat.coPin) nut("Quay lại màn hình") { ManHinhActivity.moLai(this); finish() }
+        if (ud.caiDat.diaChiManHinh != null && ud.caiDat.coPin) nut("Quay lại màn hình") { ud.caiDat.tamMoKhoaDen = 0; ManHinhActivity.moLai(this); finish() }
 
         setContentView(ScrollView(this).apply { setBackgroundColor(Color.parseColor("#EAF7F7")); addView(cot) })
         capNhatTrangThai()

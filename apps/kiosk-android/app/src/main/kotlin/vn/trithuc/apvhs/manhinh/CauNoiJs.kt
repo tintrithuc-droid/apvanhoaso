@@ -11,7 +11,8 @@ import org.json.JSONObject
 /**
  * Đối tượng window.ApvhsAndroid cho giao diện web màn hình (apps/web/src/man-hinh/cau-noi.ts).
  * Các hàm chạy trên luồng nền của WebView; thao tác giao diện chuyển sang luồng chính qua [mh].
- * Chỉ gắn khi trang đang mở thuộc đúng tên miền của xã (ManHinhActivity kiểm tra).
+ * WebView chỉ điều hướng trong tên miền của xã (ManHinhActivity.shouldOverrideUrlLoading); trang /man-hinh có CSP
+ * default-src 'self' nên không nạp được khung (iframe) của nguồn khác, nhờ đó chỉ mã của xã gọi được cầu nối này.
  */
 class CauNoiJs(private val mh: ManHinhActivity) {
     private val ud = mh.application as UngDung
