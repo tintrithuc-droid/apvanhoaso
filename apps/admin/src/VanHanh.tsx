@@ -3,6 +3,7 @@ import { useUngDung } from './ApContext';
 import { NutBieuMau, O, useBieuMau } from './BieuMau';
 import { BieuTuong } from './BieuTuong';
 import { TG } from './CauHinhContext';
+import { ChonAnh } from './ChonAnh';
 import { HopThoai } from './HopThoai';
 import { GIAO_DIEN as BO_GIAO_DIEN } from '@apvhs/ui-tokens';
 import {
@@ -643,7 +644,9 @@ function BieuMauTuyen(p: { ban: Tuyen | null; dsAp: Ap[]; onDong: () => void; on
 }
 
 // ======================= Đề nghị cập nhật của chủ thể OCOP =======================
-const hienGiaTri = (v: unknown) => (v === true ? 'Có' : v === false ? 'Không' : v == null || v === '' ? '(trống)' : String(v));
+const hienGiaTri = (v: unknown, k = '') => (k === 'anh_bia' && typeof v === 'string' && v
+  ? <img src={v} alt="Ảnh" className="anh-xem-truoc" />
+  : v === true ? 'Có' : v === false ? 'Không' : v == null || v === '' ? '(trống)' : String(v));
 
 export function TrangDeNghi() {
   const { api } = useUngDung();
@@ -675,7 +678,7 @@ export function TrangDeNghi() {
           {d.ghi_chu && <p>“{d.ghi_chu}”</p>}
           <table className="bang">
             <thead><tr><th scope="col">Thông tin</th><th scope="col">Hiện tại</th><th scope="col">Đề nghị</th></tr></thead>
-            <tbody>{Object.entries(d.du_lieu_moi).map(([k, v]) => <tr key={k}><th scope="row">{TEN_TRUONG[k] ?? k}</th><td className="nho-chu">{hienGiaTri(d.hien_tai?.[k])}</td><td><strong>{hienGiaTri(v)}</strong></td></tr>)}</tbody>
+            <tbody>{Object.entries(d.du_lieu_moi).map(([k, v]) => <tr key={k}><th scope="row">{TEN_TRUONG[k] ?? k}</th><td className="nho-chu">{hienGiaTri(d.hien_tai?.[k], k)}</td><td><strong>{hienGiaTri(v, k)}</strong></td></tr>)}</tbody>
           </table>
           {d.trang_thai === 'cho_duyet' ? (
             <div className="hang-nut">
@@ -736,11 +739,11 @@ function BieuMauDeNghi(p: { kieu: 'diem' | 'san_pham'; muc: MucCuaToi; onDong: (
   const { api } = useUngDung();
   const bm = useBieuMau();
   const truong = p.kieu === 'diem' ? ['dia_chi', 'gio_mo_cua', 'lien_he', 'mo_ta'] : ['gia_tham_khao', 'mua_vu', 'lien_he', 'mo_ta'];
-  const [b, setB] = useState<Record<string, string | boolean>>(() => Object.fromEntries([...truong, 'cong_khai_lien_he'].map((t) => [t, (p.muc as unknown as Record<string, string | boolean>)[t] ?? ''])));
+  const [b, setB] = useState<Record<string, string | boolean | null>>(() => Object.fromEntries([...truong, 'cong_khai_lien_he', 'anh_bia'].map((t) => [t, (p.muc as unknown as Record<string, string | boolean | null>)[t] ?? (t === 'anh_bia' ? null : '')])));
   const [ghiChu, setGhiChu] = useState('');
   async function gui(e: FormEvent) {
     e.preventDefault();
-    const doi = Object.fromEntries(Object.entries(b).filter(([k, v]) => v !== ((p.muc as unknown as Record<string, unknown>)[k] ?? '')));
+    const doi = Object.fromEntries(Object.entries(b).filter(([k, v]) => v !== ((p.muc as unknown as Record<string, unknown>)[k] ?? (k === 'anh_bia' ? null : ''))));
     if (!bm.kiem(Object.keys(doi).length ? {} : { chung: 'Chưa có thông tin nào thay đổi' })) return;
     await bm.luu(async () => { await api.guiDeNghi({ doi_tuong: p.kieu, id: p.muc.id, du_lieu_moi: doi, ghi_chu: ghiChu.trim() || undefined }); p.onXong(); });
   }
@@ -754,6 +757,7 @@ function BieuMauDeNghi(p: { kieu: 'diem' | 'san_pham'; muc: MucCuaToi; onDong: (
               : <input id={`bm-${t}`} value={String(b[t] ?? '')} onChange={(e) => setB({ ...b, [t]: e.target.value })} />}
           </O>
         ))}
+        <ChonAnh nhan="Ảnh đại diện" giaTri={(b.anh_bia as string | null) ?? null} onDoi={(anh) => setB({ ...b, anh_bia: anh })} goiY="Ảnh mới chỉ hiện ra sau khi cán bộ duyệt." />
         <label className="o-chon"><input type="checkbox" checked={!!b.cong_khai_lien_he} onChange={(e) => setB({ ...b, cong_khai_lien_he: e.target.checked })} /> Đồng ý công khai số liên hệ</label>
         <O id="ghichu" nhan="Ghi chú cho cán bộ"><input id="bm-ghichu" value={ghiChu} maxLength={1000} onChange={(e) => setGhiChu(e.target.value)} /></O>
         <NutBieuMau dangLuu={bm.dangLuu} onHuy={p.onDong} nhan="Gửi đề nghị" />
