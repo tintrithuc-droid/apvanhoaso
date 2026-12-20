@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ten_ung_dung">Ấp văn hóa số</string>
+    <string name="quan_tri_mo_ta">Giữ màn hình luôn chạy ứng dụng Ấp văn hóa số và cho phép cập nhật tự động.</string>
+    <string name="cfg_ten_mien">Tên miền của xã/phường</string>
+    <string name="cfg_ten_mien_mo_ta">Ví dụ: chauthanh.apvanhoaso.trithucsoft.vn</string>
+    <string name="cfg_ma_pin">Mã PIN kỹ thuật viên</string>
+    <string name="cfg_ma_pin_mo_ta">4–8 chữ số, dùng để mở phần cài đặt trên màn hình.</string>
+</resources>

@@ -58,7 +58,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   const p = url.pathname;
-  if (p.startsWith('/quan-tri') || p.startsWith('/api/v1/quan-tri') || p.startsWith('/api/v1/may-tram') || p.startsWith('/api/v1/nsx') || p.startsWith('/d/') || p.startsWith('/api/v1/qr/')) return;
+  if (p.startsWith('/quan-tri') || p.startsWith('/api/v1/quan-tri') || p.startsWith('/api/v1/may-tram') || p.startsWith('/api/v1/nsx') || p.startsWith('/d/') || p.startsWith('/ung-dung/') || p.startsWith('/api/v1/qr/')) return;
   if (req.mode === 'navigate') {
     e.respondWith(mangTruoc(req, KHO_TRANG, p.startsWith('/man-hinh') ? '/man-hinh/' : '/'));
     return;
