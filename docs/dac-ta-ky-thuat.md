@@ -104,3 +104,5 @@ Tài khoản quản trị bắt buộc xác thực hai lớp (TOTP).
 | Thử trên màn hình thật | Màn hình 55 inch Android | Device Owner, lock task, tắt/bật màn hình, âm lượng, cập nhật im lặng, chạy 7 ngày |
 | Module radar | Mã module, cáp USB–UART | Đã hỗ trợ khung LD2410 và dòng chữ; giao thức khác thêm bộ đọc trong `radar/` |
 | Kiểm thử bảo mật, hiệu năng | Môi trường chạy thử có tên miền thật | OWASP ZAP, Lighthouse, đo tải đồng bộ 9 màn hình |
+| Hoàn thiện hình trong tài liệu hướng dẫn | Hệ thống chạy trên tên miền thật, màn hình thật | Chụp lại: màn hình đăng nhập Keycloak; màn hình Cài đặt của ứng dụng Android; bản đồ có nền thật (ảnh hiện tại dùng nền trống); mã QR mang tên miền thật. Bộ dựng tài liệu ở thư mục `nguon-tao-tai-lieu` chạy lại được |
+| Trang bìa tài liệu | Tên chủ đầu tư chính thức | Thêm dòng chủ đầu tư khi có quyết định giao |
