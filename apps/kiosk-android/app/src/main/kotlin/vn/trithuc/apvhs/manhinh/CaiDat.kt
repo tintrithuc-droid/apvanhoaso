@@ -28,7 +28,7 @@ class CaiDat(private val ctx: Context) {
         rm.applicationRestrictions.getString(khoa)?.trim()?.takeIf { it.isNotEmpty() }
     }.getOrNull()
 
-    /** Tên miền xã/phường, ví dụ chauthanh.apvanhoaso.trithucsoft.vn (không có https://). */
+    /** Tên miền xã/phường, ví dụ chau-thanh.apvanhoaso.trithucsoft.vn (không có https://). */
     var tenMien: String?
         get() = tuXa("ten_mien")?.let { chuanHoaTenMien(it) } ?: sp.getString("ten_mien", null)
         set(v) { sp.edit().putString("ten_mien", v).apply() }

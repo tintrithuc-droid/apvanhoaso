@@ -30,6 +30,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -58,6 +59,10 @@ class ManHinhActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Nút Quay lại: chỉ lùi trang trong WebView, không bao giờ thoát ứng dụng (kiosk).
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { web?.takeIf { it.canGoBack() }?.goBack() }
+        })
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         QuanTriThietBi.apDungChinhSach(this)
 
@@ -193,7 +198,6 @@ class ManHinhActivity : ComponentActivity() {
     }
 
     @Deprecated("Màn hình công cộng: nút Quay lại của hệ thống chỉ lùi trang web, không thoát ứng dụng")
-    override fun onBackPressed() { web?.takeIf { it.canGoBack() }?.goBack() }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) anThanhHeThong() }
 

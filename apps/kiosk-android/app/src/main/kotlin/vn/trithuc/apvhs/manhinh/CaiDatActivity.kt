@@ -44,7 +44,7 @@ class CaiDatActivity : Activity() {
         nhan("Cài đặt màn hình Ấp văn hóa số", 26f, true)
         nhan("Tên miền của xã/phường (do Tri Thức cung cấp)")
         oTenMien = EditText(this).apply {
-            hint = "vd: chauthanh.apvanhoaso.trithucsoft.vn"; inputType = InputType.TYPE_TEXT_VARIATION_URI; textSize = 20f
+            hint = "vd: chau-thanh.apvanhoaso.trithucsoft.vn"; inputType = InputType.TYPE_TEXT_VARIATION_URI; textSize = 20f
             setText(ud.caiDat.tenMien ?: "")
         }.also { cot.addView(it) }
         nhan(if (ud.caiDat.coPin) "Đổi mã PIN kỹ thuật viên (để trống nếu giữ nguyên)" else "Đặt mã PIN kỹ thuật viên (4–8 chữ số)")
