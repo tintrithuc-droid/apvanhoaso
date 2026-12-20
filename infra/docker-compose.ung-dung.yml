@@ -1,0 +1,34 @@
+# Dịch vụ ứng dụng (API + trang quản trị), chạy cạnh CSDL, Keycloak, lưu trữ đã có.
+# Dùng: docker compose -p apvhs -f docker-compose.yml -f docker-compose.ung-dung.yml up -d --build
+# Biến lấy từ .env (chỉ root đọc được); mẫu ở infra/.env.example.
+services:
+  api:
+    build: { context: .., dockerfile: apps/api/Dockerfile }
+    image: apvhs/api:${PHIEN_BAN:-dev}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${API_DATABASE_URL}
+      OIDC_ISSUER: https://auth.${TEN_MIEN}/realms/apvhs
+      OIDC_AUDIENCE: apvhs-api
+      CORS_ORIGINS: https://${TEN_MIEN}
+      LOG_LEVEL: info
+    ports: ["127.0.0.1:3101:3000"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  admin:
+    build:
+      context: ..
+      dockerfile: apps/admin/Dockerfile
+      args:
+        VITE_OIDC_AUTHORITY: https://auth.${TEN_MIEN}/realms/apvhs
+    image: apvhs/admin:${PHIEN_BAN:-dev}
+    restart: unless-stopped
+    environment:
+      OIDC_ORIGIN: https://auth.${TEN_MIEN}
+    ports: ["127.0.0.1:3102:8080"]
+    read_only: true
+    tmpfs: [/config, /data]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

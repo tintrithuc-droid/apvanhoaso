@@ -1,0 +1,13 @@
+# Mẫu khối site cho Caddy trên máy chủ (ghép vào cấu hình đang có).
+apvanhoaso.trithucsoft.vn {
+	encode zstd gzip
+	handle /api/* {
+		reverse_proxy 127.0.0.1:3101
+	}
+	handle /quan-tri* {
+		reverse_proxy 127.0.0.1:3102
+	}
+	handle {
+		respond "Ấp văn hóa số – đang xây dựng" 200
+	}
+}

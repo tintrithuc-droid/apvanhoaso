@@ -6,7 +6,7 @@ https://claude.ai/artifact/8MJJ5KikuwKARcHYiddn6t
 ## 1. Phạm vi
 Một nền tảng, hai phân hệ (Văn hóa số; Bản đồ số và OCOP), ba mặt tiếp xúc:
 - **Trang quản trị** (web, cán bộ xã/ấp/chủ thể): duyệt nội dung, bản đồ, lịch phát, giao diện, 09 màn hình, thống kê, tài khoản.
-- **Ứng dụng màn hình tại ấp** (Android kiosk 1080×1920 dọc): chế độ chờ theo camera, trang chính, bài viết + nghe đọc, sách, ảnh/video, bản đồ, OCOP.
+- **Ứng dụng màn hình tại ấp** (Android kiosk 1080×1920 dọc): chế độ chờ theo cảm biến hiện diện (radar, mặc định) hoặc camera (tùy chọn), trang chính, bài viết + nghe đọc, sách, ảnh/video, bản đồ, OCOP.
 - **Trang di động công khai** (PWA, mở bằng QR): trang chủ ấp, chi tiết điểm/sản phẩm, bản đồ, tin tức; song ngữ Việt - Anh.
 
 ## 2. Kiến trúc
@@ -17,10 +17,10 @@ Một nền tảng, hai phân hệ (Văn hóa số; Bản đồ số và OCOP), 
 ```
 - Môi trường phát triển: máy .22, /opt/ap-van-hoa-so (compose "apvhs"), dữ liệu /home/ap-van-hoa-so/data, tên miền apvanhoaso.trithucsoft.vn (+ auth., s3.).
 - Monorepo `apvanhoaso`:
-  - `apps/api` – Fastify + TypeScript, Drizzle ORM, đặc tả OpenAPI 3.1 sinh từ schema (zod).
+  - `apps/api` – Fastify + TypeScript, SQL thuần qua `pg` với migration đánh số (`migrations/NNN_*.sql`), kiểm tra dữ liệu bằng JSON Schema của từng tuyến, đặc tả OpenAPI 3.1 sinh tự động từ chính các schema đó.
   - `apps/admin` – React + Vite + TypeScript, đăng nhập OIDC (Keycloak), i18n vi.
   - `apps/web` – PWA công khai (React/Vite, MapLibre GL), tối ưu 3G, SSR không bắt buộc.
-  - `apps/kiosk-android` – Kotlin + Jetpack Compose, Android 11+, Device Owner/Lock Task, Room (lưu ngoại tuyến), WorkManager (đồng bộ), CameraX + MediaPipe (phát hiện người, xử lý trên máy), TextToSpeech vi-VN.
+  - `apps/kiosk-android` – Kotlin + Jetpack Compose, Android 11+, Device Owner/Lock Task, Room (lưu ngoại tuyến), WorkManager (đồng bộ), lớp `PhatHienNguoi` với hai nguồn: radar sóng mm qua cổng USB nối tiếp (usb-serial-for-android, mặc định) và CameraX + MediaPipe (tùy chọn, xử lý trên máy); TextToSpeech vi-VN.
   - `packages/ui-tokens` – design tokens 4 giao diện (Trang nhã, A Sông nước mặc định, B Vườn trái, C Đêm hội), dùng chung web và Android (xuất JSON → CSS vars / Compose theme).
   - `infra/` – docker-compose, Caddy, Keycloak realm export, sao lưu.
 
@@ -38,7 +38,7 @@ Một nền tảng, hai phân hệ (Văn hóa số; Bản đồ số và OCOP), 
 | `lich_phat` | id, ap_id/null, khung_gio, loai_uu_tien, su_kien |
 | `man_hinh` | id, ap_id, ma_cau_hinh, phien_ban_app, lan_bao_cuoi, trang_thai, dung_luong_trong |
 | `giao_dien` | pham_vi (xa/ap_id), ma_giao_dien (O/A/B/C), toi_sau_18h, le_tet |
-| `thong_ke` | ngay, ap_id, loai (luot_cham, luot_dung_lai_camera, luot_quet_qr, luot_xem), doi_tuong_id, so_luong |
+| `thong_ke` | ngay, ap_id, loai (luot_cham, luot_co_nguoi_den, luot_quet_qr, luot_xem), doi_tuong_id, so_luong |
 | `nhat_ky` | thoi_diem, nguoi, hanh_dong, doi_tuong, truoc, sau |
 
 ## 4. Vai trò (Keycloak realm `apvhs`)
@@ -51,7 +51,7 @@ Tài khoản quản trị bắt buộc xác thực hai lớp (TOTP).
 
 ## 5. API (tóm tắt, tiền tố /api/v1)
 - Công khai (không đăng nhập): `GET /ap`, `GET /ap/{id}/trang-chu`, `GET /noi-dung?ap=&loai=`, `GET /diem?bbox=&loai=`, `GET /diem/{id}`, `GET /san-pham/{id}`, `GET /tuyen`, `POST /thong-ke/su-kien` (giới hạn tần suất).
-- Quản trị (OIDC): CRUD `noi-dung`, `diem`, `san-pham`, `tuyen`, `lich-phat`; `POST /noi-dung/{id}/duyet|tra-lai|go`; `GET /hang-cho`; `GET/PUT /giao-dien`; `GET /man-hinh`, `POST /man-hinh/{id}/lenh` (tat, bat, khoi_dong_lai, cap_nhat); `GET /thong-ke/tong-hop`; `GET /xuat-du-lieu` (CSV, GeoJSON, zip ảnh gốc).
+- Quản trị (OIDC, tiền tố `/api/v1/quan-tri`): CRUD `noi-dung`, `diem`, `san-pham`, `tuyen`, `lich-phat`; `POST /noi-dung/{id}/gui-duyet|duyet|tra-lai|go`; `GET /nhat-ky`; `GET /toi`; `GET /hang-cho`; `GET/PUT /giao-dien`; `GET /man-hinh`, `POST /man-hinh/{id}/lenh` (tat, bat, khoi_dong_lai, cap_nhat); `GET /thong-ke/tong-hop`; `GET /xuat-du-lieu` (CSV, GeoJSON, zip ảnh gốc).
 - Máy trạm (khóa thiết bị cấp khi quét mã cấu hình): `POST /may-tram/dang-ky`, `GET /may-tram/dong-bo?tu=<mốc>` (delta), `POST /may-tram/bao-tinh-trang`, `GET /may-tram/lenh`.
 - Mã QR: `https://apvanhoaso.trithucsoft.vn/d/{ma}` chuyển tới trang điểm/sản phẩm, ghi lượt quét.
 
@@ -60,7 +60,7 @@ Tài khoản quản trị bắt buộc xác thực hai lớp (TOTP).
 - OWASP ASVS 5.0 mức 2; CSP chặt; giới hạn tần suất; kiểm tra định dạng tệp theo magic bytes; nhật ký đầy đủ.
 - PWA: tải lần đầu < 3 giây trên 4G, Lighthouse ≥ 90 (Performance, Accessibility).
 - Kiosk: chạy ngoại tuyến tối thiểu 7 ngày nội dung đã tải; đồng bộ delta; khởi động vào app < 30 giây sau mất điện.
-- Camera: chỉ xử lý trên máy, không lưu/gửi khung hình; tắt được từ quản trị; có chế độ cảm biến hiện diện thay thế.
+- Nhận biết người đến: mặc định dùng mô-đun radar sóng mm (không ghi hình, hoạt động cả khi thiếu sáng, nhận biết người đứng yên), nối màn hình qua cáp USB–UART; ngưỡng khoảng cách, độ nhạy, thời gian giữ cấu hình từ quản trị. Camera là tùy chọn: chỉ xử lý trên máy, không lưu/gửi khung hình. Cả hai tắt được từ quản trị; mất tín hiệu cảm biến thì màn hình tự chuyển chế độ chạm để bật.
 - Sao lưu hằng ngày mã hóa, 3-2-1, diễn tập khôi phục hằng quý.
 - AI hỗ trợ biên tập: bật/tắt, hạn mức tháng, gắn nhãn nội dung có AI hỗ trợ, không gửi dữ liệu cá nhân ra ngoài.
 
@@ -71,5 +71,5 @@ Tài khoản quản trị bắt buộc xác thực hai lớp (TOTP).
 | 2 | PWA công khai: trang chủ ấp, chi tiết điểm/sản phẩm, bản đồ MapLibre, QR | Lập trình, Giao diện |
 | 3 | Bản đồ & OCOP trong quản trị, đề nghị cập nhật của chủ thể, tuyến tham quan | Lập trình |
 | 4 | App Android kiosk: giao diện A, đồng bộ ngoại tuyến, nghe đọc, chế độ chờ, quản lý từ xa | Lập trình Android |
-| 5 | Mô-đun camera ngữ cảnh, lịch phát, chọn giao diện (4 theme), thống kê | Lập trình |
+| 5 | Mô-đun nhận biết người đến (radar mặc định, camera tùy chọn) và nội dung theo ngữ cảnh, lịch phát, chọn giao diện (4 theme), thống kê | Lập trình |
 | 6 | Kiểm thử (ISO 29119, OWASP), hiệu năng, tiếp cận; tài liệu theo vai trò; kiểm tra chéo độc lập | Kiểm thử, Tài liệu, Kiểm tra chéo |
