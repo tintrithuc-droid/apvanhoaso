@@ -86,6 +86,17 @@ export function taoApi(layToken: LayToken, goc = '/api/v1') {
       if (!r.ok) { const du = await r.json().catch(() => ({})); throw new LoiGoiApi(r.status, du.loi ?? 'loi', du.thong_bao ?? 'Không tải được tệp'); }
       return { blob: await r.blob(), duongDan: r.headers.get('X-Duong-Dan') };
     },
+    /** Tải ảnh (đã thu nhỏ ở trình duyệt) lên máy chủ, trả đường dẫn dùng cho anh_bia hoặc ảnh trang sách. */
+    taiAnh: async (anh: Blob) => {
+      const token = await layToken();
+      const r = await fetch(`${goc}/quan-tri/tep`, {
+        method: 'POST', body: anh,
+        headers: { 'Content-Type': anh.type, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      });
+      const du = await r.json().catch(() => ({}));
+      if (!r.ok) throw new LoiGoiApi(r.status, du.loi ?? 'loi', du.thong_bao ?? (r.status === 413 ? 'Ảnh quá lớn (tối đa 5 MB)' : 'Không tải được ảnh'));
+      return du as { duong_dan: string; kieu: string; kich_thuoc: number };
+    },
     luuTrangSach: (id: number, ds: TrangSach[]) => goi<{ so_trang: number }>('PUT', `/quan-tri/noi-dung/${id}/trang`,
       ds.map(({ tieu_de, noi_dung, anh, chu_thich }) => ({ tieu_de, noi_dung, anh, chu_thich }))),
   };

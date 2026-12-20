@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { FastifyPluginAsync } from 'fastify';
 import { LoiApi } from '../loi.js';
 import { ghiThongKe } from './may-tram.js';
+import { tuyenDocTep } from './tep.js';
 import {
   LOAI, LOAI_DIEM, apSchema, diemCongKhaiSchema, hoSoApSchema, idParams, noiDungCongKhaiSchema, sanPhamCongKhaiSchema, trangSachSchema,
 } from './schema.js';
@@ -147,6 +148,8 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
     if (!row) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy sản phẩm');
     return row;
   });
+
+  await app.register(tuyenDocTep);
 
   // ---- Tuyến tham quan công khai ----
   const COT_TUYEN = `t.id, t.ten, t.mo_ta, t.ap_id, a.ma AS ap_ma, t.thoi_luong,

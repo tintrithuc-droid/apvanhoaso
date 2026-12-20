@@ -4,6 +4,7 @@ import { NutBieuMau, O, useBieuMau } from './BieuMau';
 import { BieuTuong } from './BieuTuong';
 import { TG } from './CauHinhContext';
 import { HopThoai } from './HopThoai';
+import { GIAO_DIEN as BO_GIAO_DIEN } from '@apvhs/ui-tokens';
 import {
   TEN_LENH, TEN_LOAI_THONG_KE, TEN_TRUONG, laNguoiDuyet, ngayGio, so, truoc,
   type Ap, type CauHinhManHinh, type DeNghi, type DongLenh, type LenhManHinh, type LichPhat, type LichPhatVao, type ManHinh,
@@ -11,12 +12,11 @@ import {
 } from './kieu';
 import { BaoLoi, DangTai, DauTrang, NhanTrangThai, Rong, TheSo, ThongBao } from './ThanhPhan';
 
-const GIAO_DIEN: { ma: string; ten: string; moTa: string; mau: [string, string, string] }[] = [
-  { ma: 'A', ten: 'A – Sông nước', moTa: 'Mặc định. Nền xanh ngọc nhạt, dễ đọc ban ngày.', mau: ['#EAF7F7', '#0B6E79', '#F08A24'] },
-  { ma: 'B', ten: 'B – Vườn trái', moTa: 'Tông xanh lá, cam trái cây, hợp ấp có vườn, OCOP.', mau: ['#F3F8EC', '#2F7A3B', '#E8962E'] },
-  { ma: 'C', ten: 'C – Đêm hội', moTa: 'Nền tối, chữ sáng; hợp buổi tối, lễ hội.', mau: ['#14213D', '#FCA311', '#E5E5E5'] },
-  { ma: 'O', ten: 'Trang nhã', moTa: 'Trắng, đỏ trầm; hợp ngày lễ trang trọng.', mau: ['#FFFFFF', '#A31D24', '#C9A227'] },
-];
+// Lấy từ bộ token chung để mẫu màu ở trang quản trị khớp đúng màn hình tại ấp và điện thoại.
+const GIAO_DIEN = (['A', 'B', 'C', 'O'] as const).map((ma) => {
+  const t = BO_GIAO_DIEN[ma];
+  return { ma, ten: `${ma === 'O' ? '' : `${ma} – `}${t.ten}`, moTa: t.moTa, mau: [t.nen, t.oMau[0]!.nen, t.oMau[1]!.nen] as const };
+});
 const tenGiaoDien = (ma: string | null) => GIAO_DIEN.find((g) => g.ma === ma)?.ten ?? 'Theo cấp trên';
 const THU = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'];
 
@@ -284,7 +284,7 @@ export function TrangGiaoDien() {
           <label key={g.ma} className={`the-giao-dien${gd.xa === g.ma ? ' chon' : ''}`}>
             <input type="radio" name="gd-xa" value={g.ma} checked={gd.xa === g.ma} disabled={!sua} onChange={() => setGd({ ...gd, xa: g.ma })} />
             <span className="mau-thu" aria-hidden="true" style={{ background: g.mau[0] }}>
-              <span style={{ background: g.mau[1] }} /><span style={{ background: g.mau[2] }} /><span style={{ background: g.mau[1], opacity: 0.5 }} />
+              <span style={{ background: g.mau[1] }} /><span style={{ background: g.mau[2] }} /><span style={{ background: BO_GIAO_DIEN[g.ma].nhan }} />
             </span>
             <strong>{g.ten}</strong><span className="phu nho-chu">{g.moTa}</span>
           </label>

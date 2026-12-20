@@ -1,3 +1,4 @@
+import { tuyenTaiTep } from './tep.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { canVaiTro } from '../auth.js';
 import { donViCua } from '../don-vi.js';
@@ -281,4 +282,5 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
 
   // Vận hành: màn hình, lịch phát, giao diện, thống kê, tuyến, đề nghị OCOP, QR, xuất dữ liệu.
   await app.register(tuyenVanHanh);
+  await app.register(tuyenTaiTep);
 };
