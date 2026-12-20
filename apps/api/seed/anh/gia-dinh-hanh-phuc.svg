@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Gia đình hạnh phúc">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDEEF3"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>
+<rect width="800" height="500" fill="url(#g)"/><circle cx="220" cy="190" r="28" fill="#0B6E79"/><rect x="196" y="222" width="48" height="80" rx="20" fill="#0B6E79"/><circle cx="310" cy="190" r="28" fill="#FF8A5B"/><rect x="286" y="222" width="48" height="80" rx="20" fill="#FF8A5B"/><circle cx="400" cy="190" r="28" fill="#2266C4"/><rect x="376" y="222" width="48" height="80" rx="20" fill="#2266C4"/><circle cx="490" cy="190" r="28" fill="#C93A68"/><rect x="466" y="222" width="48" height="80" rx="20" fill="#C93A68"/><circle cx="580" cy="190" r="28" fill="#1A7F55"/><rect x="556" y="222" width="48" height="80" rx="20" fill="#1A7F55"/><circle cx="670" cy="190" r="28" fill="#FFC145"/><rect x="646" y="222" width="48" height="80" rx="20" fill="#FFC145"/>
+<rect x="0" y="380" width="800" height="120" fill="#0B3F48" opacity=".82"/>
+<text x="40" y="430" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="34" font-weight="700" fill="#fff">Gia đình hạnh phúc</text>
+<text x="40" y="470" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="20" fill="#CDEFF0">Ra mắt mô hình tại ấp Tân Hưng</text>
+<text x="760" y="36" text-anchor="end" font-family="Arial, sans-serif" font-size="16" fill="#C93A68" opacity=".9">Ảnh minh họa</text>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Xã Châu Thành">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8F0FC"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>
+<rect width="800" height="500" fill="url(#g)"/><rect x="180" y="190" width="160" height="110" fill="#B9C7DB"/><rect x="360" y="150" width="240" height="150" fill="#8FA6C4"/><rect x="420" y="90" width="26" height="70" fill="#5A6474"/><path d="M0 300 C200 260 300 340 520 290 S760 270 800 300 L800 380 L0 380Z" fill="#7CC7CC"/><path d="M0 330 C220 300 360 360 560 320 S760 310 800 330" stroke="#fff" stroke-width="4" fill="none" opacity=".7"/>
+<rect x="0" y="380" width="800" height="120" fill="#0B3F48" opacity=".82"/>
+<text x="40" y="430" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="34" font-weight="700" fill="#fff">Xã Châu Thành</text>
+<text x="40" y="470" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="20" fill="#CDEFF0">Công nghiệp, đô thị, logistics ven sông Hậu</text>
+<text x="760" y="36" text-anchor="end" font-family="Arial, sans-serif" font-size="16" fill="#2266C4" opacity=".9">Ảnh minh họa</text>
+</svg>

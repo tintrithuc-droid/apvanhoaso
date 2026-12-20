@@ -1,87 +1,33 @@
-import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
-import type pg from 'pg';
-import { canVaiTro, coVaiTro, type NguoiDung } from '../auth.js';
+import type { FastifyPluginAsync } from 'fastify';
+import { canVaiTro } from '../auth.js';
 import { LoiApi } from '../loi.js';
-import { LOAI, TRANG_THAI, apSchema, idParams, lyDoDauVao, noiDungDauVao, noiDungQuanTriSchema, noiDungSuaDauVao } from './schema.js';
+import {
+  dangKyTaiNguyen, ghiNhatKy, giaoDich, kiemPhamVi, laNguoiDuyet, nguoi, VAI_TRO_SOAN, type NguoiDungPhamVi,
+} from './duyet-chung.js';
+import {
+  LOAI, LOAI_DIEM, apSchema, banSua, diemDauVao, diemQuanTriSchema, dsTrangDauVao, hoSoApDauVao, hoSoApSchema,
+  idParams, noiDungDauVao, noiDungQuanTriSchema, noiDungSuaDauVao, sanPhamDauVao, sanPhamQuanTriSchema, trangSachSchema,
+} from './schema.js';
 
-interface NguoiDungPhamVi extends NguoiDung {
-  apId: number | null;
-}
+const NGUOI_GUI = `LEFT JOIN ap a ON a.id = x.ap_id LEFT JOIN nguoi_dung g ON g.id = x.nguoi_gui`;
+const QUY_TRINH = `x.trang_thai, x.ly_do, x.nguoi_gui, g.ho_ten AS nguoi_gui_ten, x.nguoi_sua_cuoi, x.nguoi_duyet,
+  x.ngay_duyet, x.ngay_tao, x.ngay_sua`;
+export const COT_HO_SO_AP = `id, ma, ten, thu_tu, gioi_thieu, so_ho, so_dan, dia_chi_nvh, vi_do::float8 AS vi_do,
+  kinh_do::float8 AS kinh_do, anh_bia, du_lieu_mau`;
 
-type LoaiNoiDung = (typeof LOAI)[number];
-type TrangThai = (typeof TRANG_THAI)[number];
-interface NoiDungVao {
-  loai: LoaiNoiDung; tieu_de: string; tom_tat: string; than_bai: string; ap_id: number | null;
-  lich_dang: string | null; lich_go: string | null; ngon_ngu: string; ai_ho_tro: boolean;
-}
-interface DongNoiDung extends Record<string, unknown> {
-  id: number; ap_id: number | null; trang_thai: TrangThai; nguoi_gui: string; nguoi_sua_cuoi: string | null;
-}
-
-const COT = `n.id, n.loai, n.tieu_de, n.tom_tat, n.than_bai, n.ap_id, a.ma AS ap_ma, n.trang_thai, n.ly_do,
-  n.nguoi_gui, g.ho_ten AS nguoi_gui_ten, n.nguoi_sua_cuoi, n.nguoi_duyet, n.ngay_duyet, n.lich_dang, n.lich_go, n.ngon_ngu,
-  n.ai_ho_tro, n.ngay_tao, n.ngay_sua`;
-const TU = `FROM noi_dung n LEFT JOIN ap a ON a.id = n.ap_id LEFT JOIN nguoi_dung g ON g.id = n.nguoi_gui`;
-
-const VAI_TRO_NOI_DUNG = ['quan_tri_xa', 'duyet_noi_dung', 'can_bo_ap'] as const;
-const laNguoiDuyet = (nd: NguoiDung) => coVaiTro(nd, 'quan_tri_xa', 'duyet_noi_dung');
-
-async function giaoDich<T>(pool: pg.Pool, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
-  const c = await pool.connect();
-  try {
-    await c.query('BEGIN');
-    const kq = await fn(c);
-    await c.query('COMMIT');
-    return kq;
-  } catch (e) {
-    await c.query('ROLLBACK').catch(() => {});
-    throw e;
-  } finally {
-    c.release();
-  }
-}
-
-async function ghiNhatKy(c: pg.PoolClient, nguoi: string, hanhDong: string, doiTuong: string, truoc: unknown, sau: unknown) {
-  await c.query('INSERT INTO nhat_ky (nguoi, hanh_dong, doi_tuong, truoc, sau) VALUES ($1, $2, $3, $4, $5)',
-    [nguoi, hanhDong, doiTuong, truoc === null ? null : JSON.stringify(truoc), sau === null ? null : JSON.stringify(sau)]);
-}
-
-function nguoi(req: FastifyRequest): NguoiDungPhamVi {
-  return req.nguoiDung as NguoiDungPhamVi;
-}
-
-/** Cán bộ ấp chỉ thao tác trong ấp của mình; người duyệt và quản trị xã thao tác toàn xã. */
-function kiemPhamVi(nd: NguoiDungPhamVi, apId: number | null) {
-  if (laNguoiDuyet(nd)) return;
-  if (nd.apId === null || apId !== nd.apId) throw new LoiApi(403, 'ngoai_pham_vi', 'Nội dung không thuộc ấp được phân công');
-}
-
-async function layKhoa(c: pg.PoolClient, id: number): Promise<DongNoiDung> {
-  const { rows } = await c.query<DongNoiDung>('SELECT * FROM noi_dung WHERE id = $1 FOR UPDATE', [id]);
-  if (!rows[0]) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy nội dung');
-  return rows[0];
-}
-
-async function docMot(c: pg.Pool | pg.PoolClient, id: number) {
-  return (await c.query(`SELECT ${COT} ${TU} WHERE n.id = $1`, [id])).rows[0];
-}
-
-function kiemLich(b: NoiDungVao) {
-  if (b.lich_dang && b.lich_go && new Date(b.lich_go) <= new Date(b.lich_dang)) {
+function kiemLich(b: Record<string, unknown>) {
+  if (b.lich_dang && b.lich_go && new Date(b.lich_go as string) <= new Date(b.lich_dang as string)) {
     throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Thời điểm gỡ phải sau thời điểm đăng');
   }
 }
 
 export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
-  // Mọi tuyến quản trị đều cần đăng nhập; đồng bộ hồ sơ người dùng vào CSDL.
+  // Mọi tuyến quản trị cần đăng nhập và có vai trò; đồng bộ hồ sơ người dùng vào CSDL.
   app.addHook('onRequest', async (req) => {
     const nd = await app.xacThuc(req);
     if (nd.vaiTro.length === 0) throw new LoiApi(403, 'chua_phan_quyen', 'Tài khoản chưa được phân quyền trong hệ thống');
     let apId: number | null = null;
-    if (nd.apMa) {
-      const r = await app.pool.query<{ id: number }>('SELECT id FROM ap WHERE ma = $1', [nd.apMa]);
-      apId = r.rows[0]?.id ?? null;
-    }
+    if (nd.apMa) apId = (await app.pool.query<{ id: number }>('SELECT id FROM ap WHERE ma = $1', [nd.apMa])).rows[0]?.id ?? null;
     await app.pool.query(
       `INSERT INTO nguoi_dung (id, ho_ten, vai_tro, ap_id, lan_cuoi) VALUES ($1, $2, $3, $4, now())
        ON CONFLICT (id) DO UPDATE SET ho_ten = EXCLUDED.ho_ten, vai_tro = EXCLUDED.vai_tro, ap_id = EXCLUDED.ap_id, lan_cuoi = now()`,
@@ -91,11 +37,10 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
 
   const bao = { security: [{ oidc: [] }] };
 
-  app.get('/toi', {
-    schema: { tags: ['Quản trị'], summary: 'Thông tin tài khoản đang đăng nhập', ...bao },
-  }, async (req) => {
+  app.get('/toi', { schema: { tags: ['Quản trị'], summary: 'Tài khoản đang đăng nhập', ...bao } }, async (req) => {
     const nd = nguoi(req);
-    return { id: nd.id, ho_ten: nd.hoTen, vai_tro: nd.vaiTro, ap_ma: nd.apMa, ap_id: nd.apId };
+    const ap = nd.apId ? (await app.pool.query('SELECT ten FROM ap WHERE id = $1', [nd.apId])).rows[0] : null;
+    return { id: nd.id, ho_ten: nd.hoTen, vai_tro: nd.vaiTro, ap_ma: nd.apMa, ap_id: nd.apId, ap_ten: ap?.ten ?? null };
   });
 
   // ---- Ấp ----
@@ -114,8 +59,7 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
     const nd = nguoi(req);
     canVaiTro(nd, 'quan_tri_xa');
     const ap = await giaoDich(app.pool, async (c) => {
-      const dup = await c.query('SELECT 1 FROM ap WHERE ma = $1', [req.body.ma]);
-      if (dup.rowCount) throw new LoiApi(409, 'trung_ma', 'Mã ấp đã tồn tại');
+      if ((await c.query('SELECT 1 FROM ap WHERE ma = $1', [req.body.ma])).rowCount) throw new LoiApi(409, 'trung_ma', 'Mã ấp đã tồn tại');
       const { rows } = await c.query('INSERT INTO ap (ma, ten, thu_tu) VALUES ($1, $2, $3) RETURNING id, ma, ten, thu_tu',
         [req.body.ma, req.body.ten, req.body.thu_tu]);
       await ghiNhatKy(c, nd.id, 'them_ap', `ap:${rows[0].id}`, null, rows[0]);
@@ -124,194 +68,188 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
     return reply.status(201).send(ap);
   });
 
-  app.put<{ Params: { id: number }; Body: { ma: string; ten: string; thu_tu: number } }>('/ap/:id', {
-    schema: { tags: ['Quản trị'], summary: 'Sửa ấp', params: idParams, body: apDauVao, response: { 200: apSchema }, ...bao },
+  app.get<{ Params: { id: number } }>('/ap/:id', {
+    schema: { tags: ['Quản trị'], summary: 'Hồ sơ ấp', params: idParams, response: { 200: hoSoApSchema }, ...bao },
   }, async (req) => {
     const nd = nguoi(req);
-    canVaiTro(nd, 'quan_tri_xa');
-    return giaoDich(app.pool, async (c) => {
-      const cu = (await c.query('SELECT id, ma, ten, thu_tu FROM ap WHERE id = $1 FOR UPDATE', [req.params.id])).rows[0];
-      if (!cu) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy ấp');
-      const dup = await c.query('SELECT 1 FROM ap WHERE ma = $1 AND id <> $2', [req.body.ma, req.params.id]);
-      if (dup.rowCount) throw new LoiApi(409, 'trung_ma', 'Mã ấp đã tồn tại');
-      const { rows } = await c.query('UPDATE ap SET ma = $2, ten = $3, thu_tu = $4 WHERE id = $1 RETURNING id, ma, ten, thu_tu',
-        [req.params.id, req.body.ma, req.body.ten, req.body.thu_tu]);
-      await ghiNhatKy(c, nd.id, 'sua_ap', `ap:${cu.id}`, cu, rows[0]);
-      return rows[0];
-    });
-  });
-
-  // ---- Nội dung ----
-  app.get<{ Querystring: { trang_thai?: TrangThai; loai?: LoaiNoiDung; ap_id?: number; q?: string; trang: number; so_luong: number } }>('/noi-dung', {
-    schema: {
-      tags: ['Quản trị'], summary: 'Danh sách nội dung theo phạm vi tài khoản', ...bao,
-      querystring: {
-        type: 'object', additionalProperties: false,
-        properties: {
-          trang_thai: { type: 'string', enum: TRANG_THAI },
-          loai: { type: 'string', enum: LOAI },
-          ap_id: { type: 'integer', minimum: 1 },
-          q: { type: 'string', minLength: 1, maxLength: 100 },
-          trang: { type: 'integer', minimum: 1, maximum: 10000, default: 1 },
-          so_luong: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
-        },
-      },
-      response: { 200: { type: 'object', properties: { tong: { type: 'integer' }, muc: { type: 'array', items: noiDungQuanTriSchema } } } },
-    },
-  }, async (req) => {
-    const nd = nguoi(req);
-    canVaiTro(nd, ...VAI_TRO_NOI_DUNG);
-    const { trang_thai, loai, ap_id, q, trang, so_luong } = req.query;
-    const dk: string[] = ['TRUE'];
-    const ts: unknown[] = [];
-    const them = (sql: string, v: unknown) => { ts.push(v); dk.push(sql.replace('?', `$${ts.length}`)); };
-    if (!laNguoiDuyet(nd)) {
-      if (nd.apId === null) return { tong: 0, muc: [] };
-      them('n.ap_id = ?', nd.apId);
-    }
-    if (trang_thai) them('n.trang_thai = ?', trang_thai);
-    if (loai) them('n.loai = ?', loai);
-    if (ap_id) them('n.ap_id = ?', ap_id);
-    if (q) them(`n.tieu_de ILIKE ?`, `%${q.replace(/[\\%_]/g, '\\$&')}%`);
-    const where = dk.join(' AND ');
-    const tong = Number((await app.pool.query(`SELECT count(*) ${TU} WHERE ${where}`, ts)).rows[0].count);
-    const muc = (await app.pool.query(
-      `SELECT ${COT} ${TU} WHERE ${where} ORDER BY n.ngay_sua DESC, n.id DESC LIMIT $${ts.length + 1} OFFSET $${ts.length + 2}`,
-      [...ts, so_luong, (trang - 1) * so_luong])).rows;
-    return { tong, muc };
-  });
-
-  app.get('/hang-cho', {
-    schema: {
-      tags: ['Quản trị'], summary: 'Hàng chờ duyệt, cũ nhất trước', ...bao,
-      response: { 200: { type: 'array', items: noiDungQuanTriSchema } },
-    },
-  }, async (req) => {
-    canVaiTro(nguoi(req), 'quan_tri_xa', 'duyet_noi_dung');
-    return (await app.pool.query(`SELECT ${COT} ${TU} WHERE n.trang_thai = 'cho_duyet' ORDER BY n.ngay_sua ASC, n.id ASC LIMIT 200`)).rows;
-  });
-
-  app.get<{ Params: { id: number } }>('/noi-dung/:id', {
-    schema: { tags: ['Quản trị'], params: idParams, response: { 200: noiDungQuanTriSchema }, ...bao },
-  }, async (req) => {
-    const nd = nguoi(req);
-    canVaiTro(nd, ...VAI_TRO_NOI_DUNG);
-    const row = await docMot(app.pool, req.params.id);
-    if (!row) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy nội dung');
-    kiemPhamVi(nd, row.ap_id);
+    canVaiTro(nd, ...VAI_TRO_SOAN);
+    kiemPhamVi(nd, req.params.id, 'Ấp');
+    const row = (await app.pool.query(`SELECT ${COT_HO_SO_AP} FROM ap WHERE id = $1`, [req.params.id])).rows[0];
+    if (!row) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy ấp');
     return row;
   });
 
-  app.post<{ Body: NoiDungVao }>('/noi-dung', {
-    schema: { tags: ['Quản trị'], summary: 'Tạo nội dung (bản nháp)', body: noiDungDauVao, response: { 201: noiDungQuanTriSchema }, ...bao },
-  }, async (req, reply) => {
-    const nd = nguoi(req);
-    canVaiTro(nd, ...VAI_TRO_NOI_DUNG);
-    const b = req.body;
-    const apId = b.ap_id ?? (laNguoiDuyet(nd) ? null : nd.apId);
-    kiemPhamVi(nd, apId);
-    kiemLich(b);
-    const row = await giaoDich(app.pool, async (c) => {
-      const { rows } = await c.query<{ id: number }>(
-        `INSERT INTO noi_dung (loai, tieu_de, tom_tat, than_bai, ap_id, lich_dang, lich_go, ngon_ngu, ai_ho_tro, nguoi_gui)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-        [b.loai, b.tieu_de.trim(), b.tom_tat, b.than_bai, apId, b.lich_dang, b.lich_go, b.ngon_ngu, b.ai_ho_tro, nd.id]);
-      const moi = await docMot(c, rows[0]!.id);
-      await ghiNhatKy(c, nd.id, 'tao', `noi_dung:${moi.id}`, null, moi);
-      return moi;
-    });
-    return reply.status(201).send(row);
-  });
-
-  app.put<{ Params: { id: number }; Body: NoiDungVao }>('/noi-dung/:id', {
-    schema: { tags: ['Quản trị'], summary: 'Sửa nội dung', params: idParams, body: noiDungSuaDauVao, response: { 200: noiDungQuanTriSchema }, ...bao },
+  // Hồ sơ ấp hiện công khai trên màn hình nên chỉ cấp xã sửa; cán bộ ấp đề xuất qua nội dung.
+  app.put<{ Params: { id: number }; Body: Record<string, unknown> }>('/ap/:id', {
+    schema: { tags: ['Quản trị'], summary: 'Sửa hồ sơ ấp', params: idParams, body: hoSoApDauVao, response: { 200: hoSoApSchema }, ...bao },
   }, async (req) => {
     const nd = nguoi(req);
-    canVaiTro(nd, ...VAI_TRO_NOI_DUNG);
+    canVaiTro(nd, 'quan_tri_xa', 'duyet_noi_dung');
     const b = req.body;
-    kiemLich(b);
+    if ((b.vi_do === null) !== (b.kinh_do === null)) throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Cần nhập đủ cả vĩ độ và kinh độ');
     return giaoDich(app.pool, async (c) => {
-      const cu = await layKhoa(c, req.params.id);
-      kiemPhamVi(nd, cu.ap_id);
-      const apMoi = laNguoiDuyet(nd) ? b.ap_id : cu.ap_id;
-      // Đang chờ duyệt thì không sửa: người duyệt trả lại kèm lý do để người gửi sửa.
-      const choSua: TrangThai[] = laNguoiDuyet(nd) ? ['nhap', 'tra_lai', 'go'] : ['nhap', 'tra_lai'];
-      if (!choSua.includes(cu.trang_thai)) {
-        throw new LoiApi(409, 'sai_trang_thai', 'Nội dung ở trạng thái này không sửa được; cần gỡ trước khi sửa');
-      }
-      const truoc = await docMot(c, cu.id);
-      await c.query(
-        `UPDATE noi_dung SET loai = $2, tieu_de = $3, tom_tat = $4, than_bai = $5, ap_id = $6, lich_dang = $7, lich_go = $8,
-           ngon_ngu = $9, ai_ho_tro = $10, nguoi_sua_cuoi = $11, ngay_sua = now() WHERE id = $1`,
-        [cu.id, b.loai, b.tieu_de.trim(), b.tom_tat, b.than_bai, apMoi, b.lich_dang, b.lich_go, b.ngon_ngu, b.ai_ho_tro, nd.id]);
-      const sau = await docMot(c, cu.id);
-      await ghiNhatKy(c, nd.id, 'sua', `noi_dung:${cu.id}`, truoc, sau);
+      const cu = (await c.query(`SELECT ${COT_HO_SO_AP} FROM ap WHERE id = $1 FOR UPDATE`, [req.params.id])).rows[0];
+      if (!cu) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy ấp');
+      await c.query(`UPDATE ap SET ten = $2, thu_tu = $3, gioi_thieu = $4, so_ho = $5, so_dan = $6, dia_chi_nvh = $7,
+        vi_do = $8, kinh_do = $9, anh_bia = $10, du_lieu_mau = du_lieu_mau AND $11::text LIKE 'du-lieu-mau:%' WHERE id = $1`,
+        [cu.id, b.ten, b.thu_tu, b.gioi_thieu, b.so_ho, b.so_dan, b.dia_chi_nvh, b.vi_do, b.kinh_do, b.anh_bia, nd.id]);
+      const sau = (await c.query(`SELECT ${COT_HO_SO_AP} FROM ap WHERE id = $1`, [cu.id])).rows[0];
+      await ghiNhatKy(c, nd.id, 'sua_ap', `ap:${cu.id}`, cu, sau);
       return sau;
     });
   });
 
-  app.delete<{ Params: { id: number } }>('/noi-dung/:id', {
-    schema: { tags: ['Quản trị'], summary: 'Xóa bản nháp', params: idParams, ...bao },
-  }, async (req, reply) => {
+  // ---- Tổng quan: số liệu theo ấp, phạm vi theo tài khoản ----
+  app.get('/tong-quan', {
+    schema: { tags: ['Quản trị'], summary: 'Số liệu tổng quan theo ấp', ...bao },
+  }, async (req) => {
     const nd = nguoi(req);
-    canVaiTro(nd, ...VAI_TRO_NOI_DUNG);
-    await giaoDich(app.pool, async (c) => {
-      const cu = await layKhoa(c, req.params.id);
-      kiemPhamVi(nd, cu.ap_id);
-      if (cu.trang_thai !== 'nhap') throw new LoiApi(409, 'sai_trang_thai', 'Chỉ xóa được bản nháp; nội dung đã gửi thì dùng Gỡ');
-      const truoc = await docMot(c, cu.id);
-      await c.query('DELETE FROM noi_dung WHERE id = $1', [cu.id]);
-      await ghiNhatKy(c, nd.id, 'xoa', `noi_dung:${cu.id}`, truoc, null);
-    });
-    return reply.status(204).send();
+    canVaiTro(nd, ...VAI_TRO_SOAN);
+    const xa = laNguoiDuyet(nd);
+    if (!xa && nd.apId === null) return { ap: [], tong: null };
+    const dem = (bang: string) => `
+      SELECT ap_id,
+        count(*) FILTER (WHERE trang_thai = 'da_duyet') AS da_dang,
+        count(*) FILTER (WHERE trang_thai = 'cho_duyet') AS cho_duyet,
+        count(*) FILTER (WHERE trang_thai = 'tra_lai') AS tra_lai,
+        count(*) FILTER (WHERE trang_thai = 'nhap') AS nhap
+      FROM ${bang} GROUP BY ap_id`;
+    const { rows } = await app.pool.query(`
+      WITH nd AS (${dem('noi_dung')}), d AS (${dem('diem')}), sp AS (${dem('san_pham')})
+      SELECT a.id, a.ma, a.ten, a.so_ho, a.so_dan, (a.gioi_thieu <> '') AS co_gioi_thieu, (a.vi_do IS NOT NULL) AS co_vi_tri,
+        coalesce(nd.da_dang, 0)::int AS noi_dung_da_dang, coalesce(d.da_dang, 0)::int AS diem_da_dang,
+        coalesce(sp.da_dang, 0)::int AS san_pham_da_dang,
+        (coalesce(nd.cho_duyet, 0) + coalesce(d.cho_duyet, 0) + coalesce(sp.cho_duyet, 0))::int AS cho_duyet,
+        (coalesce(nd.tra_lai, 0) + coalesce(d.tra_lai, 0) + coalesce(sp.tra_lai, 0))::int AS tra_lai,
+        (coalesce(nd.nhap, 0) + coalesce(d.nhap, 0) + coalesce(sp.nhap, 0))::int AS nhap,
+        (SELECT max(ngay_sua) FROM noi_dung WHERE ap_id = a.id) AS cap_nhat_cuoi
+      FROM ap a LEFT JOIN nd ON nd.ap_id = a.id LEFT JOIN d ON d.ap_id = a.id LEFT JOIN sp ON sp.ap_id = a.id
+      WHERE $1::int IS NULL OR a.id = $1
+      ORDER BY a.thu_tu, a.ten`, [xa ? null : nd.apId]);
+    const toanXa = xa ? (await app.pool.query(`
+      SELECT (SELECT count(*) FROM noi_dung WHERE ap_id IS NULL AND trang_thai = 'da_duyet')::int AS noi_dung_chung,
+        (SELECT count(*) FROM noi_dung WHERE trang_thai = 'cho_duyet')::int + (SELECT count(*) FROM diem WHERE trang_thai = 'cho_duyet')::int
+          + (SELECT count(*) FROM san_pham WHERE trang_thai = 'cho_duyet')::int AS cho_duyet,
+        (SELECT count(*) FROM noi_dung WHERE trang_thai = 'da_duyet')::int AS noi_dung_da_dang,
+        (SELECT count(*) FROM noi_dung WHERE trang_thai = 'da_duyet' AND loai = 'sach')::int AS sach_da_dang,
+        (SELECT count(*) FROM diem WHERE trang_thai = 'da_duyet')::int AS diem_da_dang,
+        (SELECT count(*) FROM san_pham WHERE trang_thai = 'da_duyet')::int AS san_pham_da_dang,
+        (SELECT count(*) FROM san_pham WHERE trang_thai = 'da_duyet' AND hang_sao IS NOT NULL)::int AS ocop_da_dang,
+        (SELECT min(ngay_sua) FROM (SELECT ngay_sua FROM noi_dung WHERE trang_thai = 'cho_duyet'
+          UNION ALL SELECT ngay_sua FROM diem WHERE trang_thai = 'cho_duyet'
+          UNION ALL SELECT ngay_sua FROM san_pham WHERE trang_thai = 'cho_duyet') t) AS cho_lau_nhat`)).rows[0] : null;
+    return { ap: rows, tong: toanXa };
   });
 
-  // ---- Chuyển trạng thái ----
-  type ChuyenDoi = {
-    duong: string; hanhDong: string; tu: TrangThai[]; den: TrangThai;
-    chiNguoiDuyet: boolean; canLyDo: boolean;
-  };
-  const CHUYEN: ChuyenDoi[] = [
-    { duong: 'gui-duyet', hanhDong: 'gui_duyet', tu: ['nhap', 'tra_lai', 'go'], den: 'cho_duyet', chiNguoiDuyet: false, canLyDo: false },
-    { duong: 'duyet', hanhDong: 'duyet', tu: ['cho_duyet'], den: 'da_duyet', chiNguoiDuyet: true, canLyDo: false },
-    { duong: 'tra-lai', hanhDong: 'tra_lai', tu: ['cho_duyet'], den: 'tra_lai', chiNguoiDuyet: true, canLyDo: true },
-    { duong: 'go', hanhDong: 'go', tu: ['da_duyet'], den: 'go', chiNguoiDuyet: true, canLyDo: true },
-  ];
+  // ---- Hàng chờ duyệt chung cho nội dung, điểm, sản phẩm ----
+  app.get('/hang-cho', {
+    schema: { tags: ['Quản trị'], summary: 'Hàng chờ duyệt (nội dung, điểm, sản phẩm), cũ nhất trước', ...bao },
+  }, async (req) => {
+    canVaiTro(nguoi(req), 'quan_tri_xa', 'duyet_noi_dung');
+    const { rows } = await app.pool.query(`
+      SELECT * FROM (
+        SELECT 'noi_dung' AS kieu, x.id, x.loai::text AS loai, x.tieu_de AS tieu_de, x.tom_tat AS tom_tat, x.ap_id, a.ten AS ap_ten,
+          x.nguoi_gui, g.ho_ten AS nguoi_gui_ten, x.nguoi_sua_cuoi, x.ngay_sua, x.du_lieu_mau
+          FROM noi_dung x ${NGUOI_GUI} WHERE x.trang_thai = 'cho_duyet'
+        UNION ALL
+        SELECT 'diem', x.id, x.loai::text, x.ten, left(x.mo_ta, 300), x.ap_id, a.ten, x.nguoi_gui, g.ho_ten, x.nguoi_sua_cuoi, x.ngay_sua, x.du_lieu_mau
+          FROM diem x ${NGUOI_GUI} WHERE x.trang_thai = 'cho_duyet'
+        UNION ALL
+        SELECT 'san_pham', x.id, CASE WHEN x.hang_sao IS NULL THEN 'dac_san' ELSE 'ocop' END, x.ten, left(x.mo_ta, 300), x.ap_id, a.ten,
+          x.nguoi_gui, g.ho_ten, x.nguoi_sua_cuoi, x.ngay_sua, x.du_lieu_mau
+          FROM san_pham x ${NGUOI_GUI} WHERE x.trang_thai = 'cho_duyet'
+      ) h ORDER BY ngay_sua ASC, id ASC LIMIT 300`);
+    return rows;
+  });
 
-  for (const cd of CHUYEN) {
-    app.post<{ Params: { id: number }; Body: { ly_do?: string } }>(`/noi-dung/:id/${cd.duong}`, {
-      schema: {
-        tags: ['Quản trị'], params: idParams, ...bao,
-        summary: `Chuyển trạng thái: ${cd.tu.join(', ')} → ${cd.den}`,
-        ...(cd.canLyDo ? { body: lyDoDauVao } : {}),
-        response: { 200: noiDungQuanTriSchema },
-      },
-    }, async (req) => {
-      const nd = nguoi(req);
-      canVaiTro(nd, ...(cd.chiNguoiDuyet ? (['quan_tri_xa', 'duyet_noi_dung'] as const) : VAI_TRO_NOI_DUNG));
-      return giaoDich(app.pool, async (c) => {
-        const cu = await layKhoa(c, req.params.id);
-        kiemPhamVi(nd, cu.ap_id);
-        if (!cd.tu.includes(cu.trang_thai)) {
-          throw new LoiApi(409, 'sai_trang_thai', `Không thể ${cd.hanhDong.replace('_', ' ')} nội dung đang ở trạng thái ${cu.trang_thai}`);
-        }
-        if (cd.hanhDong === 'duyet' && (cu.nguoi_gui === nd.id || cu.nguoi_sua_cuoi === nd.id)) {
-          throw new LoiApi(409, 'tu_duyet', 'Người tạo hoặc người sửa sau cùng không tự duyệt nội dung này');
-        }
-        const truoc = await docMot(c, cu.id);
-        if (cd.den === 'da_duyet') {
-          await c.query(`UPDATE noi_dung SET trang_thai = 'da_duyet', ly_do = NULL, nguoi_duyet = $2, ngay_duyet = now(), ngay_sua = now() WHERE id = $1`, [cu.id, nd.id]);
-        } else if (cd.canLyDo) {
-          await c.query(`UPDATE noi_dung SET trang_thai = $2, ly_do = $3, nguoi_duyet = $4, ngay_sua = now() WHERE id = $1`, [cu.id, cd.den, req.body!.ly_do!.trim(), nd.id]);
-        } else {
-          await c.query(`UPDATE noi_dung SET trang_thai = $2, ngay_sua = now() WHERE id = $1`, [cu.id, cd.den]);
-        }
-        const sau = await docMot(c, cu.id);
-        await ghiNhatKy(c, nd.id, cd.hanhDong, `noi_dung:${cu.id}`, truoc, sau);
-        return sau;
-      });
+  // ---- Tài nguyên theo quy trình duyệt ----
+  dangKyTaiNguyen(app, {
+    duong: 'noi-dung', bang: 'noi_dung', ten: 'nội dung',
+    chon: `x.id, x.loai, x.tieu_de, x.tom_tat, x.than_bai, x.ap_id, a.ma AS ap_ma, a.ten AS ap_ten, x.lich_dang, x.lich_go,
+      x.ngon_ngu, x.ai_ho_tro, x.anh_bia, x.nguon, x.du_lieu_mau,
+      (SELECT count(*)::int FROM sach_trang s WHERE s.noi_dung_id = x.id) AS so_trang, ${QUY_TRINH}`,
+    tu: `FROM noi_dung x ${NGUOI_GUI}`,
+    cotGhi: ['loai', 'tieu_de', 'tom_tat', 'than_bai', 'ap_id', 'lich_dang', 'lich_go', 'ngon_ngu', 'ai_ho_tro', 'anh_bia', 'nguon'],
+    timTheo: 'x.tieu_de',
+    dauVao: noiDungDauVao, dauVaoSua: noiDungSuaDauVao, schemaRa: noiDungQuanTriSchema,
+    locThem: {
+      loai: { schema: { type: 'string', enum: LOAI }, sql: 'x.loai = ?' },
+      la_sach: { schema: { type: 'boolean' }, sql: "(x.loai = 'sach') = ?" },
+    },
+    kiemTra: kiemLich,
+  });
+
+  dangKyTaiNguyen(app, {
+    duong: 'diem', bang: 'diem', ten: 'điểm trên bản đồ',
+    chon: `x.id, x.loai, x.ten, x.mo_ta, x.ap_id, a.ma AS ap_ma, a.ten AS ap_ten, x.dia_chi, x.vi_do::float8 AS vi_do,
+      x.kinh_do::float8 AS kinh_do, x.gio_mo_cua, x.lien_he, x.cong_khai_lien_he, x.anh_bia, x.nguon, x.du_lieu_mau, ${QUY_TRINH}`,
+    tu: `FROM diem x ${NGUOI_GUI}`,
+    cotGhi: ['loai', 'ten', 'mo_ta', 'ap_id', 'dia_chi', 'vi_do', 'kinh_do', 'gio_mo_cua', 'lien_he', 'cong_khai_lien_he', 'anh_bia', 'nguon'],
+    timTheo: 'x.ten',
+    dauVao: diemDauVao, dauVaoSua: banSua(diemDauVao), schemaRa: diemQuanTriSchema,
+    locThem: { loai: { schema: { type: 'string', enum: LOAI_DIEM }, sql: 'x.loai = ?' } },
+  });
+
+  dangKyTaiNguyen(app, {
+    duong: 'san-pham', bang: 'san_pham', ten: 'sản phẩm',
+    chon: `x.id, x.ten, x.chu_the, x.ap_id, a.ma AS ap_ma, a.ten AS ap_ten, x.diem_id, d.ten AS diem_ten, x.hang_sao,
+      x.nam_cong_nhan, x.mua_vu, x.mo_ta, x.gia_tham_khao, x.lien_he, x.cong_khai_lien_he, x.anh_bia, x.nguon, x.du_lieu_mau, ${QUY_TRINH}`,
+    tu: `FROM san_pham x ${NGUOI_GUI} LEFT JOIN diem d ON d.id = x.diem_id`,
+    cotGhi: ['ten', 'chu_the', 'ap_id', 'diem_id', 'hang_sao', 'nam_cong_nhan', 'mua_vu', 'mo_ta', 'gia_tham_khao', 'lien_he', 'cong_khai_lien_he', 'anh_bia', 'nguon'],
+    timTheo: 'x.ten',
+    dauVao: sanPhamDauVao, dauVaoSua: banSua(sanPhamDauVao), schemaRa: sanPhamQuanTriSchema,
+    locThem: { ocop: { schema: { type: 'boolean' }, sql: '(x.hang_sao IS NOT NULL) = ?' } },
+    kiemTra: (b) => {
+      if (b.hang_sao != null && b.nam_cong_nhan == null) throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Sản phẩm có hạng sao OCOP cần năm công nhận');
+    },
+    // Điểm gắn kèm phải tồn tại và, với cán bộ ấp, thuộc ấp của sản phẩm. Cùng một thông báo cho mọi trường hợp để không dò được id.
+    kiemGhi: async (c, nd, b) => {
+      if (b.diem_id == null) return;
+      const { rows } = await c.query<{ ap_id: number | null; trang_thai: string }>('SELECT ap_id, trang_thai FROM diem WHERE id = $1', [b.diem_id]);
+      const d = rows[0];
+      // Cán bộ ấp: điểm của ấp mình, hoặc điểm chung toàn xã đã đăng.
+      if (!d || (!laNguoiDuyet(nd) && d.ap_id !== b.ap_id && !(d.ap_id === null && d.trang_thai === 'da_duyet'))) {
+        throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Điểm gắn kèm không hợp lệ hoặc không thuộc ấp của sản phẩm');
+      }
+    },
+  });
+
+  // ---- Trang sách lật trang ----
+  app.get<{ Params: { id: number } }>('/noi-dung/:id/trang', {
+    schema: { tags: ['Quản trị'], summary: 'Các trang của sách', params: idParams, response: { 200: { type: 'array', items: trangSachSchema } }, ...bao },
+  }, async (req) => {
+    const nd = nguoi(req);
+    canVaiTro(nd, ...VAI_TRO_SOAN);
+    const s = (await app.pool.query('SELECT ap_id FROM noi_dung WHERE id = $1', [req.params.id])).rows[0];
+    if (!s) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy nội dung');
+    kiemPhamVi(nd, s.ap_id, 'Sách');
+    return (await app.pool.query('SELECT so_trang, tieu_de, noi_dung, anh, chu_thich FROM sach_trang WHERE noi_dung_id = $1 ORDER BY so_trang', [req.params.id])).rows;
+  });
+
+  app.put<{ Params: { id: number }; Body: { tieu_de: string; noi_dung: string; anh: string | null; chu_thich: string }[] }>('/noi-dung/:id/trang', {
+    schema: { tags: ['Quản trị'], summary: 'Thay toàn bộ trang của sách (đánh số lại từ 1)', params: idParams, body: dsTrangDauVao, ...bao },
+  }, async (req) => {
+    const nd = nguoi(req);
+    canVaiTro(nd, ...VAI_TRO_SOAN);
+    return giaoDich(app.pool, async (c) => {
+      const s = (await c.query('SELECT id, ap_id, loai, trang_thai FROM noi_dung WHERE id = $1 FOR UPDATE', [req.params.id])).rows[0];
+      if (!s) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy nội dung');
+      kiemPhamVi(nd, s.ap_id, 'Sách');
+      if (s.loai !== 'sach') throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Chỉ nội dung loại Sách mới có trang');
+      const choSua = laNguoiDuyet(nd) ? ['nhap', 'tra_lai', 'go'] : ['nhap', 'tra_lai'];
+      if (!choSua.includes(s.trang_thai)) throw new LoiApi(409, 'sai_trang_thai', 'Sách ở trạng thái này không sửa được');
+      const truoc = (await c.query('SELECT count(*)::int AS so_trang FROM sach_trang WHERE noi_dung_id = $1', [s.id])).rows[0];
+      await c.query('DELETE FROM sach_trang WHERE noi_dung_id = $1', [s.id]);
+      for (const [i, tr] of req.body.entries()) {
+        await c.query('INSERT INTO sach_trang (noi_dung_id, so_trang, tieu_de, noi_dung, anh, chu_thich) VALUES ($1, $2, $3, $4, $5, $6)',
+          [s.id, i + 1, tr.tieu_de, tr.noi_dung, tr.anh ?? null, tr.chu_thich ?? '']);
+      }
+      await c.query(`UPDATE noi_dung SET nguoi_sua_cuoi = $2, ngay_sua = now(), du_lieu_mau = du_lieu_mau AND $2::text LIKE 'du-lieu-mau:%'
+        WHERE id = $1`, [s.id, nd.id]);
+      await ghiNhatKy(c, nd.id, 'sua_trang', `noi_dung:${s.id}`, truoc, { so_trang: req.body.length });
+      return { so_trang: req.body.length };
     });
-  }
+  });
 
   // ---- Nhật ký ----
   app.get<{ Querystring: { doi_tuong?: string; so_luong: number } }>('/nhat-ky', {
@@ -328,9 +266,12 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
   }, async (req) => {
     canVaiTro(nguoi(req), 'quan_tri_xa', 'duyet_noi_dung');
     const { doi_tuong, so_luong } = req.query;
-    const { rows } = doi_tuong
-      ? await app.pool.query(`SELECT k.*, d.ho_ten AS nguoi_ten FROM nhat_ky k LEFT JOIN nguoi_dung d ON d.id = k.nguoi WHERE doi_tuong = $1 ORDER BY thoi_diem DESC, k.id DESC LIMIT $2`, [doi_tuong, so_luong])
-      : await app.pool.query(`SELECT k.*, d.ho_ten AS nguoi_ten FROM nhat_ky k LEFT JOIN nguoi_dung d ON d.id = k.nguoi ORDER BY thoi_diem DESC, k.id DESC LIMIT $1`, [so_luong]);
+    const { rows } = await app.pool.query(
+      `SELECT k.id, k.thoi_diem, k.nguoi, d.ho_ten AS nguoi_ten, k.hanh_dong, k.doi_tuong
+         ${doi_tuong ? ', k.truoc, k.sau' : ''}
+       FROM nhat_ky k LEFT JOIN nguoi_dung d ON d.id = k.nguoi
+       WHERE $1::text IS NULL OR k.doi_tuong = $1 ORDER BY k.thoi_diem DESC, k.id DESC LIMIT $2`,
+      [doi_tuong ?? null, so_luong]);
     return rows;
   });
 };

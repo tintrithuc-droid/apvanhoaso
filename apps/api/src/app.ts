@@ -3,7 +3,10 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import cors from '@fastify/cors';
 import swagger from '@fastify/swagger';
-import type pg from 'pg';
+import pg from 'pg';
+
+// bigint (id, count) đọc thành số: các giá trị trong hệ thống nhỏ hơn 2^53.
+pg.types.setTypeParser(20, (v) => Number(v));
 import { taoXacThuc, type NguoiDung, type TuyChonXacThuc } from './auth.js';
 import { LoiApi } from './loi.js';
 import { tuyenCongKhai } from './routes/cong-khai.js';

@@ -10,7 +10,9 @@
     "start": "node dist/server.js",
     "migrate": "node dist/migrate-cli.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "du-lieu-mau:nap": "node dist/du-lieu-mau-cli.js nap",
+    "du-lieu-mau:xoa": "node dist/du-lieu-mau-cli.js xoa"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",

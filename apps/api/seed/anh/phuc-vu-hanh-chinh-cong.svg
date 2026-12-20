@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Phục vụ hành chính công">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8F0FC"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>
+<rect width="800" height="500" fill="url(#g)"/><rect x="330" y="80" width="140" height="260" rx="22" fill="#0B3F48"/><rect x="342" y="110" width="116" height="190" fill="#EAF7F7"/><rect x="352" y="122" width="44" height="44" rx="8" fill="#0B7480"/><rect x="406" y="122" width="44" height="44" rx="8" fill="#FF8A5B"/><rect x="352" y="180" width="44" height="44" rx="8" fill="#2266C4"/><rect x="406" y="180" width="44" height="44" rx="8" fill="#FFC145"/><rect x="352" y="238" width="44" height="44" rx="8" fill="#1A7F55"/><rect x="406" y="238" width="44" height="44" rx="8" fill="#C93A68"/>
+<rect x="0" y="380" width="800" height="120" fill="#0B3F48" opacity=".82"/>
+<text x="40" y="430" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="34" font-weight="700" fill="#fff">Phục vụ hành chính công</text>
+<text x="40" y="470" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="20" fill="#CDEFF0">Nộp, nhận hồ sơ 24/7</text>
+<text x="760" y="36" text-anchor="end" font-family="Arial, sans-serif" font-size="16" fill="#2266C4" opacity=".9">Ảnh minh họa</text>
+</svg>

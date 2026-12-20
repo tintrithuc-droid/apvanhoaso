@@ -7,7 +7,7 @@ let tk: Record<string, string>;
 let apMotId: number;
 
 const day = (p: Record<string, unknown>) => ({ loai: 'tin', tom_tat: '', than_bai: '', ap_id: null, lich_dang: null,
-  lich_go: null, ngon_ngu: 'vi', ai_ho_tro: false, ...p });
+  lich_go: null, ngon_ngu: 'vi', ai_ho_tro: false, anh_bia: null, nguon: '', ...p });
 const goi = async (method: string, url: string, token?: string, payload?: unknown) => {
   const r = await mt.app.inject({ method: method as 'GET', url, payload: payload as object,
     headers: token ? { authorization: `Bearer ${token}` } : {} });

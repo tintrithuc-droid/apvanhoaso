@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Sách: Ngã Sáu">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EAF7F7"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>
+<rect width="800" height="500" fill="url(#g)"/><rect x="250" y="110" width="150" height="220" fill="#fff" stroke="#0B6E79" stroke-width="6"/><rect x="400" y="110" width="150" height="220" fill="#F3FAFA" stroke="#0B6E79" stroke-width="6"/><line x1="270" y1="150" x2="380" y2="150" stroke="#7CC7CC" stroke-width="6"/><line x1="270" y1="180" x2="380" y2="180" stroke="#7CC7CC" stroke-width="6"/><line x1="270" y1="210" x2="380" y2="210" stroke="#7CC7CC" stroke-width="6"/><line x1="270" y1="240" x2="380" y2="240" stroke="#7CC7CC" stroke-width="6"/><line x1="270" y1="270" x2="380" y2="270" stroke="#7CC7CC" stroke-width="6"/><line x1="420" y1="150" x2="530" y2="150" stroke="#7CC7CC" stroke-width="6"/><line x1="420" y1="180" x2="530" y2="180" stroke="#7CC7CC" stroke-width="6"/><line x1="420" y1="210" x2="530" y2="210" stroke="#7CC7CC" stroke-width="6"/><line x1="420" y1="240" x2="530" y2="240" stroke="#7CC7CC" stroke-width="6"/><line x1="420" y1="270" x2="530" y2="270" stroke="#7CC7CC" stroke-width="6"/>
+<rect x="0" y="380" width="800" height="120" fill="#0B3F48" opacity=".82"/>
+<text x="40" y="430" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="34" font-weight="700" fill="#fff">Sách: Ngã Sáu</text>
+<text x="40" y="470" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="20" fill="#CDEFF0">Sách điện tử lật trang</text>
+<text x="760" y="36" text-anchor="end" font-family="Arial, sans-serif" font-size="16" fill="#0B6E79" opacity=".9">Ảnh minh họa</text>
+</svg>
