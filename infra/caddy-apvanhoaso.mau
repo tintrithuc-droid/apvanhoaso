@@ -14,6 +14,10 @@ https:// {
 		on_demand
 	}
 	encode zstd gzip
+	# Chỉ Caddy nội bộ được hỏi; không cho dò danh sách đơn vị từ ngoài.
+	handle /api/v1/kiem-ten-mien {
+		respond 404
+	}
 	handle /api/* {
 		reverse_proxy 127.0.0.1:3101
 	}

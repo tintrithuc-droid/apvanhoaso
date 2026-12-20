@@ -127,6 +127,8 @@ export const tuyenNhaSanXuat: FastifyPluginAsync<TuyChonNsx> = async (app, tc) =
     let daTaoRealm = false;
     try {
       const kq = await giaoDich(req.db, async (c) => {
+        // Khóa tuần tự các thao tác tạo/sửa đơn vị: kiểm tra trùng mã, tên miền riêng không bị chạy song song vượt qua.
+        await c.query(`SELECT pg_advisory_xact_lock(hashtext('apvhs:don_vi'))`);
         if ((await c.query('SELECT 1 FROM don_vi WHERE ma = $1 OR realm = $2', [b.ma, realm])).rowCount) {
           throw new LoiApi(409, 'trung_ma', 'Mã đơn vị đã tồn tại');
         }
@@ -164,7 +166,12 @@ export const tuyenNhaSanXuat: FastifyPluginAsync<TuyChonNsx> = async (app, tc) =
     } catch (e) {
       if (daTaoRealm) await app.capPhat.xoaRealm(realm).catch((x) => req.log.error(x, 'không dọn được realm'));
       if (e instanceof LoiCapPhat) throw new LoiApi(502, 'loi_cap_phat', e.message);
-      if ((e as { code?: string }).code === '23505') throw new LoiApi(409, 'trung_ma', 'Mã ấp bị trùng trong danh sách');
+      const pgLoi = e as { code?: string; constraint?: string };
+      if (pgLoi.code === '23505') {
+        throw pgLoi.constraint === 'ap_ma_key'
+          ? new LoiApi(409, 'trung_ma', 'Mã ấp bị trùng trong danh sách')
+          : new LoiApi(409, 'trung_ma', 'Mã đơn vị đã tồn tại');
+      }
       throw e;
     }
   });
@@ -180,7 +187,8 @@ export const tuyenNhaSanXuat: FastifyPluginAsync<TuyChonNsx> = async (app, tc) =
         throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Tên miền riêng không được thuộc tên miền gốc của hệ thống');
       }
     }
-    return giaoDich(req.db, async (c) => {
+    const { cu, sau } = await giaoDich(req.db, async (c) => {
+      await c.query(`SELECT pg_advisory_xact_lock(hashtext('apvhs:don_vi'))`);
       const cu = (await c.query(`SELECT ${COT_CHI_TIET} FROM don_vi WHERE ma = $1 FOR UPDATE`, [req.params.ma])).rows[0];
       if (!cu) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy đơn vị');
       if (b.ten_mien_rieng && (b.ten_mien_rieng as string[]).length
@@ -193,16 +201,18 @@ export const tuyenNhaSanXuat: FastifyPluginAsync<TuyChonNsx> = async (app, tc) =
       await c.query(`UPDATE don_vi SET ${dat.join(', ')}, ngay_sua = now() WHERE id = $1`, [cu.id, ...gt]);
       const sau = (await c.query(`SELECT ${COT_CHI_TIET} FROM don_vi WHERE id = $1`, [cu.id])).rows[0];
       await ghi(c, req, 'sua_don_vi', cu.id, cu, sau);
-      if (b.ten_mien_rieng && JSON.stringify(cu.ten_mien_rieng) !== JSON.stringify(sau.ten_mien_rieng)) {
-        try {
-          await app.capPhat.capNhatNguon(cu.realm, nguonCua(cu.ma, sau.ten_mien_rieng));
-        } catch (e) {
-          if (e instanceof LoiCapPhat) throw new LoiApi(502, 'loi_cap_phat', e.message);
-          throw e;
-        }
-      }
-      return sau;
+      return { cu, sau };
     });
+    // Cập nhật địa chỉ được phép đăng nhập trên Keycloak sau khi CSDL đã chốt (không để hai bên lệch khi chốt lỗi).
+    if (b.ten_mien_rieng) {
+      try {
+        await app.capPhat.capNhatNguon(cu.realm, nguonCua(cu.ma, sau.ten_mien_rieng));
+      } catch (e) {
+        req.log.error(e, 'không cập nhật được địa chỉ đăng nhập trên Keycloak');
+        throw new LoiApi(502, 'loi_cap_phat', 'Đã lưu cấu hình nhưng chưa cập nhật được địa chỉ đăng nhập trên Keycloak; bấm Lưu lại để thử lại');
+      }
+    }
+    return sau;
   });
 
   app.post<{ Params: { ma: string }; Body: { trang_thai: string; ly_do: string } }>('/don-vi/:ma/trang-thai', {

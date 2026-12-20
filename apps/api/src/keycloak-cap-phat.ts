@@ -83,6 +83,28 @@ export function taoCapPhatKeycloak(ch: CauHinhCapPhat): CapPhatRealm {
   return {
     async taoRealm(yc) {
       await goi('POST', '', await realmTuMau(yc));
+      // Realm đã tạo: bước sau lỗi thì dọn realm ngay, để lần tạo lại không vướng realm dở dang.
+      try {
+        return await hoanTatRealm(yc);
+      } catch (e) {
+        await goi('DELETE', `/${encodeURIComponent(yc.realm)}`).catch(() => undefined);
+        throw e;
+      }
+    },
+    async xoaRealm(realm) {
+      await goi('DELETE', `/${encodeURIComponent(realm)}`);
+    },
+    async capNhatNguon(realm, nguon) {
+      const r = encodeURIComponent(realm);
+      const ds = (await (await goi('GET', `/${r}/clients?clientId=apvhs-admin`)).json()) as Record<string, unknown>[];
+      const c = ds[0];
+      if (!c) throw new LoiCapPhat('Realm thiếu client apvhs-admin');
+      apNguon({ clients: [c] }, nguon);
+      await goi('PUT', `/${r}/clients/${c.id as string}`, c);
+    },
+  };
+
+  async function hoanTatRealm(yc: YeuCauTaoRealm): Promise<KetQuaTaoRealm> {
       const r = encodeURIComponent(yc.realm);
       // Bắt buộc xác thực hai lớp với mọi tài khoản mới của đơn vị.
       await goi('PUT', `/${r}/authentication/required-actions/CONFIGURE_TOTP`,
@@ -104,19 +126,7 @@ export function taoCapPhatKeycloak(ch: CauHinhCapPhat): CapPhatRealm {
         body: JSON.stringify(['UPDATE_PASSWORD', 'CONFIGURE_TOTP', 'VERIFY_EMAIL']),
       });
       return { daGuiThu: thu.ok };
-    },
-    async xoaRealm(realm) {
-      await goi('DELETE', `/${encodeURIComponent(realm)}`);
-    },
-    async capNhatNguon(realm, nguon) {
-      const r = encodeURIComponent(realm);
-      const ds = (await (await goi('GET', `/${r}/clients?clientId=apvhs-admin`)).json()) as Record<string, unknown>[];
-      const c = ds[0];
-      if (!c) throw new LoiCapPhat('Realm thiếu client apvhs-admin');
-      apNguon({ clients: [c] }, nguon);
-      await goi('PUT', `/${r}/clients/${c.id as string}`, c);
-    },
-  };
+  }
 }
 
 /** Dùng khi chưa cấu hình tài khoản cấp phát: báo rõ cho Superadmin thay vì lỗi mơ hồ. */

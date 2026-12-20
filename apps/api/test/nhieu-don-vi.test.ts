@@ -181,3 +181,14 @@ describe('cổng nhà sản xuất (Superadmin)', () => {
     await expect(mt.pool.query('DELETE FROM nhat_ky_nsx')).rejects.toThrow(/chỉ được thêm/);
   });
 });
+
+describe('bảo vệ bảng cấu hình đơn vị', () => {
+  it('kết nối của một xã chỉ đọc được dòng của mình, không sửa được cấu hình xã nào', async () => {
+    const { csdlDonVi } = await import('../src/csdl.js');
+    const db = csdlDonVi(mt.poolUngDung, mt.idDonVi['vi-thanh']);
+    expect((await db.query('SELECT ma FROM don_vi')).rows.map((r) => r.ma)).toEqual(['vi-thanh']);
+    expect((await db.query(`UPDATE don_vi SET realm = 'chiem' WHERE ma = 'chau-thanh'`)).rowCount).toBe(0);
+    expect((await db.query(`UPDATE don_vi SET realm = 'chiem' WHERE ma = 'vi-thanh'`)).rowCount).toBe(0);
+    await expect(db.query(`INSERT INTO nhat_ky_nsx (nguoi, hanh_dong) VALUES ('x', 'gia')`)).rejects.toThrow(/row-level security/);
+  });
+});

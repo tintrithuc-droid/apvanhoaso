@@ -63,6 +63,14 @@ export async function taoUngDung(tc: TuyChonUngDung): Promise<FastifyInstance> {
   app.decorateRequest('cheDo', 'khong_ro');
   app.decorateRequest('db', null as unknown as Csdl);
 
+  await app.register(helmet, {
+    contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+    crossOriginResourcePolicy: { policy: 'same-site' },
+  });
+  await app.register(cors, { origin: tc.corsOrigins?.length ? tc.corsOrigins : false, credentials: false, maxAge: 600 });
+  await app.register(rateLimit, { max: tc.gioiHanMoiPhut ?? 300, timeWindow: '1 minute' });
+
+  // Sau giới hạn tần suất: yêu cầu dồn dập bị chặn trước khi chạm CSDL.
   // Nhận đơn vị theo tên miền cho mọi tuyến /api/v1 (trừ kiểm tra sức khỏe, tài liệu API).
   app.addHook('onRequest', async (req) => {
     const url = req.url.split('?')[0]!;
@@ -80,12 +88,6 @@ export async function taoUngDung(tc: TuyChonUngDung): Promise<FastifyInstance> {
     }
   });
 
-  await app.register(helmet, {
-    contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
-    crossOriginResourcePolicy: { policy: 'same-site' },
-  });
-  await app.register(cors, { origin: tc.corsOrigins?.length ? tc.corsOrigins : false, credentials: false, maxAge: 600 });
-  await app.register(rateLimit, { max: tc.gioiHanMoiPhut ?? 300, timeWindow: '1 minute' });
   await app.register(swagger, {
     openapi: {
       openapi: '3.1.0',

@@ -25,8 +25,10 @@ export async function napDuLieuMau(pool: NguonKetNoi, tep = TEP): Promise<string
     await c.query('BEGIN');
     // Khóa để hai lệnh nạp chạy cùng lúc không nạp trùng.
     await c.query(`SELECT pg_advisory_xact_lock(hashtext('apvhs:du-lieu-mau'))`);
-    const daCo = await c.query(`SELECT 1 FROM noi_dung WHERE du_lieu_mau UNION ALL SELECT 1 FROM diem WHERE du_lieu_mau
-      UNION ALL SELECT 1 FROM san_pham WHERE du_lieu_mau LIMIT 1`);
+    // Điều kiện don_vi_id lặp lại RLS: phòng khi lệnh chạy bằng tài khoản vượt RLS.
+    const daCo = await c.query(`SELECT 1 FROM noi_dung WHERE du_lieu_mau AND don_vi_id = app_don_vi()
+      UNION ALL SELECT 1 FROM diem WHERE du_lieu_mau AND don_vi_id = app_don_vi()
+      UNION ALL SELECT 1 FROM san_pham WHERE du_lieu_mau AND don_vi_id = app_don_vi() LIMIT 1`);
     if (daCo.rowCount) { await c.query('ROLLBACK'); return 'Dữ liệu mẫu đã có, không nạp lại'; }
 
     const apId = new Map<string, number>();
@@ -108,12 +110,12 @@ export async function xoaDuLieuMau(pool: NguonKetNoi): Promise<string> {
     await c.query('BEGIN');
     await c.query(`SELECT pg_advisory_xact_lock(hashtext('apvhs:du-lieu-mau'))`);
     // Bản ghi mẫu đã được người thật sửa thì mất cờ du_lieu_mau (xem PUT quy trình duyệt), nên không bị xóa ở đây.
-    const sp = (await c.query('DELETE FROM san_pham WHERE du_lieu_mau')).rowCount;
-    const d = (await c.query('DELETE FROM diem WHERE du_lieu_mau')).rowCount;
-    const nd = (await c.query('DELETE FROM noi_dung WHERE du_lieu_mau')).rowCount;
+    const sp = (await c.query('DELETE FROM san_pham WHERE du_lieu_mau AND don_vi_id = app_don_vi()')).rowCount;
+    const d = (await c.query('DELETE FROM diem WHERE du_lieu_mau AND don_vi_id = app_don_vi()')).rowCount;
+    const nd = (await c.query('DELETE FROM noi_dung WHERE du_lieu_mau AND don_vi_id = app_don_vi()')).rowCount;
     // Tài khoản mẫu được giữ lại (nhật ký và người gửi còn tham chiếu) nhưng bỏ gắn ấp để xóa được ấp mẫu.
-    await c.query(`UPDATE nguoi_dung SET ap_id = NULL WHERE id LIKE 'du-lieu-mau:%'`);
-    const ap =(await c.query(`DELETE FROM ap a WHERE a.du_lieu_mau
+    await c.query(`UPDATE nguoi_dung SET ap_id = NULL WHERE id LIKE 'du-lieu-mau:%' AND don_vi_id = app_don_vi()`);
+    const ap =(await c.query(`DELETE FROM ap a WHERE a.du_lieu_mau AND a.don_vi_id = app_don_vi()
       AND NOT EXISTS (SELECT 1 FROM noi_dung WHERE ap_id = a.id) AND NOT EXISTS (SELECT 1 FROM diem WHERE ap_id = a.id)
       AND NOT EXISTS (SELECT 1 FROM san_pham WHERE ap_id = a.id) AND NOT EXISTS (SELECT 1 FROM nguoi_dung WHERE ap_id = a.id AND id NOT LIKE 'du-lieu-mau:%')`)).rowCount;
     await c.query(`INSERT INTO nhat_ky (nguoi, hanh_dong, doi_tuong, sau) VALUES ('he-thong', 'xoa_du_lieu_mau', 'he_thong:0', $1)`,

@@ -33,7 +33,7 @@ export const MA_NHA_SAN_XUAT = 'quantri';
 
 export type KetQuaNhanDien = { cheDo: 'nsx' } | { cheDo: 'don_vi'; donVi: DonVi } | { cheDo: 'khong_ro' };
 
-/** Nhận ra đơn vị từ tên miền đang truy cập. Đọc thẳng bảng don_vi (không có RLS). */
+/** Nhận ra đơn vị từ tên miền đang truy cập, qua hàm nhan_dien_don_vi (bảng don_vi có RLS). */
 export async function nhanDien(pool: pg.Pool, ch: CauHinhDonVi, host: string): Promise<KetQuaNhanDien> {
   const h = host.toLowerCase().replace(/\.$/, '');
   let ma: string | null = null;
@@ -43,12 +43,10 @@ export async function nhanDien(pool: pg.Pool, ch: CauHinhDonVi, host: string): P
     if (!nhan.includes('.')) ma = nhan;
   }
   if (ma === MA_NHA_SAN_XUAT) return { cheDo: 'nsx' };
-  const r = ma
-    ? await pool.query<DonVi>(`SELECT ${COT_DON_VI} FROM don_vi WHERE ma = $1`, [ma])
-    : await pool.query<DonVi>(`SELECT ${COT_DON_VI} FROM don_vi WHERE $1 = ANY (ten_mien_rieng)`, [h]);
+  const r = await pool.query<DonVi>(`SELECT ${COT_DON_VI} FROM nhan_dien_don_vi($1, $2)`, [ma, ma ? null : h]);
   if (r.rows[0]) return { cheDo: 'don_vi', donVi: r.rows[0] };
   if (!ma && ch.donViMacDinh) {
-    const m = await pool.query<DonVi>(`SELECT ${COT_DON_VI} FROM don_vi WHERE ma = $1`, [ch.donViMacDinh]);
+    const m = await pool.query<DonVi>(`SELECT ${COT_DON_VI} FROM nhan_dien_don_vi($1, NULL)`, [ch.donViMacDinh]);
     if (m.rows[0]) return { cheDo: 'don_vi', donVi: m.rows[0] };
   }
   return { cheDo: 'khong_ro' };

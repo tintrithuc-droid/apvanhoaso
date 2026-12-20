@@ -2,6 +2,9 @@
 -- Mỗi bảng nghiệp vụ mang don_vi_id; chính sách bảo mật mức dòng (RLS) chỉ mở dòng của đơn vị
 -- đang phục vụ (biến phiên app.don_vi do API đặt theo tên miền). Tài khoản CSDL của API không được
 -- là superuser hoặc có BYPASSRLS, nếu không RLS bị bỏ qua (API kiểm tra khi khởi động).
+-- Lưu ý cho migration sau: các bảng nghiệp vụ dùng FORCE ROW LEVEL SECURITY nên kể cả chủ sở hữu bảng
+-- cũng chỉ thấy dòng của đơn vị đặt trong app.don_vi. Migration cần UPDATE/DELETE dữ liệu phải
+-- tạm "ALTER TABLE … NO FORCE ROW LEVEL SECURITY" trong chính giao dịch đó rồi bật lại.
 
 CREATE TABLE don_vi (
   id                 serial PRIMARY KEY,
@@ -28,7 +31,8 @@ CREATE INDEX don_vi_ten_mien ON don_vi USING gin (ten_mien_rieng);
 -- Hệ thống đã có dữ liệu (máy phát triển của Châu Thành) thì dữ liệu đó thuộc đơn vị đầu tiên, realm cũ "apvhs".
 INSERT INTO don_vi (ma, ten, loai, tinh, ten_goi_co_so, realm, trang_thai)
 SELECT 'chau-thanh', 'Xã Châu Thành', 'xa', 'Thành phố Cần Thơ', 'ấp', 'apvhs', 'chay_thu'
-WHERE EXISTS (SELECT 1 FROM ap) OR EXISTS (SELECT 1 FROM nguoi_dung) OR EXISTS (SELECT 1 FROM nhat_ky);
+WHERE EXISTS (SELECT 1 FROM ap) OR EXISTS (SELECT 1 FROM nguoi_dung) OR EXISTS (SELECT 1 FROM nhat_ky)
+   OR EXISTS (SELECT 1 FROM tep) OR EXISTS (SELECT 1 FROM noi_dung) OR EXISTS (SELECT 1 FROM diem) OR EXISTS (SELECT 1 FROM san_pham);
 
 CREATE FUNCTION app_don_vi() RETURNS int LANGUAGE sql STABLE AS
   $$ SELECT nullif(current_setting('app.don_vi', true), '')::int $$;
@@ -94,7 +98,7 @@ ALTER TABLE tep DROP CONSTRAINT tep_noi_dung_id_fkey,
 ALTER TABLE sach_trang DROP CONSTRAINT sach_trang_noi_dung_id_fkey,
   ADD CONSTRAINT sach_trang_noi_dung_fk FOREIGN KEY (don_vi_id, noi_dung_id) REFERENCES noi_dung (don_vi_id, id) ON DELETE CASCADE;
 
--- RLS: đơn vị chỉ thấy và chỉ ghi được dòng của mình. Nhà sản xuất (app.nsx = 'doc') chỉ được ĐỌC
+-- RLS: đơn vị chỉ thấy và chỉ ghi được dòng của mình. Nhà sản xuất (app.nsx = 'nsx') chỉ được ĐỌC
 -- để đếm số liệu tổng hợp; các tuyến nhà sản xuất không trả nội dung của xã.
 DO $$
 DECLARE b text;
@@ -103,7 +107,7 @@ BEGIN
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', b);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', b);
     EXECUTE format('CREATE POLICY don_vi ON %I USING (don_vi_id = app_don_vi()) WITH CHECK (don_vi_id = app_don_vi())', b);
-    EXECUTE format($p$CREATE POLICY nsx_doc ON %I FOR SELECT USING (current_setting('app.nsx', true) = 'doc')$p$, b);
+    EXECUTE format($p$CREATE POLICY nsx_doc ON %I FOR SELECT USING (current_setting('app.nsx', true) = 'nsx')$p$, b);
   END LOOP;
 END $$;
 
@@ -121,3 +125,20 @@ CREATE TABLE nhat_ky_nsx (
 CREATE INDEX nhat_ky_nsx_thoi_diem ON nhat_ky_nsx (thoi_diem DESC);
 CREATE TRIGGER nhat_ky_nsx_khoa BEFORE UPDATE OR DELETE ON nhat_ky_nsx
   FOR EACH ROW EXECUTE FUNCTION nhat_ky_chi_them();
+
+-- Bảng cấu hình đơn vị và nhật ký nhà sản xuất: tài khoản API chỉ ghi được ở chế độ nhà sản xuất;
+-- một đơn vị chỉ đọc được dòng của chính mình (phòng khi tuyến của xã có lỗi, không sửa được realm,
+-- tên miền của xã khác). Không FORCE: chủ sở hữu bảng (migration, hàm nhận diện bên dưới) không bị chặn.
+ALTER TABLE don_vi ENABLE ROW LEVEL SECURITY;
+CREATE POLICY cua_minh ON don_vi FOR SELECT USING (id = app_don_vi());
+CREATE POLICY nha_san_xuat ON don_vi USING (current_setting('app.nsx', true) = 'nsx') WITH CHECK (current_setting('app.nsx', true) = 'nsx');
+ALTER TABLE nhat_ky_nsx ENABLE ROW LEVEL SECURITY;
+CREATE POLICY nha_san_xuat ON nhat_ky_nsx USING (current_setting('app.nsx', true) = 'nsx') WITH CHECK (current_setting('app.nsx', true) = 'nsx');
+
+-- Nhận đơn vị theo tên miền trước khi biết đơn vị nào: hàm chạy với quyền chủ sở hữu, chỉ trả đúng một dòng khớp.
+CREATE FUNCTION nhan_dien_don_vi(p_ma text, p_ten_mien text) RETURNS SETOF don_vi
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT * FROM don_vi
+  WHERE (p_ma IS NOT NULL AND ma = p_ma) OR (p_ma IS NULL AND p_ten_mien IS NOT NULL AND p_ten_mien = ANY (ten_mien_rieng))
+  ORDER BY id LIMIT 1
+$$;

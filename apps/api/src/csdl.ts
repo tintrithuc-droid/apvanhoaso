@@ -10,7 +10,7 @@ export interface Csdl {
   connect(): Promise<pg.PoolClient>;
 }
 
-interface PhamVi { donVi: string; nsx: '' | 'doc' }
+interface PhamVi { donVi: string; nsx: '' | 'nsx' }
 
 async function muon(pool: pg.Pool, pv: PhamVi): Promise<pg.PoolClient> {
   const c = await pool.connect();
@@ -50,10 +50,13 @@ function tao(pool: pg.Pool, pv: PhamVi): Csdl {
 /** Kết nối trong phạm vi một đơn vị. */
 export const csdlDonVi = (pool: pg.Pool, donViId: number): Csdl => tao(pool, { donVi: String(donViId), nsx: '' });
 
-/** Kết nối của nhà sản xuất: không thuộc đơn vị nào; được đọc các bảng nghiệp vụ để đếm số liệu tổng hợp. */
-export const csdlNhaSanXuat = (pool: pg.Pool): Csdl => tao(pool, { donVi: '', nsx: 'doc' });
+/**
+ * Kết nối của nhà sản xuất: không thuộc đơn vị nào; ghi được bảng don_vi, nhat_ky_nsx;
+ * chỉ ĐỌC được các bảng nghiệp vụ (để đếm số liệu tổng hợp).
+ */
+export const csdlNhaSanXuat = (pool: pg.Pool): Csdl => tao(pool, { donVi: '', nsx: 'nsx' });
 
-/** Kết nối không phạm vi: chỉ thấy bảng không có RLS (don_vi, nhat_ky_nsx). */
+/** Kết nối không phạm vi: không thấy dòng nào của các bảng có RLS. */
 export const csdlHeThong = (pool: pg.Pool): Csdl => tao(pool, { donVi: '', nsx: '' });
 
 /** Từ chối chạy nếu tài khoản CSDL vượt được RLS (superuser hoặc BYPASSRLS). */

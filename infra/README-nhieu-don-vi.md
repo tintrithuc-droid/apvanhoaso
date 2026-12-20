@@ -47,3 +47,8 @@ Realm cũ cần thêm địa chỉ mới vào client `apvhs-admin` (redirect URI
 
 ## 5. Dữ liệu mẫu
 `node dist/du-lieu-mau-cli.js nap <mã đơn vị>` / `xoa <mã đơn vị>` — nạp, xóa đúng trong đơn vị đó.
+
+## 6. Viết migration mới
+Các bảng nghiệp vụ bật `FORCE ROW LEVEL SECURITY`, nên kể cả tài khoản chủ sở hữu cũng chỉ thấy dòng của đơn vị
+đặt trong `app.don_vi`. Migration cần sửa dữ liệu của mọi đơn vị phải tạm `ALTER TABLE … NO FORCE ROW LEVEL SECURITY`
+trong chính giao dịch đó rồi bật lại.
