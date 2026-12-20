@@ -21,8 +21,8 @@ afterAll(async () => { await mt.app.close(); await mt.pool.end(); });
 
 describe('bộ dữ liệu mẫu', () => {
   it('nạp một lần, lần hai không nạp lại', async () => {
-    expect(await napDuLieuMau(mt.pool)).toMatch(/Đã nạp 9 ấp/);
-    expect(await napDuLieuMau(mt.pool)).toMatch(/đã có/);
+    expect(await napDuLieuMau(mt.db)).toMatch(/Đã nạp 9 ấp/);
+    expect(await napDuLieuMau(mt.db)).toMatch(/đã có/);
   });
 
   it('hồ sơ ấp Ngã Sáu công khai có giới thiệu và tọa độ', async () => {
@@ -130,7 +130,7 @@ describe('bộ dữ liệu mẫu', () => {
   });
 
   it('xóa dữ liệu mẫu chỉ xóa bản ghi mẫu', async () => {
-    expect(await xoaDuLieuMau(mt.pool)).toMatch(/Đã xóa 11 nội dung, 9 điểm, 5 sản phẩm/);
+    expect(await xoaDuLieuMau(mt.db)).toMatch(/Đã xóa 11 nội dung, 9 điểm, 5 sản phẩm/);
     const con = (await goi('GET', '/api/v1/quan-tri/diem', tk.xa)).body.muc;
     expect(con.map((d: { ten: string }) => d.ten)).toEqual(['Miếu ông Tà']);
     expect((await goi('GET', '/api/v1/ap')).body.map((a: { ma: string }) => a.ma)).toEqual(['nga-sau', 'tan-hung']); // còn dữ liệu thật hoặc tài khoản thật gắn với ấp thì giữ
@@ -143,9 +143,9 @@ describe('xóa dữ liệu mẫu trên hệ thống mới', () => {
   afterAll(async () => { await mt2.app.close(); await mt2.pool.end(); });
 
   it('nạp rồi xóa ngay được, xóa hết 9 ấp mẫu; nạp lại được; bản ghi mẫu đã được người thật sửa thì giữ', async () => {
-    await napDuLieuMau(mt2.pool);
-    expect(await xoaDuLieuMau(mt2.pool)).toMatch(/9 ấp mẫu/);
-    expect(await napDuLieuMau(mt2.pool)).toMatch(/Đã nạp 9 ấp/);
+    await napDuLieuMau(mt2.db);
+    expect(await xoaDuLieuMau(mt2.db)).toMatch(/9 ấp mẫu/);
+    expect(await napDuLieuMau(mt2.db)).toMatch(/Đã nạp 9 ấp/);
     const xa = await mt2.token('dv2', ['duyet_noi_dung']);
     const ds = await mt2.app.inject({ method: 'GET', url: '/api/v1/quan-tri/noi-dung?trang_thai=nhap', headers: { authorization: `Bearer ${xa}` } });
     const nhap = JSON.parse(ds.body).muc[0];
@@ -163,7 +163,7 @@ describe('xóa dữ liệu mẫu trên hệ thống mới', () => {
     const tr = await mt2.app.inject({ method: 'PUT', url: `/api/v1/quan-tri/noi-dung/${sach.id}/trang`, headers: { authorization: `Bearer ${xa}` },
       payload: [{ tieu_de: 'Bìa', noi_dung: 'Biên tập thật', anh: null, chu_thich: '' }] });
     expect(tr.statusCode).toBe(200);
-    expect(await xoaDuLieuMau(mt2.pool)).toMatch(/Đã xóa 9 nội dung/);
+    expect(await xoaDuLieuMau(mt2.db)).toMatch(/Đã xóa 9 nội dung/);
     expect((await mt2.pool.query('SELECT count(*)::int AS n FROM sach_trang WHERE noi_dung_id = $1', [sach.id])).rows[0].n).toBe(1);
   });
 });

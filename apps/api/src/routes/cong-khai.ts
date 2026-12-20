@@ -29,12 +29,12 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
 
   app.get('/ap', {
     schema: { ...tag, summary: 'Danh sách ấp', response: { 200: { type: 'array', items: apSchema } } },
-  }, async () => (await app.pool.query('SELECT id, ma, ten, thu_tu FROM ap ORDER BY thu_tu, ten')).rows);
+  }, async (req) => (await req.db.query('SELECT id, ma, ten, thu_tu FROM ap ORDER BY thu_tu, ten')).rows);
 
   app.get<{ Params: { ma: string } }>('/ap/:ma', {
     schema: { ...tag, summary: 'Hồ sơ một ấp', params: { type: 'object', required: ['ma'], properties: { ma } }, response: { 200: hoSoApSchema } },
   }, async (req) => {
-    const row = (await app.pool.query(`SELECT id, ma, ten, thu_tu, gioi_thieu, so_ho, so_dan, dia_chi_nvh, vi_do::float8 AS vi_do,
+    const row = (await req.db.query(`SELECT id, ma, ten, thu_tu, gioi_thieu, so_ho, so_dan, dia_chi_nvh, vi_do::float8 AS vi_do,
       kinh_do::float8 AS kinh_do, anh_bia, du_lieu_mau FROM ap WHERE ma = $1`, [req.params.ma])).rows[0];
     if (!row) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy ấp');
     return row;
@@ -60,7 +60,7 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
     if (ap) { ts.push(ap); dk.push(`(n.ap_id IS NULL OR a.ma = $${ts.length})`); }
     if (loai) { ts.push(loai); dk.push(`n.loai = $${ts.length}`); }
     ts.push(so_luong, (trang - 1) * so_luong);
-    return (await app.pool.query(
+    return (await req.db.query(
       `SELECT ${COT_ND} FROM noi_dung n LEFT JOIN ap a ON a.id = n.ap_id
        WHERE ${dk.join(' AND ')} ORDER BY n.ngay_duyet DESC, n.id DESC
        LIMIT $${ts.length - 1} OFFSET $${ts.length}`, ts)).rows;
@@ -69,7 +69,7 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
   app.get<{ Params: { id: number } }>('/noi-dung/:id', {
     schema: { ...tag, params: idParams, response: { 200: noiDungCongKhaiSchema } },
   }, async (req) => {
-    const { rows } = await app.pool.query(
+    const { rows } = await req.db.query(
       `SELECT ${COT_ND} FROM noi_dung n LEFT JOIN ap a ON a.id = n.ap_id WHERE n.id = $1 AND ${DANG_HIEN}`, [req.params.id]);
     if (!rows[0]) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy nội dung');
     return rows[0];
@@ -78,9 +78,9 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
   app.get<{ Params: { id: number } }>('/noi-dung/:id/trang', {
     schema: { ...tag, summary: 'Các trang của sách lật trang', params: idParams, response: { 200: { type: 'array', items: trangSachSchema } } },
   }, async (req) => {
-    const ok = await app.pool.query(`SELECT 1 FROM noi_dung n WHERE n.id = $1 AND n.loai = 'sach' AND ${DANG_HIEN}`, [req.params.id]);
+    const ok = await req.db.query(`SELECT 1 FROM noi_dung n WHERE n.id = $1 AND n.loai = 'sach' AND ${DANG_HIEN}`, [req.params.id]);
     if (!ok.rowCount) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy sách');
-    return (await app.pool.query('SELECT so_trang, tieu_de, noi_dung, anh, chu_thich FROM sach_trang WHERE noi_dung_id = $1 ORDER BY so_trang', [req.params.id])).rows;
+    return (await req.db.query('SELECT so_trang, tieu_de, noi_dung, anh, chu_thich FROM sach_trang WHERE noi_dung_id = $1 ORDER BY so_trang', [req.params.id])).rows;
   });
 
   // Bản đồ: GeoJSON FeatureCollection (RFC 7946), tọa độ [kinh độ, vĩ độ].
@@ -106,7 +106,7 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
       ts.push(w, s, e, n);
       dk.push(`x.vi_tri && ST_MakeEnvelope($${ts.length - 3}, $${ts.length - 2}, $${ts.length - 1}, $${ts.length}, 4326)`);
     }
-    const { rows } = await app.pool.query(`SELECT ${COT_DIEM} FROM diem x LEFT JOIN ap a ON a.id = x.ap_id WHERE ${dk.join(' AND ')} ORDER BY x.ten LIMIT 2000`, ts);
+    const { rows } = await req.db.query(`SELECT ${COT_DIEM} FROM diem x LEFT JOIN ap a ON a.id = x.ap_id WHERE ${dk.join(' AND ')} ORDER BY x.ten LIMIT 2000`, ts);
     reply.type('application/geo+json');
     return {
       type: 'FeatureCollection',
@@ -117,7 +117,7 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
   app.get<{ Params: { id: number } }>('/diem/:id', {
     schema: { ...tag, params: idParams, response: { 200: diemCongKhaiSchema } },
   }, async (req) => {
-    const row = (await app.pool.query(`SELECT ${COT_DIEM} FROM diem x LEFT JOIN ap a ON a.id = x.ap_id WHERE x.id = $1 AND x.trang_thai = 'da_duyet'`, [req.params.id])).rows[0];
+    const row = (await req.db.query(`SELECT ${COT_DIEM} FROM diem x LEFT JOIN ap a ON a.id = x.ap_id WHERE x.id = $1 AND x.trang_thai = 'da_duyet'`, [req.params.id])).rows[0];
     if (!row) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy điểm');
     return row;
   });
@@ -134,14 +134,14 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
     const ts: unknown[] = [];
     if (ap) { ts.push(ap); dk.push(`a.ma = $${ts.length}`); }
     if (ocop !== undefined) { ts.push(ocop); dk.push(`(x.hang_sao IS NOT NULL) = $${ts.length}`); }
-    return (await app.pool.query(`SELECT ${COT_SP} FROM san_pham x LEFT JOIN ap a ON a.id = x.ap_id LEFT JOIN diem d ON d.id = x.diem_id AND d.trang_thai = 'da_duyet'
+    return (await req.db.query(`SELECT ${COT_SP} FROM san_pham x LEFT JOIN ap a ON a.id = x.ap_id LEFT JOIN diem d ON d.id = x.diem_id AND d.trang_thai = 'da_duyet'
       WHERE ${dk.join(' AND ')} ORDER BY x.hang_sao DESC NULLS LAST, x.ten LIMIT 500`, ts)).rows;
   });
 
   app.get<{ Params: { id: number } }>('/san-pham/:id', {
     schema: { ...tag, params: idParams, response: { 200: sanPhamCongKhaiSchema } },
   }, async (req) => {
-    const row = (await app.pool.query(`SELECT ${COT_SP} FROM san_pham x LEFT JOIN ap a ON a.id = x.ap_id LEFT JOIN diem d ON d.id = x.diem_id AND d.trang_thai = 'da_duyet'
+    const row = (await req.db.query(`SELECT ${COT_SP} FROM san_pham x LEFT JOIN ap a ON a.id = x.ap_id LEFT JOIN diem d ON d.id = x.diem_id AND d.trang_thai = 'da_duyet'
       WHERE x.id = $1 AND x.trang_thai = 'da_duyet'`, [req.params.id])).rows[0];
     if (!row) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy sản phẩm');
     return row;

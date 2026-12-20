@@ -1,4 +1,8 @@
-# Realm `apvhs`
+# Realm Keycloak
+
+Realm nhà sản xuất: `realm-nha-san-xuat.json` (xem `../README-nhieu-don-vi.md`). Realm của từng xã phường do cổng nhà sản xuất tự tạo từ mẫu `apps/api/keycloak/realm-mau.json`. Realm `apvhs` dưới đây là realm cũ của Châu Thành, giữ nguyên.
+
+## Realm `apvhs`
 
 Nhập realm (Keycloak 26):
 

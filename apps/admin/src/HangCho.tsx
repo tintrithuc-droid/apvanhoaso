@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { TG } from './CauHinhContext';
 import { useUngDung } from './ApContext';
 import { BieuTuong, type TenBieuTuong } from './BieuTuong';
 import { HopThoai } from './HopThoai';
@@ -72,7 +73,7 @@ export function HangCho() {
 
   return (
     <section aria-labelledby="tieu-de-trang">
-      <DauTrang tieuDe="Hàng chờ duyệt" moTa="Nội dung, điểm bản đồ và sản phẩm do các ấp gửi lên. Mục chờ lâu nhất hiện trước." />
+      <DauTrang tieuDe="Hàng chờ duyệt" moTa={`Nội dung, điểm bản đồ và sản phẩm do các ${TG.coSo} gửi lên. Mục chờ lâu nhất hiện trước.`} />
       <div className="nhom-chip" role="group" aria-label="Lọc theo loại">
         <button type="button" className="chip" aria-pressed={loc === ''} onClick={() => setLoc('')}>Tất cả <span className="dem-nho">{ds?.length ?? 0}</span></button>
         {(['noi_dung', 'diem', 'san_pham'] as Kieu[]).map((k) => (
@@ -84,13 +85,13 @@ export function HangCho() {
       <ThongBao tb={tb} />
       <BaoLoi loi={loi} />
       {ds === null && <DangTai />}
-      {ds && loc1.length === 0 && !loi && <Rong tieuDe="Không còn mục nào chờ duyệt." moTa="Dữ liệu các ấp gửi lên sẽ xuất hiện ở đây." />}
+      {ds && loc1.length === 0 && !loi && <Rong tieuDe="Không còn mục nào chờ duyệt." moTa={`Dữ liệu các ${TG.coSo} gửi lên sẽ xuất hiện ở đây.`} />}
       <ul className="the-ds">
         {loc1.map((m) => (
           <li key={`${m.kieu}-${m.id}`} className="the muc-cho">
             <span className="muc-cho-bt" aria-hidden="true"><BieuTuong ten={BT[m.kieu]} co={22} /></span>
             <div className="the-noi-dung">
-              <p className="phu nho-chu">{tenLoai(m)} · {m.ap_ten ?? 'Toàn xã'} · gửi {truoc(m.ngay_sua)}</p>
+              <p className="phu nho-chu">{tenLoai(m)} · {m.ap_ten ?? `Toàn ${TG.capTren}`} · gửi {truoc(m.ngay_sua)}</p>
               <h2 className="the-tieu-de">{m.tieu_de} {m.du_lieu_mau && <NhanMau />}</h2>
               {m.tom_tat && <p className="tom-tat">{m.tom_tat}</p>}
               <p className="phu nho-chu">Người gửi: {m.nguoi_gui_ten || m.nguoi_gui}</p>
@@ -108,7 +109,7 @@ export function HangCho() {
       <HopThoai mo={!!xem && !traLai} rong tieuDe={xem?.m.tieu_de ?? ''} onDong={() => setXem(null)}>
         {xem && (
           <>
-            <p className="phu">{tenLoai(xem.m)} · {xem.m.ap_ten ?? 'Toàn xã'} · {xem.m.nguoi_gui_ten}</p>
+            <p className="phu">{tenLoai(xem.m)} · {xem.m.ap_ten ?? `Toàn ${TG.capTren}`} · {xem.m.nguoi_gui_ten}</p>
             {!xem.ct && <DangTai />}
             {xem.ct?.kieu === 'noi_dung' && (
               xem.ct.d.loai === 'sach' ? <LatTrang trang={xem.ct.trang} ten={xem.ct.d.tieu_de} /> : (

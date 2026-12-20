@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { User } from 'oidc-client-ts';
 import { ApiContext } from './ApContext';
+import { TG, type TenGoi } from './CauHinhContext';
 import { taoApi } from './api';
 import { BieuTuong, type TenBieuTuong } from './BieuTuong';
 import { TrangDiem, TrangNoiDung, TrangSachDienTu, TrangSanPham } from './CacTrang';
@@ -17,7 +18,7 @@ interface MucMenu { duong: string; nhan: string; bt: TenBieuTuong; dem?: number 
 interface NhomMenu { ten: string; muc: MucMenu[] }
 
 /** Menu theo vai trò: cấp xã điều hành và duyệt; cấp ấp soạn và theo dõi việc của ấp mình. */
-export function menuTheoVaiTro(toi: Toi, choDuyet = 0): NhomMenu[] {
+export function menuTheoVaiTro(toi: Toi, choDuyet = 0, tg: TenGoi = TG): NhomMenu[] {
   const duyet = laNguoiDuyet(toi);
   const soan: MucMenu[] = [
     { duong: 'noi-dung', nhan: 'Bài viết', bt: 'noiDung' },
@@ -30,20 +31,20 @@ export function menuTheoVaiTro(toi: Toi, choDuyet = 0): NhomMenu[] {
   if (duyet) {
     return [
       { ten: 'Điều hành', muc: [
-        { duong: 'tong-quan', nhan: 'Tổng quan toàn xã', bt: 'tongQuan' },
+        { duong: 'tong-quan', nhan: `Tổng quan toàn ${tg.capTren}`, bt: 'tongQuan' },
         { duong: 'hang-cho', nhan: 'Hàng chờ duyệt', bt: 'hangCho', dem: choDuyet },
       ] },
       { ten: 'Nội dung', muc: soan },
       { ten: 'Bản đồ số', muc: banDo },
       { ten: 'Danh mục', muc: [
-        { duong: 'ap', nhan: 'Hồ sơ các ấp', bt: 'ap' },
+        { duong: 'ap', nhan: `Hồ sơ các ${tg.coSo}`, bt: 'ap' },
         { duong: 'nhat-ky', nhan: 'Nhật ký thao tác', bt: 'nhatKy' },
       ] },
     ];
   }
   if (toi.vai_tro.includes('can_bo_ap')) {
     return [
-      { ten: 'Ấp của tôi', muc: [{ duong: 'ap-cua-toi', nhan: 'Trang của ấp', bt: 'ap' }] },
+      { ten: `${tg.CoSo} của tôi`, muc: [{ duong: 'ap-cua-toi', nhan: `Trang của ${tg.coSo}`, bt: 'ap' }] },
       { ten: 'Nội dung', muc: soan },
       { ten: 'Bản đồ số', muc: banDo },
     ];
@@ -85,6 +86,7 @@ export function App() {
   const [choDuyet, setChoDuyet] = useState(0);
   const [moMenu, setMoMenu] = useState(false);
   const tuyen = useTuyen();
+  const tg = TG;
   const api = useMemo(() => taoApi(layToken), []);
 
   useEffect(() => {
@@ -126,19 +128,20 @@ export function App() {
           <h1>Quản trị nội dung</h1>
           {loi && <p role="alert" className="bao-loi">{loi}</p>}
           <button type="button" className="nut chinh lon" onClick={() => quanLyDangNhap.signinRedirect()}>Đăng nhập</button>
-          <p className="phu nho-chu">Tài khoản do quản trị xã cấp; có xác thực hai lớp.</p>
+          {tg.donVi && <p><strong>{tg.donVi}</strong></p>}
+          <p className="phu nho-chu">Tài khoản do quản trị {tg.capTren} cấp; có xác thực hai lớp.</p>
         </div>
       </main>
     );
   }
   if (!toi) return <main className="giua">{loi ? <p role="alert" className="bao-loi">{loi}</p> : <p className="dang-tai">Đang tải…</p>}</main>;
 
-  const menu = menuTheoVaiTro(toi, choDuyet);
+  const menu = menuTheoVaiTro(toi, choDuyet, tg);
   const macDinh = trangMacDinh(toi);
   const hienTai = tuyen || macDinh;
   const goc = hienTai.split('/')[0];
   const capXa = laNguoiDuyet(toi);
-  const phamVi = capXa ? 'Cấp xã' : toi.ap_ten ? `Cấp ấp · ${toi.ap_ten}` : 'Cấp ấp';
+  const phamVi = capXa ? `Cấp ${tg.capTren}` : toi.ap_ten ? `Cấp ${tg.coSo} · ${toi.ap_ten}` : `Cấp ${tg.coSo}`;
   const vaiTro = toi.vai_tro.map((v) => TEN_VAI_TRO[v]).filter(Boolean).join(', ');
   const trang = menu.length ? NoiDungTrang({ tuyen: hienTai, toi }) : null;
 
@@ -152,7 +155,7 @@ export function App() {
           </button>
           <a className="thuong-hieu" href={`#/${macDinh}`}>
             <span className="logo" aria-hidden="true"><BieuTuong ten="ap" co={18} /></span>
-            <span><strong>Ấp văn hóa số</strong><span className="phu nho-chu">Xã Châu Thành · Quản trị</span></span>
+            <span><strong>Ấp văn hóa số</strong><span className="phu nho-chu">{tg.donVi} · Quản trị</span></span>
           </a>
           <span className={`pham-vi ${capXa ? 'xa' : 'ap'}`}>{phamVi}</span>
           <span className="gian" />
@@ -179,11 +182,11 @@ export function App() {
                 </ul>
               </div>
             ))}
-            <p className="phu nho-chu chan-menu">Mọi nội dung đều qua bước duyệt của xã trước khi hiển thị trên màn hình ấp và điện thoại.</p>
+            <p className="phu nho-chu chan-menu">Mọi nội dung đều qua bước duyệt của {tg.capTren} trước khi hiển thị trên màn hình {tg.coSo} và điện thoại.</p>
           </nav>
         )}
         <main id="noi-dung-chinh" className="khung" tabIndex={-1}>
-          {menu.length === 0 && <Rong tieuDe="Tài khoản chưa được phân quyền quản lý nội dung." moTa="Liên hệ quản trị xã để được cấp vai trò phù hợp." />}
+          {menu.length === 0 && <Rong tieuDe="Tài khoản chưa được phân quyền quản lý nội dung." moTa={`Liên hệ quản trị ${tg.capTren} để được cấp vai trò phù hợp.`} />}
           {menu.length > 0 && (trang ?? (
             <Rong tieuDe="Không tìm thấy trang này hoặc tài khoản không có quyền xem." moTa="Chọn một mục trên menu bên trái.">
               <button type="button" className="nut chinh" onClick={() => den(macDinh)}>Về trang chính</button>

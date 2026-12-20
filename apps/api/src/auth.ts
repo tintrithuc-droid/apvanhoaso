@@ -4,6 +4,10 @@ import { LoiApi } from './loi.js';
 
 export const VAI_TRO = ['quan_tri_xa', 'duyet_noi_dung', 'can_bo_ap', 'chu_the_ocop', 'ky_thuat'] as const;
 export type VaiTro = (typeof VAI_TRO)[number];
+/** Vai trò trong realm của nhà sản xuất (cổng Superadmin). */
+export const VAI_TRO_NSX = ['quan_ly_cao_nhat', 'ky_thuat_nsx'] as const;
+export type VaiTroNsx = (typeof VAI_TRO_NSX)[number];
+export const REALM_NHA_SAN_XUAT = 'nha-san-xuat';
 
 export interface NguoiDung {
   id: string;
@@ -14,25 +18,41 @@ export interface NguoiDung {
 }
 
 export interface TuyChonXacThuc {
-  issuer: string;
+  /** Địa chỉ gốc Keycloak, ví dụ https://auth.apvanhoaso.trithucsoft.vn; issuer = <gốc>/realms/<realm>. */
+  oidcGoc: string;
   audience: string;
-  /** Mặc định lấy JWKS từ Keycloak; kiểm thử truyền khóa cục bộ. */
+  /** Mặc định lấy JWKS từ Keycloak theo từng realm; kiểm thử truyền khóa cục bộ. */
   khoa?: JWTVerifyGetKey;
 }
 
-export function taoXacThuc(tc: TuyChonXacThuc) {
-  const khoa = tc.khoa ?? createRemoteJWKSet(new URL(`${tc.issuer}/protocol/openid-connect/certs`), {
-    cooldownDuration: 30_000,
-    cacheMaxAge: 10 * 60_000,
-  });
+export const issuerCua = (oidcGoc: string, realm: string) => `${oidcGoc.replace(/\/$/, '')}/realms/${realm}`;
 
-  return async function xacThuc(req: FastifyRequest): Promise<NguoiDung> {
+export interface NguoiDungNsx { id: string; hoTen: string; vaiTro: VaiTroNsx[] }
+
+/**
+ * Mỗi đơn vị một realm: token chỉ hợp lệ khi issuer đúng realm của đơn vị đang truy cập,
+ * nên token của xã này không dùng được ở xã khác hay ở cổng nhà sản xuất.
+ */
+export function taoXacThuc(tc: TuyChonXacThuc) {
+  const boKhoa = new Map<string, JWTVerifyGetKey>();
+  const khoaCua = (issuer: string) => {
+    if (tc.khoa) return tc.khoa;
+    let k = boKhoa.get(issuer);
+    if (!k) {
+      k = createRemoteJWKSet(new URL(`${issuer}/protocol/openid-connect/certs`), { cooldownDuration: 30_000, cacheMaxAge: 10 * 60_000 });
+      boKhoa.set(issuer, k);
+    }
+    return k;
+  };
+
+  async function docToken(req: FastifyRequest, realm: string) {
+    const issuer = issuerCua(tc.oidcGoc, realm);
     const h = req.headers.authorization;
     if (!h || !h.startsWith('Bearer ')) throw new LoiApi(401, 'chua_dang_nhap', 'Cần đăng nhập');
     let payload;
     try {
-      ({ payload } = await jwtVerify(h.slice(7), khoa, {
-        issuer: tc.issuer,
+      ({ payload } = await jwtVerify(h.slice(7), khoaCua(issuer), {
+        issuer,
         audience: tc.audience,
         algorithms: ['RS256', 'PS256', 'ES256'],
         clockTolerance: 30,
@@ -42,11 +62,23 @@ export function taoXacThuc(tc: TuyChonXacThuc) {
     }
     if (typeof payload.sub !== 'string' || !payload.sub) throw new LoiApi(401, 'token_khong_hop_le', 'Thiếu định danh');
     const ra = payload.realm_access as { roles?: unknown } | undefined;
-    const ds = Array.isArray(ra?.roles) ? ra.roles : [];
-    const vaiTro = VAI_TRO.filter((v) => ds.includes(v));
-    const apMa = typeof payload.ap_ma === 'string' && payload.ap_ma ? payload.ap_ma : null;
+    const ds: unknown[] = Array.isArray(ra?.roles) ? ra.roles : [];
     const hoTen = typeof payload.name === 'string' ? payload.name : typeof payload.preferred_username === 'string' ? payload.preferred_username : '';
-    return { id: payload.sub, hoTen, vaiTro, apMa };
+    return { payload, ds, hoTen, sub: payload.sub };
+  }
+
+  return {
+    async donVi(req: FastifyRequest, realm: string): Promise<NguoiDung> {
+      if (realm === REALM_NHA_SAN_XUAT) throw new LoiApi(500, 'cau_hinh_sai', 'Realm đơn vị trùng realm nhà sản xuất');
+      const { payload, ds, hoTen, sub } = await docToken(req, realm);
+      const vaiTro = VAI_TRO.filter((v) => ds.includes(v));
+      const apMa = typeof payload.ap_ma === 'string' && payload.ap_ma ? payload.ap_ma : null;
+      return { id: sub, hoTen, vaiTro, apMa };
+    },
+    async nhaSanXuat(req: FastifyRequest): Promise<NguoiDungNsx> {
+      const { ds, hoTen, sub } = await docToken(req, REALM_NHA_SAN_XUAT);
+      return { id: sub, hoTen, vaiTro: VAI_TRO_NSX.filter((v) => ds.includes(v)) };
+    },
   };
 }
 

@@ -1,0 +1,71 @@
+# Vận hành nhiều xã phường trên một hệ thống
+
+Mỗi xã phường là một **đơn vị** (bảng `don_vi`): tên miền con `<mã>.apvanhoaso.trithucsoft.vn`,
+realm Keycloak riêng `apvhs-<mã>`, dữ liệu tách bằng `don_vi_id` + chính sách RLS của PostgreSQL.
+Cổng nhà sản xuất (Superadmin) ở `quantri.apvanhoaso.trithucsoft.vn`, đăng nhập realm `nha-san-xuat`.
+
+## 1. DNS và Caddy
+- Bản ghi `*.apvanhoaso` A → địa chỉ máy chủ (và `apvanhoaso`, `auth.apvanhoaso` như cũ).
+- Dùng khối `https://` trong `caddy-apvanhoaso.mau`: chứng chỉ cấp theo từng tên miền khi có truy cập
+  đầu tiên; Caddy hỏi `/api/v1/kiem-ten-mien` nên chỉ cấp cho tên miền thuộc đơn vị có thật.
+  Các site khác trên cùng Caddy (QLDA…) khai báo tên cụ thể nên không bị ảnh hưởng.
+- API chỉ trả lời `/api/v1/kiem-ten-mien` cho kết nối trực tiếp từ máy này hoặc mạng nội bộ
+  (loopback, 10/8, 172.16/12, 192.168/16, fc00::/7; API trong Docker thấy Caddy qua cổng mạng 172.x.0.1),
+  không có `X-Forwarded-For`. Từ ngoài, Caddy chặn đường này (`respond 404`).
+- Kiểm tra sau khi triển khai, chạy trên máy chủ:
+  ```sh
+  curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:3101/api/v1/kiem-ten-mien?domain=chau-thanh.apvanhoaso.trithucsoft.vn'  # 200
+  curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:3101/api/v1/kiem-ten-mien?domain=khong-co.apvanhoaso.trithucsoft.vn'  # 404
+  curl -s -o /dev/null -w '%{http_code}\n' 'https://chau-thanh.apvanhoaso.trithucsoft.vn/api/v1/kiem-ten-mien?domain=x'              # 404 (từ ngoài)
+  ```
+  Nếu dòng đầu ra 404, API không nhận Caddy là nội bộ (xem `docker network inspect`), chứng chỉ sẽ không được cấp.
+- Tên miền gốc `apvanhoaso.trithucsoft.vn` chỉ được cấp chứng chỉ khi đặt `DON_VI_MAC_DINH` (mục 4).
+  Đơn vị mặc định chỉ áp dụng cho tên miền gốc, `localhost` và địa chỉ IP; tên miền lạ khác trả 404.
+- API nhớ kết quả nhận diện tên miền và danh sách mã, tên miền riêng 10 giây trong từng tiến trình.
+  Thay đổi qua cổng nhà sản xuất có hiệu lực ngay ở tiến trình xử lý nó; ở tiến trình API khác, hoặc khi sửa
+  thẳng bằng SQL, đơn vị mới, tên miền mới, việc tạm dừng có hiệu lực chậm tối đa 10 giây (trong lúc đó tên miền
+  mới trả 404, không bị phục vụ như đơn vị mặc định). Tên miền riêng chuyển từ đơn vị này sang đơn vị khác
+  có thể còn vào đơn vị cũ tối đa 10 giây ở tiến trình khác; nên gỡ khỏi đơn vị cũ, chờ 10 giây rồi mới gắn cho đơn vị mới.
+
+## 2. Hai tài khoản CSDL
+RLS bị bỏ qua với superuser và tài khoản có BYPASSRLS, nên API **từ chối khởi động** nếu dùng loại đó.
+
+```sql
+-- chạy một lần bằng tài khoản quản trị PostgreSQL
+CREATE ROLE apvhs_chu LOGIN PASSWORD '...';                       -- chủ sở hữu bảng, chạy migration
+CREATE ROLE apvhs_api LOGIN PASSWORD '...' NOSUPERUSER NOBYPASSRLS; -- API dùng
+ALTER DATABASE apvhs OWNER TO apvhs_chu;
+\c apvhs
+CREATE EXTENSION IF NOT EXISTS postgis;                             -- cần quyền quản trị
+ALTER SCHEMA public OWNER TO apvhs_chu;
+GRANT USAGE ON SCHEMA public TO apvhs_api;
+ALTER DEFAULT PRIVILEGES FOR ROLE apvhs_chu IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO apvhs_api;
+ALTER DEFAULT PRIVILEGES FOR ROLE apvhs_chu IN SCHEMA public GRANT USAGE ON SEQUENCES TO apvhs_api;
+```
+Nếu bảng đã có từ trước (máy .22), chuyển chủ sở hữu bảng sang `apvhs_chu` và cấp quyền cho bảng đã có:
+`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO apvhs_api; GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO apvhs_api;`
+
+## 3. Keycloak
+- Nhập `keycloak/realm-nha-san-xuat.json`; tạo tài khoản cán bộ Tri Thức, gán `quan_ly_cao_nhat` hoặc `ky_thuat_nsx`,
+  bật xác thực hai lớp bắt buộc (như realm đơn vị).
+- Tạo client `apvhs-cap-phat` trong realm `master`: confidential, chỉ bật *Service accounts*, gán vai trò
+  `create-realm` của realm master (Keycloak tự cấp quyền quản trị realm mới cho tài khoản đã tạo nó; nếu báo thiếu
+  quyền khi cấu hình realm mới thì gán thêm `admin`). Đưa client id/secret vào `.env`
+  (`KC_CAP_PHAT_*`). Thiếu hai biến này thì cổng nhà sản xuất vẫn chạy nhưng không tạo được đơn vị mới.
+- Cấu hình máy chủ thư (SMTP) cho realm mẫu để thư mời quản trị xã gửi được; nếu chưa có, cổng báo
+  "chưa gửi được thư mời" và gửi lại trong Keycloak.
+
+## 4. Nâng cấp máy đang có dữ liệu Châu Thành
+Migration `003_nhieu_don_vi.sql` tự gán toàn bộ dữ liệu cũ cho đơn vị `chau-thanh` và giữ realm cũ `apvhs`
+(tài khoản đang có vẫn đăng nhập được). Truy cập qua `chau-thanh.apvanhoaso.trithucsoft.vn`, hoặc đặt
+`DON_VI_MAC_DINH=chau-thanh` để tên miền cũ `apvanhoaso.trithucsoft.vn` vẫn vào Châu Thành.
+Realm cũ cần thêm địa chỉ mới vào client `apvhs-admin` (redirect URI, web origin):
+`https://chau-thanh.apvanhoaso.trithucsoft.vn/quan-tri/*`.
+
+## 5. Dữ liệu mẫu
+`node dist/du-lieu-mau-cli.js nap <mã đơn vị>` / `xoa <mã đơn vị>` — nạp, xóa đúng trong đơn vị đó.
+
+## 6. Viết migration mới
+Các bảng nghiệp vụ bật `FORCE ROW LEVEL SECURITY`, nên kể cả tài khoản chủ sở hữu cũng chỉ thấy dòng của đơn vị
+đặt trong `app.don_vi`. Migration cần sửa dữ liệu của mọi đơn vị phải tạm `ALTER TABLE … NO FORCE ROW LEVEL SECURITY`
+trong chính giao dịch đó rồi bật lại.

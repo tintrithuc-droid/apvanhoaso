@@ -1,9 +1,8 @@
-# Dựng từ gốc kho: docker build -f apps/admin/Dockerfile --build-arg VITE_OIDC_AUTHORITY=... .
+# Dựng từ gốc kho: docker build -f apps/admin/Dockerfile .
+# Một bản dựng dùng cho mọi xã phường: realm đăng nhập đọc lúc chạy từ /api/v1/cau-hinh theo tên miền.
 FROM node:22-alpine AS dung
 RUN corepack enable
 WORKDIR /src
-ARG VITE_OIDC_AUTHORITY
-ARG VITE_OIDC_CLIENT_ID=apvhs-admin
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY packages/ui-tokens/package.json packages/ui-tokens/
 COPY apps/admin/package.json apps/admin/

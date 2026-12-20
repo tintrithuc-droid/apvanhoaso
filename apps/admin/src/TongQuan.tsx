@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { TG } from './CauHinhContext';
 import { useUngDung } from './ApContext';
 import { BieuTuong } from './BieuTuong';
 import { BaoLoi, DangTai, DauTrang, NhanTrangThai, Rong, TheSo } from './ThanhPhan';
@@ -7,7 +8,7 @@ import { so, truoc, ngay, type DongTongQuan, type HoSoAp, type TongQuan, type Tr
 /** Mức hoàn thiện dữ liệu của một ấp theo 5 tiêu chí, dùng để xã theo dõi tiến độ tạo lập dữ liệu đầu kỳ. */
 export function tieuChi(a: DongTongQuan) {
   return [
-    { ten: 'Có giới thiệu ấp', dat: a.co_gioi_thieu },
+    { ten: `Có giới thiệu ${TG.coSo}`, dat: a.co_gioi_thieu },
     { ten: 'Có vị trí Nhà văn hóa', dat: a.co_vi_tri },
     { ten: 'Có bài viết đã đăng', dat: a.noi_dung_da_dang > 0 },
     { ten: 'Có điểm trên bản đồ', dat: a.diem_da_dang > 0 },
@@ -37,11 +38,11 @@ export function TongQuanXa() {
   const daDu = tq.ap.filter((a) => tieuChi(a).every((c) => c.dat)).length;
   return (
     <section aria-labelledby="tieu-de-trang">
-      <DauTrang tieuDe="Tổng quan toàn xã" moTa={`Cập nhật lúc ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} · ${tq.ap.length} ấp`} />
+      <DauTrang tieuDe={`Tổng quan toàn ${TG.capTren}`} moTa={`Cập nhật lúc ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} · ${tq.ap.length} ${TG.coSo}`} />
       <div className="luoi-so">
         <TheSo nhan="Chờ duyệt" gia={so(t.cho_duyet)} bieuTuong="hangCho" mau="o2" href="#/hang-cho"
           phu={t.cho_duyet ? `Chờ lâu nhất ${truoc(t.cho_lau_nhat)}${choLau > 2 ? ' – cần xử lý' : ''}` : 'Không có việc tồn'} />
-        <TheSo nhan="Bài viết đang hiển thị" gia={so(t.noi_dung_da_dang - t.sach_da_dang)} bieuTuong="noiDung" mau="o1" href="#/noi-dung" phu={`${so(t.noi_dung_chung)} mục dùng chung toàn xã`} />
+        <TheSo nhan="Bài viết đang hiển thị" gia={so(t.noi_dung_da_dang - t.sach_da_dang)} bieuTuong="noiDung" mau="o1" href="#/noi-dung" phu={`${so(t.noi_dung_chung)} mục dùng chung toàn ${TG.capTren}`} />
         <TheSo nhan="Sách điện tử" gia={so(t.sach_da_dang)} bieuTuong="sach" mau="o3" href="#/sach" />
         <TheSo nhan="Điểm trên bản đồ" gia={so(t.diem_da_dang)} bieuTuong="diem" mau="o5" href="#/diem" />
         <TheSo nhan="Sản phẩm" gia={so(t.san_pham_da_dang)} bieuTuong="sanPham" mau="o6" href="#/san-pham" phu={`${so(t.ocop_da_dang)} sản phẩm OCOP`} />
@@ -49,14 +50,14 @@ export function TongQuanXa() {
 
       <div className="the khung-bang">
         <div className="the-dau">
-          <h2>Tình hình dữ liệu theo ấp</h2>
-          <p className="phu">{daDu}/{tq.ap.length} ấp đạt đủ 5 tiêu chí hoàn thiện dữ liệu. Bấm tên ấp để xem hồ sơ.</p>
+          <h2>Tình hình dữ liệu theo {TG.coSo}</h2>
+          <p className="phu">{daDu}/{tq.ap.length} {TG.coSo} đạt đủ 5 tiêu chí hoàn thiện dữ liệu. Bấm tên {TG.coSo} để xem hồ sơ.</p>
         </div>
         <table className="bang">
-          <caption className="an">Số liệu theo ấp</caption>
+          <caption className="an">Số liệu theo {TG.coSo}</caption>
           <thead>
             <tr>
-              <th scope="col">Ấp</th><th scope="col">Hoàn thiện</th><th scope="col" className="so">Bài viết</th>
+              <th scope="col">{TG.CoSo}</th><th scope="col">Hoàn thiện</th><th scope="col" className="so">Bài viết</th>
               <th scope="col" className="so">Điểm</th><th scope="col" className="so">Sản phẩm</th>
               <th scope="col" className="so">Chờ duyệt</th><th scope="col" className="so">Bị trả lại</th><th scope="col">Cập nhật cuối</th>
             </tr>
@@ -112,32 +113,32 @@ export function ApCuaToi() {
       } catch (e) { setLoi((e as Error).message); }
     })();
   }, [api, toi.ap_id]);
-  if (!toi.ap_id) return <Rong tieuDe="Tài khoản chưa được gắn với ấp nào." moTa="Liên hệ quản trị xã để được phân công ấp." />;
+  if (!toi.ap_id) return <Rong tieuDe={`Tài khoản chưa được gắn với ${TG.coSo} nào.`} moTa={`Liên hệ quản trị ${TG.capTren} để được phân công ${TG.coSo}.`} />;
   if (loi) return <BaoLoi loi={loi} />;
   if (!hs || !tq || !viec) return <DangTai />;
   const nhom: [TrangThai, string, string][] = [
     ['tra_lai', 'Cần sửa theo góp ý', 'Người duyệt đã trả lại kèm lý do. Sửa rồi gửi duyệt lại.'],
-    ['nhap', 'Bản nháp chưa gửi', 'Soạn xong thì bấm Gửi duyệt để xã xem xét.'],
-    ['cho_duyet', 'Đang chờ xã duyệt', 'Không cần làm gì thêm. Kết quả sẽ hiện ở đây.'],
+    ['nhap', 'Bản nháp chưa gửi', `Soạn xong thì bấm Gửi duyệt để ${TG.capTren} xem xét.`],
+    ['cho_duyet', `Đang chờ ${TG.capTren} duyệt`, 'Không cần làm gì thêm. Kết quả sẽ hiện ở đây.'],
   ];
   const tc = tieuChi(tq);
   return (
     <section aria-labelledby="tieu-de-trang">
       <div className="anh-dau-ap" style={hs.anh_bia ? { backgroundImage: `linear-gradient(90deg, rgb(11 63 72 / 92%) 30%, rgb(11 63 72 / 30%)), url(${hs.anh_bia})` } : undefined}>
-        <p className="nho-chu">Trang của ấp</p>
+        <p className="nho-chu">Trang của {TG.coSo}</p>
         <h1 id="tieu-de-trang">{hs.ten}</h1>
-        <p>{hs.gioi_thieu ? rutGon(hs.gioi_thieu, 220) : 'Chưa có giới thiệu ấp. Đề nghị xã cập nhật hồ sơ ấp.'}</p>
+        <p>{hs.gioi_thieu ? rutGon(hs.gioi_thieu, 220) : `Chưa có giới thiệu ${TG.coSo}. Đề nghị ${TG.capTren} cập nhật hồ sơ ${TG.coSo}.`}</p>
       </div>
       <div className="luoi-so">
         <TheSo nhan="Bài viết đang hiển thị" gia={tq.noi_dung_da_dang} bieuTuong="noiDung" mau="o1" href="#/noi-dung" />
         <TheSo nhan="Điểm trên bản đồ" gia={tq.diem_da_dang} bieuTuong="diem" mau="o5" href="#/diem" />
         <TheSo nhan="Sản phẩm" gia={tq.san_pham_da_dang} bieuTuong="sanPham" mau="o6" href="#/san-pham" />
-        <TheSo nhan="Đang chờ xã duyệt" gia={tq.cho_duyet} bieuTuong="hangCho" mau="o2" />
+        <TheSo nhan={`Đang chờ ${TG.capTren} duyệt`} gia={tq.cho_duyet} bieuTuong="hangCho" mau="o2" />
       </div>
       <div className="hai-cot-lon">
         <div className="the">
           <div className="the-dau"><h2>Việc cần làm</h2></div>
-          {viec.length === 0 && <p className="phu">Không có việc tồn. Hãy bổ sung bài viết mới về hoạt động của ấp.</p>}
+          {viec.length === 0 && <p className="phu">Không có việc tồn. Hãy bổ sung bài viết mới về hoạt động của {TG.coSo}.</p>}
           {nhom.map(([tt, tieuDe, moTa]) => {
             const ds = viec.filter((v) => v.tt === tt);
             if (!ds.length) return null;
@@ -166,9 +167,9 @@ export function ApCuaToi() {
           </ul>
           <div className="the-dau"><h2>Thêm nhanh</h2></div>
           <div className="o-nut doc">
-            <a className="nut phu-nut" href="#/noi-dung"><BieuTuong ten="noiDung" /> Viết bài về hoạt động ấp</a>
+            <a className="nut phu-nut" href="#/noi-dung"><BieuTuong ten="noiDung" /> Viết bài về hoạt động {TG.coSo}</a>
             <a className="nut phu-nut" href="#/diem"><BieuTuong ten="diem" /> Đề xuất điểm lên bản đồ</a>
-            <a className="nut phu-nut" href="#/san-pham"><BieuTuong ten="sanPham" /> Đề xuất sản phẩm của ấp</a>
+            <a className="nut phu-nut" href="#/san-pham"><BieuTuong ten="sanPham" /> Đề xuất sản phẩm của {TG.coSo}</a>
           </div>
         </div>
       </div>

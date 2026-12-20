@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { canVaiTro, coVaiTro, type NguoiDung, type VaiTro } from '../auth.js';
+import type { Csdl } from '../csdl.js';
 import { LoiApi } from '../loi.js';
 import { TRANG_THAI, idParams, lyDoDauVao } from './schema.js';
 
@@ -14,7 +15,7 @@ export const VAI_TRO_SOAN = ['quan_tri_xa', 'duyet_noi_dung', 'can_bo_ap'] as co
 export const laNguoiDuyet = (nd: NguoiDung) => coVaiTro(nd, 'quan_tri_xa', 'duyet_noi_dung');
 export const nguoi = (req: FastifyRequest) => req.nguoiDung as NguoiDungPhamVi;
 
-export async function giaoDich<T>(pool: pg.Pool, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
+export async function giaoDich<T>(pool: { connect(): Promise<pg.PoolClient> }, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
   const c = await pool.connect();
   try {
     await c.query('BEGIN');
@@ -80,7 +81,7 @@ const CHUYEN = [
 export function dangKyTaiNguyen(app: FastifyInstance, t: TaiNguyen) {
   const bao = { security: [{ oidc: [] }] };
   const doiTuong = (id: number) => `${t.bang}:${id}`;
-  const docMot = async (c: pg.Pool | pg.PoolClient, id: number) =>
+  const docMot = async (c: { query: Csdl['query'] }, id: number) =>
     (await c.query(`SELECT ${t.chon} ${t.tu} WHERE x.id = $1`, [id])).rows[0];
   const layKhoa = async (c: pg.PoolClient, id: number): Promise<Dong> => {
     const { rows } = await c.query<Dong>(`SELECT * FROM ${t.bang} WHERE id = $1 FOR UPDATE`, [id]);
@@ -120,8 +121,8 @@ export function dangKyTaiNguyen(app: FastifyInstance, t: TaiNguyen) {
     if (q) them(`${t.timTheo} ILIKE ?`, `%${String(q).replace(/[\\%_]/g, '\\$&')}%`);
     for (const [k, v] of Object.entries(t.locThem ?? {})) if (req.query[k] !== undefined) them(v.sql, req.query[k]);
     const where = dk.join(' AND ');
-    const tong = Number((await app.pool.query(`SELECT count(*) ${t.tu} WHERE ${where}`, ts)).rows[0].count);
-    const muc = (await app.pool.query(
+    const tong = Number((await req.db.query(`SELECT count(*) ${t.tu} WHERE ${where}`, ts)).rows[0].count);
+    const muc = (await req.db.query(
       `SELECT ${t.chon} ${t.tu} WHERE ${where} ORDER BY x.ngay_sua DESC, x.id DESC LIMIT $${ts.length + 1} OFFSET $${ts.length + 2}`,
       [...ts, so_luong, (trang - 1) * so_luong])).rows;
     return { tong, muc };
@@ -132,7 +133,7 @@ export function dangKyTaiNguyen(app: FastifyInstance, t: TaiNguyen) {
   }, async (req) => {
     const nd = nguoi(req);
     canVaiTro(nd, ...VAI_TRO_SOAN);
-    const row = await docMot(app.pool, req.params.id);
+    const row = await docMot(req.db, req.params.id);
     if (!row) throw new LoiApi(404, 'khong_tim_thay', `Không tìm thấy ${t.ten}`);
     kiemPhamVi(nd, row.ap_id, t.ten);
     return row;
@@ -148,7 +149,7 @@ export function dangKyTaiNguyen(app: FastifyInstance, t: TaiNguyen) {
     kiemPhamVi(nd, b.ap_id as number | null, t.ten);
     chuanHoa(b);
     t.kiemTra?.(b);
-    const row = await giaoDich(app.pool, async (c) => {
+    const row = await giaoDich(req.db, async (c) => {
       await t.kiemGhi?.(c, nd, b);
       const cot = [...t.cotGhi, 'nguoi_gui'];
       const { rows } = await c.query<{ id: number }>(
@@ -171,7 +172,7 @@ export function dangKyTaiNguyen(app: FastifyInstance, t: TaiNguyen) {
     const b = { ...req.body };
     chuanHoa(b);
     t.kiemTra?.(b);
-    return giaoDich(app.pool, async (c) => {
+    return giaoDich(req.db, async (c) => {
       const cu = await layKhoa(c, req.params.id);
       kiemPhamVi(nd, cu.ap_id, t.ten);
       if (!laNguoiDuyet(nd)) b.ap_id = cu.ap_id;
@@ -201,7 +202,7 @@ export function dangKyTaiNguyen(app: FastifyInstance, t: TaiNguyen) {
   }, async (req, reply) => {
     const nd = nguoi(req);
     canVaiTro(nd, ...VAI_TRO_SOAN);
-    await giaoDich(app.pool, async (c) => {
+    await giaoDich(req.db, async (c) => {
       const cu = await layKhoa(c, req.params.id);
       kiemPhamVi(nd, cu.ap_id, t.ten);
       if (cu.trang_thai !== 'nhap') throw new LoiApi(409, 'sai_trang_thai', 'Chỉ xóa được bản nháp; dữ liệu đã gửi thì dùng Gỡ');
@@ -226,7 +227,7 @@ export function dangKyTaiNguyen(app: FastifyInstance, t: TaiNguyen) {
       if (cd.canLyDo && (req.body?.ly_do ?? '').trim().length < 5) {
         throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Lý do cần tối thiểu 5 ký tự');
       }
-      return giaoDich(app.pool, async (c) => {
+      return giaoDich(req.db, async (c) => {
         const cu = await layKhoa(c, req.params.id);
         kiemPhamVi(nd, cu.ap_id, t.ten);
         if (!(cd.tu as readonly TrangThai[]).includes(cu.trang_thai)) {

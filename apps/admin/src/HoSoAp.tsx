@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { TG } from './CauHinhContext';
 import { useUngDung } from './ApContext';
 import { NutBieuMau, O, useBieuMau } from './BieuMau';
 import { BieuTuong } from './BieuTuong';
@@ -12,7 +13,7 @@ export function DanhMucAp() {
   if (!ds) return <DangTai />;
   return (
     <section aria-labelledby="tieu-de-trang">
-      <DauTrang tieuDe="Hồ sơ các ấp" moTa="Giới thiệu, số hộ, số dân, vị trí Nhà văn hóa của từng ấp; hiển thị trên trang chủ màn hình ấp." />
+      <DauTrang tieuDe={`Hồ sơ các ${TG.coSo}`} moTa={`Giới thiệu, số hộ, số dân, vị trí Nhà văn hóa của từng ${TG.coSo}; hiển thị trên trang chủ màn hình ${TG.coSo}.`} />
       <ul className="luoi-ap">
         {ds.map((a) => (
           <li key={a.id}><a className="the the-ap" href={`#/ap/${a.id}`}><BieuTuong ten="ap" co={22} /><span><strong>{a.ten}</strong><span className="phu nho-chu">Mã: {a.ma}</span></span></a></li>
@@ -34,11 +35,11 @@ export function HoSoMotAp({ id }: { id: number }) {
   if (!hs) return <DangTai />;
   return (
     <section aria-labelledby="tieu-de-trang">
-      <DauTrang tieuDe={hs.ten} moTa={`Mã ấp: ${hs.ma}`}>
+      <DauTrang tieuDe={hs.ten} moTa={`Mã ${TG.coSo}: ${hs.ma}`}>
         {choSua && !sua && <button type="button" className="nut chinh" onClick={() => setSua(true)}><BieuTuong ten="sua" /> Sửa hồ sơ</button>}
       </DauTrang>
       <ThongBao tb={tb} />
-      {sua ? <SuaHoSo hs={hs} onXong={(m) => { setHs(m); setSua(false); setTb('Đã lưu hồ sơ ấp.'); }} onHuy={() => setSua(false)} /> : (
+      {sua ? <SuaHoSo hs={hs} onXong={(m) => { setHs(m); setSua(false); setTb(`Đã lưu hồ sơ ${TG.coSo}.`); }} onHuy={() => setSua(false)} /> : (
         <div className="hai-cot-lon">
           <div className="the">
             {hs.anh_bia && <img src={hs.anh_bia} alt={`Ảnh minh họa ${hs.ten}`} className="anh-bia" />}
@@ -50,7 +51,7 @@ export function HoSoMotAp({ id }: { id: number }) {
             <dl className="ds-thong-tin">
               <dt>Số hộ</dt><dd>{so(hs.so_ho)}</dd>
               <dt>Số nhân khẩu</dt><dd>{so(hs.so_dan)}</dd>
-              <dt>Nhà văn hóa ấp</dt><dd>{hs.dia_chi_nvh || '—'}</dd>
+              <dt>Nhà văn hóa {TG.coSo}</dt><dd>{hs.dia_chi_nvh || '—'}</dd>
               <dt>Tọa độ</dt><dd>{hs.vi_do != null ? <a href={`https://www.openstreetmap.org/?mlat=${hs.vi_do}&mlon=${hs.kinh_do}#map=16/${hs.vi_do}/${hs.kinh_do}`} target="_blank" rel="noopener noreferrer">{hs.vi_do}, {hs.kinh_do}<span className="an"> (mở thẻ mới)</span></a> : 'Chưa có'}</dd>
             </dl>
           </div>
@@ -74,7 +75,7 @@ function SuaHoSo({ hs, onXong, onHuy }: { hs: HoSoAp; onXong: (h: HoSoAp) => voi
   function gui(e: React.FormEvent) {
     e.preventDefault();
     const l: Record<string, string> = {};
-    if (ten.trim().length < 2) l.ten = 'Nhập tên ấp.';
+    if (ten.trim().length < 2) l.ten = `Nhập tên ${TG.coSo}.`;
     for (const [k, v] of [['soHo', soHo], ['soDan', soDan]] as const) { const n = soNguyen(v); if (n !== null && !(Number.isInteger(n) && n >= 0)) l[k] = 'Nhập số nguyên không âm.'; }
     if ((vi === '') !== (kinh === '')) l.vi = 'Nhập đủ cả vĩ độ và kinh độ, hoặc để trống cả hai.';
     if (!kiem(l)) return;
@@ -86,13 +87,13 @@ function SuaHoSo({ hs, onXong, onHuy }: { hs: HoSoAp; onXong: (h: HoSoAp) => voi
   return (
     <form className="the bieu-mau" onSubmit={gui} noValidate>
       {loi.chung && <p role="alert" className="bao-loi">{loi.chung}</p>}
-      <O id="ten" nhan="Tên ấp" batBuoc baoLoi={baoLoi('ten')}><input id="bm-ten" value={ten} onChange={(e) => setTen(e.target.value)} {...aria('ten')} /></O>
-      <O id="gt" nhan="Giới thiệu ấp" goiY="Lịch sử, nét đặc trưng, thành tích; mỗi đoạn một dòng."><textarea id="bm-gt" rows={8} value={gt} onChange={(e) => setGt(e.target.value)} /></O>
+      <O id="ten" nhan={`Tên ${TG.coSo}`} batBuoc baoLoi={baoLoi('ten')}><input id="bm-ten" value={ten} onChange={(e) => setTen(e.target.value)} {...aria('ten')} /></O>
+      <O id="gt" nhan={`Giới thiệu ${TG.coSo}`} goiY="Lịch sử, nét đặc trưng, thành tích; mỗi đoạn một dòng."><textarea id="bm-gt" rows={8} value={gt} onChange={(e) => setGt(e.target.value)} /></O>
       <div className="hai-cot">
         <O id="soHo" nhan="Số hộ" baoLoi={baoLoi('soHo')}><input id="bm-soHo" inputMode="numeric" value={soHo} onChange={(e) => setSoHo(e.target.value)} {...aria('soHo')} /></O>
         <O id="soDan" nhan="Số nhân khẩu" baoLoi={baoLoi('soDan')}><input id="bm-soDan" inputMode="numeric" value={soDan} onChange={(e) => setSoDan(e.target.value)} {...aria('soDan')} /></O>
       </div>
-      <O id="dc" nhan="Địa chỉ Nhà văn hóa ấp"><input id="bm-dc" value={dc} onChange={(e) => setDc(e.target.value)} /></O>
+      <O id="dc" nhan={`Địa chỉ Nhà văn hóa ${TG.coSo}`}><input id="bm-dc" value={dc} onChange={(e) => setDc(e.target.value)} /></O>
       <div className="hai-cot">
         <O id="vi" nhan="Vĩ độ Nhà văn hóa" baoLoi={baoLoi('vi')}><input id="bm-vi" inputMode="decimal" value={vi} onChange={(e) => setVi(e.target.value)} {...aria('vi')} /></O>
         <O id="kinh" nhan="Kinh độ Nhà văn hóa"><input id="bm-kinh" inputMode="decimal" value={kinh} onChange={(e) => setKinh(e.target.value)} /></O>
