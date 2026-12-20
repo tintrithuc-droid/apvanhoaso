@@ -55,7 +55,7 @@ Chế độ Device Owner chỉ đặt được trên máy **vừa khôi phục c
    adb shell dpm set-device-owner vn.trithuc.apvhs.manhinh/.QuanTriThietBi
    ```
 4. Mở ứng dụng. Màn hình Cài đặt hiện ra lần đầu:
-   - nhập tên miền của xã (ví dụ `chauthanh.apvanhoaso.trithucsoft.vn`);
+   - nhập tên miền của xã (ví dụ `chau-thanh.apvanhoaso.trithucsoft.vn`);
    - bấm *Kiểm tra kết nối*: phải hiện đúng tên xã;
    - đặt mã PIN kỹ thuật viên (4–8 chữ số);
    - bấm *Lưu và mở màn hình*.

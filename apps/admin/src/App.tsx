@@ -167,7 +167,8 @@ export function App() {
   const hienTai = tuyen || macDinh;
   const goc = hienTai.split('/')[0];
   const capXa = laNguoiDuyet(toi);
-  const phamVi = capXa ? `Cấp ${tg.capTren}` : toi.ap_ten ? `Cấp ${tg.coSo} · ${toi.ap_ten}` : `Cấp ${tg.coSo}`;
+  // Kỹ thuật viên, chủ thể OCOP không gắn ấp làm việc ở phạm vi xã.
+  const phamVi = capXa ? `Cấp ${tg.capTren}` : toi.ap_ten ? `Cấp ${tg.coSo} · ${toi.ap_ten}` : toi.vai_tro.includes('can_bo_ap') ? `Cấp ${tg.coSo}` : `Cấp ${tg.capTren}`;
   const vaiTro = toi.vai_tro.map((v) => TEN_VAI_TRO[v]).filter(Boolean).join(', ');
   const trang = menu.length ? NoiDungTrang({ tuyen: hienTai, toi }) : null;
 

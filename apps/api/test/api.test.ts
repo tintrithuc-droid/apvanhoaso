@@ -82,6 +82,11 @@ describe('quy trình nội dung', () => {
     const ds = await goi('GET', '/api/v1/quan-tri/noi-dung', tk.apHai);
     expect(ds.body.tong).toBe(0);
   });
+  it('danh sách quản trị trả tên ấp để hiện cột phạm vi', async () => {
+    const ds = await goi('GET', '/api/v1/quan-tri/noi-dung', tk.apMot);
+    const muc = ds.body.muc.find((m: { id: number }) => m.id === id);
+    expect(muc.ap_ten).toBeTruthy();
+  });
   it('cán bộ ấp không tạo được nội dung cho ấp khác', async () => {
     const ds = await goi('GET', '/api/v1/ap');
     const apHai = ds.body.find((a: { ma: string }) => a.ma === 'ap-hai').id;

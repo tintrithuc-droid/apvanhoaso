@@ -24,6 +24,7 @@ export const noiDungCongKhaiSchema = {
     tom_tat: { type: 'string' },
     than_bai: { type: 'string' },
     ap_ma: { type: ['string', 'null'] },
+    ap_ten: { type: ['string', 'null'] },
     ngay_duyet: ngay,
     ngon_ngu: { type: 'string' },
     ai_ho_tro: { type: 'boolean' },
