@@ -117,6 +117,11 @@ export function taoBoNhanDien(pool: pg.Pool, ch: CauHinhDonVi, tuyChon: { thoiGi
         // kể cả khi danh sách nạp sẵn đang cũ.
         const ten = h.replace(/^\[|\]$/g, '');
         if (!ch.donViMacDinh || (goc && h !== goc && h !== 'localhost' && !isIP(ten))) return { cheDo: 'khong_ro' };
+        if (!goc) {
+          // Máy phát triển (không có tên miền gốc): tên miền riêng vừa thêm mà danh sách còn cũ vẫn vào đúng đơn vị.
+          const rieng = await nhanDien(pool, {}, h);
+          if (rieng.cheDo === 'don_vi') { ghi(h, rieng, g); return rieng; }
+        }
         const khoaMd = '\u0000mac-dinh';
         const md = boNho.get(khoaMd);
         if (md && md.het > Date.now()) return md.kq;

@@ -24,7 +24,8 @@ Cổng nhà sản xuất (Superadmin) ở `quantri.apvanhoaso.trithucsoft.vn`, �
 - API nhớ kết quả nhận diện tên miền và danh sách mã, tên miền riêng 10 giây trong từng tiến trình.
   Thay đổi qua cổng nhà sản xuất có hiệu lực ngay ở tiến trình xử lý nó; ở tiến trình API khác, hoặc khi sửa
   thẳng bằng SQL, đơn vị mới, tên miền mới, việc tạm dừng có hiệu lực chậm tối đa 10 giây (trong lúc đó tên miền
-  mới trả 404, không bao giờ bị phục vụ như đơn vị khác).
+  mới trả 404, không bị phục vụ như đơn vị mặc định). Tên miền riêng chuyển từ đơn vị này sang đơn vị khác
+  có thể còn vào đơn vị cũ tối đa 10 giây ở tiến trình khác; nên gỡ khỏi đơn vị cũ, chờ 10 giây rồi mới gắn cho đơn vị mới.
 
 ## 2. Hai tài khoản CSDL
 RLS bị bỏ qua với superuser và tài khoản có BYPASSRLS, nên API **từ chối khởi động** nếu dùng loại đó.
