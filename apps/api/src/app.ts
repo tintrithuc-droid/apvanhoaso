@@ -137,8 +137,12 @@ export async function taoUngDung(tc: TuyChonUngDung): Promise<FastifyInstance> {
     if (!laDiaChiNoiBo(req.socket.remoteAddress ?? '') || req.headers['x-forwarded-for']) {
       return reply.status(404).send({ loi: 'khong_tim_thay', thong_bao: 'Không tìm thấy' });
     }
-    // Không dùng đơn vị mặc định ở đây: chỉ cấp chứng chỉ cho tên miền thật sự thuộc một đơn vị.
-    const kq = await nhanDien(tc.pool, { tenMienGoc: tc.donVi?.tenMienGoc }, req.query.domain);
+    // Không dùng đơn vị mặc định cho tên miền lạ: chỉ cấp chứng chỉ cho tên miền thật sự thuộc một đơn vị.
+    // Riêng tên miền gốc được cấp khi có đơn vị mặc định (địa chỉ cũ của cài đặt một đơn vị, xem README mục 4).
+    const goc = tc.donVi?.tenMienGoc?.toLowerCase();
+    const mien = req.query.domain.toLowerCase().replace(/\.$/, '');
+    if (goc && mien === goc && tc.donVi?.donViMacDinh) return { dong_y: true };
+    const kq = await nhanDien(tc.pool, { tenMienGoc: tc.donVi?.tenMienGoc }, mien);
     return kq.cheDo === 'khong_ro' ? reply.status(404).send({ loi: 'khong_tim_thay' }) : { dong_y: true };
   });
 

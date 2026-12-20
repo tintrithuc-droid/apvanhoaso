@@ -57,6 +57,11 @@ describe('nhận đơn vị theo tên miền', () => {
     // Qua proxy (có X-Forwarded-For) tức là từ ngoài: không trả lời.
     const ngoai = await mt.app.inject({ method: 'GET', url: `/api/v1/kiem-ten-mien?domain=${CT}`, headers: { host: CT, 'x-forwarded-for': '1.2.3.4' } });
     expect(ngoai.statusCode).toBe(404);
+    // Caddy trên máy chủ, API trong Docker: kết nối đến từ cổng mạng Docker.
+    const docker = await mt.app.inject({ method: 'GET', url: `/api/v1/kiem-ten-mien?domain=${CT}`, remoteAddress: '172.18.0.1' });
+    expect(docker.statusCode).toBe(200);
+    const congCong = await mt.app.inject({ method: 'GET', url: `/api/v1/kiem-ten-mien?domain=${CT}`, remoteAddress: '203.0.113.9' });
+    expect(congCong.statusCode).toBe(404);
   });
 });
 

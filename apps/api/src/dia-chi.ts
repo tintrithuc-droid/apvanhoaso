@@ -1,6 +1,7 @@
 import { BlockList, isIPv4, isIPv6 } from 'node:net';
 
-// Loopback và dải riêng (RFC 1918, IPv6 unique-local fc00::/7, link-local), trùng với 'loopback,uniquelocal' của trustProxy.
+// Loopback, dải riêng RFC 1918, IPv6 unique-local fc00::/7 và link-local fe80::/10.
+// Mọi container cùng mạng Docker đều thuộc các dải này; tuyến dùng nó chỉ lộ việc một tên miền có thuộc đơn vị nào không.
 const noiBo = new BlockList();
 noiBo.addSubnet('127.0.0.0', 8, 'ipv4');
 noiBo.addSubnet('10.0.0.0', 8, 'ipv4');

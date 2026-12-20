@@ -10,9 +10,12 @@ function poolGia(donVi: { ma: string; ten_mien_rieng: string[]; trang_thai?: str
   let cho: (() => void) | null = null;
   const pool = {
     giu: false,
+    giuDs: false,
     async query(sql: string, ts: unknown[] = []) {
       if (sql.includes('ds_ten_nhan_dien')) {
         goi.push('ds');
+        const anh = donVi.map((d) => ({ ma: d.ma, ten_mien_rieng: [...d.ten_mien_rieng] }));
+        if (pool.giuDs) { await new Promise<void>((r) => { cho = r; }); return { rows: anh }; }
         return { rows: donVi.map((d) => ({ ma: d.ma, ten_mien_rieng: d.ten_mien_rieng })) };
       }
       goi.push(`dv:${String(ts[0] ?? ts[1])}`);
@@ -22,7 +25,7 @@ function poolGia(donVi: { ma: string; ten_mien_rieng: string[]; trang_thai?: str
       return { rows: d ? [{ id: 1, ...d, trang_thai: d.trang_thai ?? 'dang_dung' }] : [] };
     },
   };
-  return { pool: pool as unknown as pg.Pool & { giu: boolean }, goi, tha: () => cho?.() };
+  return { pool: pool as unknown as pg.Pool & { giu: boolean; giuDs: boolean }, goi, tha: () => cho?.() };
 }
 
 describe('địa chỉ nội bộ được hỏi kiểm tra tên miền', () => {
@@ -52,12 +55,13 @@ describe('bộ nhận diện đơn vị theo tên miền', () => {
     expect(g.goi).toEqual(['ds', 'dv:chau-thanh', 'dv:vanhoa.chauthanh.vn']);
   });
 
-  it('đơn vị mặc định: mọi tên miền lạ dùng chung một mục nhớ', async () => {
+  it('đơn vị mặc định: chỉ tên miền gốc, localhost, địa chỉ IP; tra theo mã, dùng chung một mục nhớ', async () => {
     const g = poolGia([{ ma: 'chau-thanh', ten_mien_rieng: [] }]);
     const bo = taoBoNhanDien(g.pool, { tenMienGoc: GOC, donViMacDinh: 'chau-thanh' });
-    for (const h of ['localhost', '10.0.0.5', 'a.b.c']) expect((await bo.nhanDien(h)).cheDo).toBe('don_vi');
-    expect(g.goi.filter((x) => x.startsWith('dv:')).length).toBe(2); // một lần theo tên miền, một lần theo mã mặc định
-    expect((await bo.nhanDien(`khong-co.${GOC}`)).cheDo).toBe('khong_ro');
+    for (const h of [GOC, 'localhost', '10.0.0.5', '[::1]']) expect((await bo.nhanDien(h)).cheDo, h).toBe('don_vi');
+    expect(g.goi.filter((x) => x.startsWith('dv:'))).toEqual(['dv:chau-thanh']);
+    for (const h of ['a.b.c', 'vi-du.com', `khong-co.${GOC}`]) expect((await bo.nhanDien(h)).cheDo, h).toBe('khong_ro');
+    expect(g.goi.filter((x) => x.startsWith('dv:'))).toEqual(['dv:chau-thanh']);
   });
 
   it('đầy thì bỏ mục cũ nhất, giữ các mục còn lại', async () => {
@@ -86,5 +90,43 @@ describe('bộ nhận diện đơn vị theo tên miền', () => {
     g.goi.length = 0;
     await bo.nhanDien(`chau-thanh.${GOC}`);
     expect(g.goi).toEqual(['ds', 'dv:chau-thanh']);
+  });
+
+  it('danh sách nạp sẵn cũ: tên miền mới chưa nhận, đơn vị mặc định không bị ghi thành đơn vị khác', async () => {
+    const dv = [{ ma: 'chau-thanh', ten_mien_rieng: [] as string[] }, { ma: 'tan-phu', ten_mien_rieng: [] as string[] }];
+    const g = poolGia(dv);
+    const bo = taoBoNhanDien(g.pool, { tenMienGoc: GOC, donViMacDinh: 'chau-thanh' });
+    await bo.nhanDien('localhost');
+    dv[1]!.ten_mien_rieng.push('vanhoa.tanphu.vn'); // thêm ngoài API, danh sách còn cũ
+    // Danh sách cũ: tên miền mới chưa được nhận (không bao giờ bị phục vụ như đơn vị mặc định).
+    expect((await bo.nhanDien('vanhoa.tanphu.vn')).cheDo).toBe('khong_ro');
+    for (const h of ['localhost', GOC]) {
+      const kq = await bo.nhanDien(h);
+      expect(kq.cheDo === 'don_vi' && kq.donVi.ma, h).toBe('chau-thanh');
+    }
+    bo.xoa();
+    const moi = await bo.nhanDien('vanhoa.tanphu.vn');
+    expect(moi.cheDo === 'don_vi' && moi.donVi.ma).toBe('tan-phu');
+    for (const h of ['localhost', GOC, '127.0.0.1']) {
+      const kq = await bo.nhanDien(h);
+      expect(kq.cheDo === 'don_vi' && kq.donVi.ma, h).toBe('chau-thanh');
+    }
+  });
+
+  it('lượt nạp danh sách đang chạy khi xóa không được dùng lại', async () => {
+    const dv = [{ ma: 'chau-thanh', ten_mien_rieng: [] as string[] }];
+    const g = poolGia(dv);
+    const bo = taoBoNhanDien(g.pool, { tenMienGoc: GOC });
+    g.pool.giuDs = true;
+    const cu = bo.nhanDien(`chau-thanh.${GOC}`);
+    await new Promise((r) => setTimeout(r, 5));
+    dv.push({ ma: 'tan-phu', ten_mien_rieng: [] });
+    bo.xoa();
+    g.pool.giuDs = false;
+    const moi = await bo.nhanDien(`tan-phu.${GOC}`);
+    expect(moi.cheDo).toBe('don_vi');
+    g.tha();
+    await cu;
+    expect(g.goi.filter((x) => x === 'ds').length).toBe(2);
   });
 });

@@ -19,8 +19,12 @@ Cổng nhà sản xuất (Superadmin) ở `quantri.apvanhoaso.trithucsoft.vn`, �
   curl -s -o /dev/null -w '%{http_code}\n' 'https://chau-thanh.apvanhoaso.trithucsoft.vn/api/v1/kiem-ten-mien?domain=x'              # 404 (từ ngoài)
   ```
   Nếu dòng đầu ra 404, API không nhận Caddy là nội bộ (xem `docker network inspect`), chứng chỉ sẽ không được cấp.
-- API nhớ kết quả nhận diện tên miền 10 giây trong từng tiến trình. Chạy nhiều tiến trình API thì việc tạm dừng
-  hoặc đổi tên miền có hiệu lực ở tiến trình khác chậm tối đa 10 giây.
+- Tên miền gốc `apvanhoaso.trithucsoft.vn` chỉ được cấp chứng chỉ khi đặt `DON_VI_MAC_DINH` (mục 4).
+  Đơn vị mặc định chỉ áp dụng cho tên miền gốc, `localhost` và địa chỉ IP; tên miền lạ khác trả 404.
+- API nhớ kết quả nhận diện tên miền và danh sách mã, tên miền riêng 10 giây trong từng tiến trình.
+  Thay đổi qua cổng nhà sản xuất có hiệu lực ngay ở tiến trình xử lý nó; ở tiến trình API khác, hoặc khi sửa
+  thẳng bằng SQL, đơn vị mới, tên miền mới, việc tạm dừng có hiệu lực chậm tối đa 10 giây (trong lúc đó tên miền
+  mới trả 404, không bao giờ bị phục vụ như đơn vị khác).
 
 ## 2. Hai tài khoản CSDL
 RLS bị bỏ qua với superuser và tài khoản có BYPASSRLS, nên API **từ chối khởi động** nếu dùng loại đó.

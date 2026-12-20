@@ -1,4 +1,5 @@
 import type { FastifyRequest } from 'fastify';
+import { isIP } from 'node:net';
 import type pg from 'pg';
 import { LoiApi } from './loi.js';
 
@@ -68,21 +69,23 @@ export function taoBoNhanDien(pool: pg.Pool, ch: CauHinhDonVi, tuyChon: { thoiGi
   const boNho = new Map<string, { kq: KetQuaNhanDien; het: number }>();
   let theHe = 0;
   let ds: { ma: Set<string>; mien: Set<string>; het: number; theHe: number } | null = null;
-  let dangNap: Promise<{ ma: Set<string>; mien: Set<string> }> | null = null;
+  let dangNap: { theHe: number; p: Promise<{ ma: Set<string>; mien: Set<string> }> } | null = null;
 
   const napDanhSach = async () => {
     if (ds && ds.het > Date.now() && ds.theHe === theHe) return ds;
-    if (!dangNap) {
+    // Lượt nạp bắt đầu trước khi xóa (thế hệ cũ) không được dùng lại: có thể thiếu đơn vị, tên miền vừa thêm.
+    if (!dangNap || dangNap.theHe !== theHe) {
       const g = theHe;
-      dangNap = pool.query<{ ma: string; ten_mien_rieng: string[] | null }>('SELECT ma, ten_mien_rieng FROM ds_ten_nhan_dien()')
+      const p = pool.query<{ ma: string; ten_mien_rieng: string[] | null }>('SELECT ma, ten_mien_rieng FROM ds_ten_nhan_dien()')
         .then((r) => {
           const moi = { ma: new Set(r.rows.map((x) => x.ma)), mien: new Set(r.rows.flatMap((x) => x.ten_mien_rieng ?? []).map((x) => x.toLowerCase())) };
           if (g === theHe) ds = { ...moi, het: Date.now() + thoiGian, theHe: g };
           return moi;
         })
-        .finally(() => { dangNap = null; });
+        .finally(() => { if (dangNap?.p === p) dangNap = null; });
+      dangNap = { theHe: g, p };
     }
-    return dangNap;
+    return dangNap.p;
   };
 
   const ghi = (h: string, kq: KetQuaNhanDien, g: number) => {
@@ -104,24 +107,33 @@ export function taoBoNhanDien(pool: pg.Pool, ch: CauHinhDonVi, tuyChon: { thoiGi
       const g = theHe;
       const danhSach = await napDanhSach();
       const laDuoiGoc = !!goc && h.endsWith(`.${goc}`);
-      let khoa = h;
       if (laDuoiGoc) {
         const nhan = h.slice(0, -goc!.length - 1);
         if (nhan.includes('.') || !danhSach.ma.has(nhan)) return { cheDo: 'khong_ro' };
       } else if (!danhSach.mien.has(h)) {
-        if (!ch.donViMacDinh) return { cheDo: 'khong_ro' };
-        khoa = '\u0000mac-dinh'; // mọi tên miền lạ dùng chung một mục: đơn vị mặc định
-        const md = boNho.get(khoa);
+        // Đơn vị mặc định chỉ dành cho tên miền gốc (địa chỉ cũ của cài đặt một đơn vị), localhost, địa chỉ IP;
+        // khi không cấu hình tên miền gốc (máy phát triển) thì cho mọi tên miền. Tên miền lạ khác bị từ chối.
+        // Tra theo MÃ mặc định, không theo tên miền: mục dùng chung không thể bị ghi thành đơn vị khác
+        // kể cả khi danh sách nạp sẵn đang cũ.
+        const ten = h.replace(/^\[|\]$/g, '');
+        if (!ch.donViMacDinh || (goc && h !== goc && h !== 'localhost' && !isIP(ten))) return { cheDo: 'khong_ro' };
+        const khoaMd = '\u0000mac-dinh';
+        const md = boNho.get(khoaMd);
         if (md && md.het > Date.now()) return md.kq;
+        const r = await pool.query<DonVi>(`SELECT ${COT_DON_VI} FROM nhan_dien_don_vi($1, NULL)`, [ch.donViMacDinh]);
+        const kqMd: KetQuaNhanDien = r.rows[0] ? { cheDo: 'don_vi', donVi: r.rows[0] } : { cheDo: 'khong_ro' };
+        ghi(khoaMd, kqMd, g);
+        return kqMd;
       }
       const kq = await nhanDien(pool, ch, h);
-      ghi(khoa, kq, g);
+      ghi(h, kq, g);
       return kq;
     },
     xoa() {
       theHe += 1;
       boNho.clear();
       ds = null;
+      dangNap = null;
     },
   };
 }
