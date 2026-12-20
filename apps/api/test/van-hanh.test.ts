@@ -192,6 +192,9 @@ describe('bản đồ và OCOP', () => {
     expect(nguoiChuThe.map((n: { id: string }) => n.id).sort()).toEqual(['ct-chu-the', 'ct-chu-the-2']);
     expect((await goi(CT, 'PUT', `/api/v1/quan-tri/san-pham/${sp.id}/chu-so-huu`, tk.xa, { chu_so_huu: 'ct-ap' })).status).toBe(400);
     expect((await goi(CT, 'PUT', `/api/v1/quan-tri/san-pham/${sp.id}/chu-so-huu`, tk.xa, { chu_so_huu: 'ct-chu-the' })).status).toBe(200);
+    const spSau = await goi(CT, 'GET', `/api/v1/quan-tri/san-pham/${sp.id}`, tk.xa);
+    expect(spSau.body.chu_so_huu).toBe('ct-chu-the');
+    expect(typeof spSau.body.chu_so_huu_ten).toBe('string');
     const cuaToi = await goi(CT, 'GET', '/api/v1/quan-tri/cua-toi', tk.chuThe);
     expect(cuaToi.body.san_pham.map((x: { id: string }) => x.id)).toEqual([sp.id]);
     // Không phải của mình / sửa trường không được phép.

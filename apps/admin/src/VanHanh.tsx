@@ -790,3 +790,49 @@ export function NutQr({ kieu, id, ten }: { kieu: 'diem' | 'san-pham' | 'noi-dung
     </>
   );
 }
+
+// ======================= Giao điểm, sản phẩm cho chủ thể OCOP tự đề nghị cập nhật =======================
+export function NutChuThe({ kieu, id, ten, hienTai, onXong }: {
+  kieu: 'diem' | 'san-pham'; id: number; ten: string; hienTai: { id: string | null; ten: string | null }; onXong: () => void;
+}) {
+  const { api } = useUngDung();
+  const [mo, setMo] = useState(false);
+  const [ds, setDs] = useState<{ id: string; ho_ten: string; ap_ten: string | null }[] | null>(null);
+  const [chon, setChon] = useState(hienTai.id ?? '');
+  const [loiTai, setLoiTai] = useState('');
+  const bm = useBieuMau();
+  useEffect(() => {
+    if (!mo) return;
+    setChon(hienTai.id ?? '');
+    setDs(null); setLoiTai('');
+    api.nguoiDung('chu_the_ocop').then(setDs).catch((e) => setLoiTai((e as Error).message));
+  }, [mo, api, hienTai.id]);
+  async function luu(e: FormEvent) {
+    e.preventDefault();
+    await bm.luu(async () => { await api.ganChuThe(kieu, id, chon || null); setMo(false); onXong(); });
+  }
+  return (
+    <>
+      <button type="button" className="nut nho phu-nut" onClick={() => setMo(true)}>
+        Chủ thể{hienTai.ten ? `: ${hienTai.ten}` : ''}<span className="an"> của {ten}</span>
+      </button>
+      <HopThoai mo={mo} tieuDe={`Tài khoản chủ thể: ${ten}`} onDong={() => setMo(false)}>
+        <form onSubmit={luu} noValidate>
+          <BaoLoi loi={loiTai || bm.loi.chung || ''} />
+          <p className="phu">Chủ thể được giao có thể tự gửi đề nghị cập nhật mô tả, giờ mở cửa, giá, liên hệ, ảnh. Mọi đề nghị đều qua cán bộ duyệt trước khi hiện ra.</p>
+          {ds === null ? (!loiTai && <DangTai />) : ds.length === 0
+            ? <p className="canh-bao-chu">Chưa có tài khoản chủ thể OCOP. Nhờ kỹ thuật tạo tài khoản với vai trò “Chủ thể OCOP”, người đó đăng nhập một lần rồi mới giao được.</p>
+            : (
+              <O id="chuthe" nhan="Tài khoản chủ thể">
+                <select id="bm-chuthe" value={chon} onChange={(e) => setChon(e.target.value)}>
+                  <option value="">Chưa giao</option>
+                  {ds.map((u) => <option key={u.id} value={u.id}>{u.ho_ten}{u.ap_ten ? ` (${u.ap_ten})` : ''}</option>)}
+                </select>
+              </O>
+            )}
+          <NutBieuMau dangLuu={bm.dangLuu} onHuy={() => setMo(false)} nhan="Lưu" />
+        </form>
+      </HopThoai>
+    </>
+  );
+}

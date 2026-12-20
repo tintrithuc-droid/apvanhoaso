@@ -184,7 +184,8 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
   dangKyTaiNguyen(app, {
     duong: 'diem', bang: 'diem', ten: 'điểm trên bản đồ',
     chon: `x.id, x.loai, x.ten, x.mo_ta, x.ap_id, a.ma AS ap_ma, a.ten AS ap_ten, x.dia_chi, x.vi_do::float8 AS vi_do,
-      x.kinh_do::float8 AS kinh_do, x.gio_mo_cua, x.lien_he, x.cong_khai_lien_he, x.anh_bia, x.nguon, x.du_lieu_mau, ${QUY_TRINH}`,
+      x.kinh_do::float8 AS kinh_do, x.gio_mo_cua, x.lien_he, x.cong_khai_lien_he, x.anh_bia, x.nguon, x.du_lieu_mau,
+      x.chu_so_huu, (SELECT ho_ten FROM nguoi_dung WHERE id = x.chu_so_huu) AS chu_so_huu_ten, ${QUY_TRINH}`,
     tu: `FROM diem x ${NGUOI_GUI}`,
     cotGhi: ['loai', 'ten', 'mo_ta', 'ap_id', 'dia_chi', 'vi_do', 'kinh_do', 'gio_mo_cua', 'lien_he', 'cong_khai_lien_he', 'anh_bia', 'nguon'],
     timTheo: 'x.ten',
@@ -195,7 +196,8 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
   dangKyTaiNguyen(app, {
     duong: 'san-pham', bang: 'san_pham', ten: 'sản phẩm',
     chon: `x.id, x.ten, x.chu_the, x.ap_id, a.ma AS ap_ma, a.ten AS ap_ten, x.diem_id, d.ten AS diem_ten, x.hang_sao,
-      x.nam_cong_nhan, x.mua_vu, x.mo_ta, x.gia_tham_khao, x.lien_he, x.cong_khai_lien_he, x.anh_bia, x.nguon, x.du_lieu_mau, ${QUY_TRINH}`,
+      x.nam_cong_nhan, x.mua_vu, x.mo_ta, x.gia_tham_khao, x.lien_he, x.cong_khai_lien_he, x.anh_bia, x.nguon, x.du_lieu_mau,
+      x.chu_so_huu, (SELECT ho_ten FROM nguoi_dung WHERE id = x.chu_so_huu) AS chu_so_huu_ten, ${QUY_TRINH}`,
     tu: `FROM san_pham x ${NGUOI_GUI} LEFT JOIN diem d ON d.id = x.diem_id`,
     cotGhi: ['ten', 'chu_the', 'ap_id', 'diem_id', 'hang_sao', 'nam_cong_nhan', 'mua_vu', 'mo_ta', 'gia_tham_khao', 'lien_he', 'cong_khai_lien_he', 'anh_bia', 'nguon'],
     timTheo: 'x.ten',

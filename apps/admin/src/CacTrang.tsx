@@ -7,9 +7,20 @@ import { HopThoai } from './HopThoai';
 import { SoanSach } from './SoanSach';
 import { Sao } from './ThanhPhan';
 import { TrangQuyTrinh } from './TrangQuyTrinh';
+import { NutChuThe, NutQr } from './VanHanh';
 import { TEN_LOAI, TEN_LOAI_DIEM, type Diem, type NoiDung, type SanPham } from './kieu';
 
 const phamVi = (d: { ap_ten?: string | null }) => d.ap_ten ?? `Toàn ${TG.capTren}`;
+
+/** Mã QR (chỉ khi đã đăng) và giao cho chủ thể OCOP (quản trị xã). */
+function thaoTacBanDo(kieu: 'diem' | 'san-pham', laQuanTri: boolean) {
+  return (d: Diem | SanPham, taiLai: () => void) => (
+    <>
+      {d.trang_thai === 'da_duyet' && <NutQr kieu={kieu} id={d.id} ten={d.ten} />}
+      {laQuanTri && <NutChuThe kieu={kieu} id={d.id} ten={d.ten} hienTai={{ id: d.chu_so_huu ?? null, ten: d.chu_so_huu_ten ?? null }} onXong={taiLai} />}
+    </>
+  );
+}
 
 export function TrangNoiDung() {
   const { api } = useUngDung();
@@ -57,7 +68,7 @@ export function TrangSachDienTu() {
 }
 
 export function TrangDiem() {
-  const { api } = useUngDung();
+  const { api, toi } = useUngDung();
   return (
     <TrangQuyTrinh<Diem>
       tieuDe="Điểm trên bản đồ" moTa={`Di tích, điểm văn hóa, du lịch, cơ sở sản xuất của các ${TG.coSo}; mỗi điểm có tọa độ để hiện trên bản đồ số.`}
@@ -71,13 +82,14 @@ export function TrangDiem() {
           <a href={`https://www.openstreetmap.org/?mlat=${d.vi_do}&mlon=${d.kinh_do}#map=17/${d.vi_do}/${d.kinh_do}`} target="_blank" rel="noopener noreferrer" className="nho-chu">
             {d.vi_do.toFixed(4)}, {d.kinh_do.toFixed(4)}<span className="an"> (mở bản đồ trong thẻ mới)</span></a>) },
       ]}
+      thaoTacThem={thaoTacBanDo('diem', toi.vai_tro.includes('quan_tri_xa'))}
       bieuMau={(cu, xong, huy) => <BieuMauDiem cu={cu} onXong={xong} onHuy={huy} />}
     />
   );
 }
 
 export function TrangSanPham() {
-  const { api } = useUngDung();
+  const { api, toi } = useUngDung();
   return (
     <TrangQuyTrinh<SanPham>
       tieuDe="Sản phẩm OCOP, đặc trưng" moTa={`Sản phẩm OCOP có hạng sao và sản phẩm đặc trưng của các ${TG.coSo}, gắn với nơi sản xuất trên bản đồ.`}
@@ -89,6 +101,7 @@ export function TrangSanPham() {
         { tieuDe: 'OCOP', hien: (d) => <Sao n={d.hang_sao} /> },
         { tieuDe: TG.CoSo, hien: phamVi },
       ]}
+      thaoTacThem={thaoTacBanDo('san-pham', toi.vai_tro.includes('quan_tri_xa'))}
       bieuMau={(cu, xong, huy) => <BieuMauSanPham cu={cu} onXong={xong} onHuy={huy} />}
     />
   );

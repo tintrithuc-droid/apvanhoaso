@@ -28,11 +28,13 @@ export interface NoiDungVao {
 export interface Diem extends QuyTrinh {
   loai: LoaiDiem; ten: string; mo_ta: string; dia_chi: string; vi_do: number; kinh_do: number;
   gio_mo_cua: string; lien_he: string; cong_khai_lien_he: boolean;
+  chu_so_huu?: string | null; chu_so_huu_ten?: string | null;
 }
 export type DiemVao = Pick<Diem, 'loai' | 'ten' | 'mo_ta' | 'ap_id' | 'dia_chi' | 'vi_do' | 'kinh_do' | 'gio_mo_cua' | 'lien_he' | 'cong_khai_lien_he' | 'anh_bia' | 'nguon'>;
 export interface SanPham extends QuyTrinh {
   ten: string; chu_the: string; diem_id: number | null; diem_ten: string | null; hang_sao: number | null; nam_cong_nhan: number | null;
   mua_vu: string; mo_ta: string; gia_tham_khao: string; lien_he: string; cong_khai_lien_he: boolean;
+  chu_so_huu?: string | null; chu_so_huu_ten?: string | null;
 }
 export type SanPhamVao = Pick<SanPham, 'ten' | 'chu_the' | 'ap_id' | 'diem_id' | 'hang_sao' | 'nam_cong_nhan' | 'mua_vu' | 'mo_ta' | 'gia_tham_khao' | 'lien_he' | 'cong_khai_lien_he' | 'anh_bia' | 'nguon'>;
 export interface TrangSach { so_trang?: number; tieu_de: string; noi_dung: string; anh: string | null; chu_thich: string }
