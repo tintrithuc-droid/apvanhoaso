@@ -29,6 +29,17 @@ export interface DongNhatKyNsx {
   id: number; thoi_diem: string; nguoi_ten: string; hanh_dong: string; don_vi_ma: string | null; don_vi_ten: string | null;
   truoc: Record<string, unknown> | null; sau: Record<string, unknown> | null;
 }
+export type KieuMuc = 'noi_dung' | 'diem' | 'san_pham';
+export interface MucNoiDungNsx {
+  kieu: KieuMuc; id: number; loai: string; tieu_de: string; tom_tat: string; trang_thai: string; ngay_sua: string;
+  ngay_duyet: string | null; du_lieu_mau: boolean; anh_bia: string | null; don_vi_ma: string; don_vi_ten: string; ap_ten: string | null;
+}
+export type ChiTietMucNsx = Record<string, unknown> & {
+  kieu: KieuMuc; id: number; tieu_de: string; don_vi_ma: string; don_vi_ten: string; trang_thai: string;
+  trang?: { so_trang: number; tieu_de: string; noi_dung: string; chu_thich: string }[];
+};
+export interface LocNoiDungNsx { don_vi: string[]; kieu: string; trang_thai: string; q: string; trang: number }
+
 export type TaoDonVi = Partial<CauHinhDonVi> & {
   ma: string; ten: string; ds_ap: { ma: string; ten: string }[]; quan_tri: { email: string; ho_ten: string };
 };
@@ -52,6 +63,17 @@ export function taoApiNsx(layToken: LayToken, goc = '/api/v1/nsx') {
     tao: (b: TaoDonVi) => goi<DonVi & { da_gui_thu_moi: boolean }>('POST', '/don-vi', b),
     sua: (ma: string, b: Partial<CauHinhDonVi>) => goi<DonVi>('PUT', `/don-vi/${ma}`, b),
     doiTrangThai: (ma: string, trang_thai: TrangThaiDonVi, ly_do: string) => goi<DonVi>('POST', `/don-vi/${ma}/trang-thai`, { trang_thai, ly_do }),
+    noiDung: (l: LocNoiDungNsx) => {
+      const p = new URLSearchParams();
+      for (const d of l.don_vi) p.append('don_vi', d);
+      if (l.kieu) p.set('kieu', l.kieu);
+      if (l.trang_thai) p.set('trang_thai', l.trang_thai);
+      if (l.q.trim()) p.set('q', l.q.trim());
+      p.set('trang', String(l.trang));
+      p.set('so_luong', '30');
+      return goi<{ tong: number; muc: MucNoiDungNsx[] }>('GET', `/noi-dung?${p}`);
+    },
+    chiTietMuc: (ma: string, kieu: KieuMuc, id: number) => goi<ChiTietMucNsx>('GET', `/don-vi/${ma}/${kieu}/${id}`),
     nhatKy: (don_vi?: string) => goi<{ tong: number; muc: DongNhatKyNsx[] }>('GET', `/nhat-ky?so_luong=100${don_vi ? `&don_vi=${don_vi}` : ''}`),
   };
 }

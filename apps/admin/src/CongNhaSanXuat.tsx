@@ -2,14 +2,14 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { User } from 'oidc-client-ts';
 import {
   GIAO_DIEN, LOAI_DV, PHAN_HE, TEN_TRANG_THAI_DV, maTuTen, tachDsAp, taoApiNsx,
-  type ApiNsx, type CauHinhDonVi, type ChiTietDonVi, type DonVi, type DongNhatKyNsx, type ToiNsx, type TrangThaiDonVi,
+  type ApiNsx, type CauHinhDonVi, type ChiTietMucNsx, type KieuMuc, type LocNoiDungNsx, type MucNoiDungNsx, type ChiTietDonVi, type DonVi, type DongNhatKyNsx, type ToiNsx, type TrangThaiDonVi,
 } from './api-nsx';
 import { NutBieuMau, O, useBieuMau } from './BieuMau';
 import { BieuTuong } from './BieuTuong';
 import { layToken, quanLyDangNhap } from './dang-nhap';
 import { den, useTuyen } from './dinh-tuyen';
 import { HopThoai } from './HopThoai';
-import { ngayGio, truoc } from './kieu';
+import { TEN_KIEU, TEN_LOAI, TEN_LOAI_DIEM, TEN_TRANG_THAI, ngayGio, truoc, type LoaiDiem, type LoaiNoiDung, type TrangThai } from './kieu';
 import { BaoLoi, DangTai, DauTrang, Rong, TheSo, ThongBao } from './ThanhPhan';
 
 const TEN_GOI_CO_SO = ['ấp', 'khu vực', 'khóm', 'thôn', 'tổ dân phố'];
@@ -69,6 +69,7 @@ export function CongNhaSanXuat() {
   const menu = [
     { duong: '', nhan: 'Các xã, phường', bt: 'ap' as const },
     ...(quanLy ? [{ duong: 'tao', nhan: 'Tạo xã, phường', bt: 'them' as const }] : []),
+    { duong: 'noi-dung', nhan: 'Nội dung các xã', bt: 'noiDung' as const },
     { duong: 'nhat-ky', nhan: 'Nhật ký', bt: 'nhatKy' as const },
   ];
   const hienTai = goc === 'don-vi' ? '' : goc ?? '';
@@ -76,6 +77,7 @@ export function CongNhaSanXuat() {
   if (goc === 'tao' && quanLy) trang = <TaoDonVi api={api} toi={toi} />;
   else if (goc === 'don-vi' && tham) trang = <ChiTiet key={tham} api={api} toi={toi} ma={tham} />;
   else if (goc === 'nhat-ky') trang = <NhatKyNsx api={api} />;
+  else if (goc === 'noi-dung') trang = <NoiDungCacXa key={tham ?? ''} api={api} batDau={tham ? [tham] : []} />;
   else if (!goc) trang = <DanhSach api={api} toi={toi} />;
   else trang = <Rong tieuDe="Không tìm thấy trang này." />;
 
@@ -106,7 +108,7 @@ export function CongNhaSanXuat() {
               ))}
             </ul>
           </div>
-          <p className="phu nho-chu chan-menu">Nhà sản xuất cấu hình đơn vị và xem số liệu tổng hợp; không xem, không sửa nội dung của xã, phường.</p>
+          <p className="phu nho-chu chan-menu">Nhà sản xuất cấu hình đơn vị, xem số liệu và nội dung của các xã, phường; không sửa nội dung của đơn vị.</p>
         </nav>
         <main id="noi-dung-chinh" className="khung" tabIndex={-1}>{trang}</main>
       </div>
@@ -354,6 +356,7 @@ function ChiTiet({ api, toi, ma }: { api: ApiNsx; toi: ToiNsx; ma: string }) {
   return (
     <section>
       <DauTrang tieuDe={dv.ten} moTa={`${LOAI_DV[dv.loai] ?? dv.loai} · ${dv.tinh || 'chưa ghi tỉnh'} · tạo ${ngayGio(dv.ngay_tao)}`}>
+        <a className="nut phu-nut" href={`#/noi-dung/${dv.ma}`}><BieuTuong ten="noiDung" /> Xem nội dung</a>
         {quanLy && !sua && <button type="button" className="nut phu-nut" onClick={() => setSua(true)}><BieuTuong ten="sua" /> Sửa cấu hình</button>}
       </DauTrang>
       <ThongBao tb={tb} />
@@ -500,5 +503,137 @@ function NhatKyNsx({ api }: { api: ApiNsx }) {
       {!ds && !loi && <DangTai />}
       {ds && <div className="the khung-bang"><BangNhatKy ds={ds} coDonVi /></div>}
     </section>
+  );
+}
+
+const tenLoaiMuc = (m: { kieu: KieuMuc; loai?: unknown; hang_sao?: unknown }) =>
+  m.kieu === 'noi_dung' ? TEN_LOAI[m.loai as LoaiNoiDung] ?? String(m.loai)
+    : m.kieu === 'diem' ? TEN_LOAI_DIEM[m.loai as LoaiDiem] ?? String(m.loai)
+      : m.loai === 'ocop' || m.hang_sao ? 'Sản phẩm OCOP' : 'Đặc sản';
+
+/** Xem cùng lúc nội dung, điểm bản đồ, sản phẩm của nhiều xã phường (chỉ xem). */
+function NoiDungCacXa({ api, batDau }: { api: ApiNsx; batDau: string[] }) {
+  const [dsDv, setDsDv] = useState<DonVi[]>([]);
+  const [loc, setLoc] = useState<LocNoiDungNsx>({ don_vi: batDau, kieu: '', trang_thai: '', q: '', trang: 1 });
+  const [tim, setTim] = useState('');
+  const [kq, setKq] = useState<{ tong: number; muc: MucNoiDungNsx[] } | null>(null);
+  const [loi, setLoi] = useState('');
+  const [xem, setXem] = useState<MucNoiDungNsx | null>(null);
+  useEffect(() => { api.dsDonVi().then(setDsDv).catch(() => undefined); }, [api]);
+  useEffect(() => {
+    setKq(null); setLoi('');
+    api.noiDung(loc).then(setKq).catch((e) => setLoi((e as Error).message));
+  }, [api, loc]);
+  const doi = (m: Partial<LocNoiDungNsx>) => setLoc((l) => ({ ...l, ...m, trang: m.trang ?? 1 }));
+  const batTatDv = (ma: string) => doi({ don_vi: loc.don_vi.includes(ma) ? loc.don_vi.filter((x) => x !== ma) : [...loc.don_vi, ma] });
+  const soTrang = kq ? Math.max(1, Math.ceil(kq.tong / 30)) : 1;
+
+  return (
+    <section>
+      <DauTrang tieuDe="Nội dung các xã, phường"
+        moTa="Xem cùng lúc tin bài, sách, điểm bản đồ, sản phẩm của nhiều đơn vị để hỗ trợ và theo dõi chất lượng. Chỉ xem, không sửa." />
+      <div className="ds-chip" role="group" aria-label="Chọn đơn vị để xem">
+        <button type="button" className="chip" aria-pressed={loc.don_vi.length === 0} onClick={() => doi({ don_vi: [] })}>Tất cả đơn vị</button>
+        {dsDv.map((d) => (
+          <button key={d.ma} type="button" className="chip" aria-pressed={loc.don_vi.includes(d.ma)} onClick={() => batTatDv(d.ma)}>{d.ten}</button>
+        ))}
+      </div>
+      <form className="thanh-loc" role="search" onSubmit={(e) => { e.preventDefault(); doi({ q: tim }); }}>
+        <div className="o-loc">
+          <label htmlFor="nsx-kieu">Loại</label>
+          <select id="nsx-kieu" value={loc.kieu} onChange={(e) => doi({ kieu: e.target.value })}>
+            <option value="">Tất cả</option>
+            {(Object.keys(TEN_KIEU) as KieuMuc[]).map((k) => <option key={k} value={k}>{TEN_KIEU[k]}</option>)}
+          </select>
+        </div>
+        <div className="o-loc">
+          <label htmlFor="nsx-tt">Trạng thái</label>
+          <select id="nsx-tt" value={loc.trang_thai} onChange={(e) => doi({ trang_thai: e.target.value })}>
+            <option value="">Tất cả</option>
+            {(Object.keys(TEN_TRANG_THAI) as TrangThai[]).map((k) => <option key={k} value={k}>{TEN_TRANG_THAI[k]}</option>)}
+          </select>
+        </div>
+        <div className="o-loc rong">
+          <label htmlFor="nsx-q">Tìm theo tiêu đề</label>
+          <div className="o-tim">
+            <input id="nsx-q" type="search" value={tim} maxLength={100} onChange={(e) => setTim(e.target.value)} placeholder="Nhập tiêu đề…" />
+            <button type="submit" className="nut phu-nut">Tìm</button>
+          </div>
+        </div>
+      </form>
+      <BaoLoi loi={loi} />
+      {!kq && !loi && <DangTai />}
+      {kq && kq.muc.length === 0 && <Rong tieuDe="Không có mục nào khớp bộ lọc." />}
+      {kq && kq.muc.length > 0 && (
+        <div className="the khung-bang">
+          <table className="bang">
+            <caption className="an">Nội dung các xã, phường: {kq.tong} mục</caption>
+            <thead><tr><th scope="col">Tiêu đề</th><th scope="col">Đơn vị</th><th scope="col">Loại</th><th scope="col">Trạng thái</th><th scope="col">Cập nhật</th></tr></thead>
+            <tbody>
+              {kq.muc.map((m) => (
+                <tr key={`${m.don_vi_ma}-${m.kieu}-${m.id}`}>
+                  <td>
+                    <button type="button" className="nut-lien" onClick={() => setXem(m)}>{m.tieu_de}</button>
+                    {m.du_lieu_mau && <span className="nhan mau nho-chu"> Dữ liệu mẫu</span>}
+                  </td>
+                  <td>{m.don_vi_ten}{m.ap_ten && <p className="phu nho-chu">{m.ap_ten}</p>}</td>
+                  <td>{tenLoaiMuc(m)}</td>
+                  <td>{TEN_TRANG_THAI[m.trang_thai as TrangThai] ?? m.trang_thai}</td>
+                  <td className="nho-chu">{truoc(m.ngay_sua)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="phan-trang">
+            <span className="phu nho-chu">{kq.tong} mục · trang {loc.trang}/{soTrang}</span>
+            <button type="button" className="nut phu-nut nho" disabled={loc.trang <= 1} onClick={() => doi({ trang: loc.trang - 1 })}>Trang trước</button>
+            <button type="button" className="nut phu-nut nho" disabled={loc.trang >= soTrang} onClick={() => doi({ trang: loc.trang + 1 })}>Trang sau</button>
+          </div>
+        </div>
+      )}
+      <XemMuc api={api} muc={xem} onDong={() => setXem(null)} />
+    </section>
+  );
+}
+
+function XemMuc({ api, muc, onDong }: { api: ApiNsx; muc: MucNoiDungNsx | null; onDong: () => void }) {
+  const [ct, setCt] = useState<ChiTietMucNsx | null>(null);
+  const [loi, setLoi] = useState('');
+  useEffect(() => {
+    setCt(null); setLoi('');
+    if (muc) api.chiTietMuc(muc.don_vi_ma, muc.kieu, muc.id).then(setCt).catch((e) => setLoi((e as Error).message));
+  }, [api, muc]);
+  const chu = (k: string) => (ct?.[k] == null || ct[k] === '' ? null : String(ct[k]));
+  return (
+    <HopThoai mo={!!muc} rong tieuDe={muc?.tieu_de ?? ''} onDong={onDong}>
+      <div>
+        <BaoLoi loi={loi} />
+        {!ct && !loi && <DangTai />}
+        {ct && (
+          <>
+            <dl className="ds-thong-tin">
+              <dt>Đơn vị</dt><dd>{ct.don_vi_ten}{chu('ap_ten') ? ` · ${chu('ap_ten')}` : ''}</dd>
+              <dt>Loại</dt><dd>{TEN_KIEU[ct.kieu]} · {tenLoaiMuc(ct)}</dd>
+              <dt>Trạng thái</dt><dd>{TEN_TRANG_THAI[ct.trang_thai as TrangThai] ?? ct.trang_thai}{chu('ly_do') ? ` (lý do: ${chu('ly_do')})` : ''}</dd>
+              <dt>Người gửi</dt><dd>{chu('nguoi_gui_ten') ?? '—'}</dd>
+              <dt>Người duyệt</dt><dd>{chu('nguoi_duyet_ten') ?? '—'}{chu('ngay_duyet') ? `, ${ngayGio(chu('ngay_duyet'))}` : ''}</dd>
+              {chu('chu_the') && <><dt>Chủ thể</dt><dd>{chu('chu_the')}</dd></>}
+              {ct.hang_sao != null && <><dt>Hạng OCOP</dt><dd>{String(ct.hang_sao)} sao ({chu('nam_cong_nhan')})</dd></>}
+              {chu('dia_chi') && <><dt>Địa chỉ</dt><dd>{chu('dia_chi')}</dd></>}
+              {ct.vi_do != null && <><dt>Tọa độ</dt><dd>{String(ct.vi_do)}, {String(ct.kinh_do)}</dd></>}
+              {chu('nguon') && <><dt>Nguồn</dt><dd>{chu('nguon')}</dd></>}
+            </dl>
+            {chu('tom_tat') && <p><strong>{chu('tom_tat')}</strong></p>}
+            {(chu('than_bai') ?? chu('mo_ta')) && <div className="van-ban-xem">{chu('than_bai') ?? chu('mo_ta')}</div>}
+            {ct.trang && ct.trang.length > 0 && (
+              <>
+                <h3>Các trang sách ({ct.trang.length})</h3>
+                <ol className="ds-trang-sach">{ct.trang.map((t) => <li key={t.so_trang}><strong>{t.tieu_de || `Trang ${t.so_trang}`}</strong> {t.noi_dung.slice(0, 200)}</li>)}</ol>
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </HopThoai>
   );
 }

@@ -266,3 +266,10 @@ a.the-ap:hover { border-color: var(--nhan); }
   .anh-dau-ap { padding: 20px; }
   .anh-dau-ap h1 { font-size: 1.6rem; }
 }
+
+/* Cổng nhà sản xuất: xem nội dung các xã */
+.ds-chip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.nut-lien { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--nhan); text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; min-height: 24px; }
+.nut-lien:hover { text-decoration-thickness: 2px; }
+.van-ban-xem { white-space: pre-wrap; line-height: 1.6; max-height: 50vh; overflow: auto; padding: 12px 16px; border-radius: 12px; background: var(--nen); }
+.ds-trang-sach { padding-left: 20px; display: grid; gap: 6px; }

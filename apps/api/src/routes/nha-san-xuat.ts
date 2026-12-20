@@ -67,7 +67,7 @@ const suaDauVao = { type: 'object', additionalProperties: false, minProperties: 
 const COT_SUA = Object.keys(cauHinhDauVao) as (keyof typeof cauHinhDauVao)[];
 const COT_CHI_TIET = `${COT_DON_VI}, ngay_het_bao_hanh::text AS ngay_het_bao_hanh, ghi_chu, ngay_tao, ngay_sua`;
 
-/** Số liệu tổng hợp theo đơn vị: chỉ đếm, không trả nội dung của xã. */
+/** Số liệu tổng hợp theo đơn vị (đếm). Nội dung chi tiết xem ở tuyến /noi-dung bên dưới. */
 const SO_LIEU = `
   (SELECT count(*) FROM ap WHERE don_vi_id = d.id)::int AS so_ap,
   (SELECT count(*) FROM nguoi_dung WHERE don_vi_id = d.id)::int AS so_tai_khoan,
@@ -264,5 +264,91 @@ export const tuyenNhaSanXuat: FastifyPluginAsync<TuyChonNsx> = async (app, tc) =
        FROM nhat_ky_nsx n LEFT JOIN don_vi d ON d.id = n.don_vi_id ${loc} ORDER BY n.id DESC LIMIT $2 OFFSET $3`,
       [don_vi ?? null, so_luong, (trang - 1) * so_luong])).rows;
     return { tong, muc };
+  });
+
+  // ---- Xem nội dung các xã cùng lúc (anh Trí chốt 20/12/2026: nhà sản xuất được xem, không sửa) ----
+  // Chính sách RLS nsx_doc chỉ mở quyền ĐỌC các bảng nghiệp vụ cho kết nối nhà sản xuất; mọi thao tác ghi vẫn bị chặn.
+  const TONG_HOP_NOI_DUNG = `
+    SELECT 'noi_dung' AS kieu, x.id, x.don_vi_id, x.loai::text AS loai, x.tieu_de, x.tom_tat, x.ap_id, x.trang_thai::text AS trang_thai,
+      x.ngay_sua, x.ngay_duyet, x.du_lieu_mau, x.anh_bia FROM noi_dung x
+    UNION ALL
+    SELECT 'diem', x.id, x.don_vi_id, x.loai::text, x.ten, left(x.mo_ta, 300), x.ap_id, x.trang_thai::text,
+      x.ngay_sua, x.ngay_duyet, x.du_lieu_mau, x.anh_bia FROM diem x
+    UNION ALL
+    SELECT 'san_pham', x.id, x.don_vi_id, CASE WHEN x.hang_sao IS NULL THEN 'dac_san' ELSE 'ocop' END, x.ten, left(x.mo_ta, 300), x.ap_id,
+      x.trang_thai::text, x.ngay_sua, x.ngay_duyet, x.du_lieu_mau, x.anh_bia FROM san_pham x`;
+  const KIEU = ['noi_dung', 'diem', 'san_pham'] as const;
+  const TRANG_THAI = ['nhap', 'cho_duyet', 'da_duyet', 'tra_lai', 'go'];
+  // Cột chi tiết từng loại (không trả cột hình học vi_tri).
+  const COT_XEM: Record<(typeof KIEU)[number], string> = {
+    noi_dung: `x.id, x.loai, x.tieu_de, x.tom_tat, x.than_bai, x.ap_id, x.lich_dang, x.lich_go, x.ngon_ngu, x.ai_ho_tro, x.anh_bia, x.nguon`,
+    diem: `x.id, x.loai, x.ten AS tieu_de, x.mo_ta, x.ap_id, x.dia_chi, x.vi_do::float8 AS vi_do, x.kinh_do::float8 AS kinh_do, x.gio_mo_cua,
+      x.lien_he, x.cong_khai_lien_he, x.anh_bia, x.nguon`,
+    san_pham: `x.id, x.ten AS tieu_de, x.chu_the, x.ap_id, x.diem_id, x.hang_sao, x.nam_cong_nhan, x.mua_vu, x.mo_ta, x.gia_tham_khao,
+      x.lien_he, x.cong_khai_lien_he, x.anh_bia, x.nguon`,
+  };
+
+  app.get<{ Querystring: { don_vi?: string[]; kieu?: string; trang_thai?: string; q?: string; trang: number; so_luong: number } }>('/noi-dung', {
+    schema: {
+      ...bao, summary: 'Nội dung, điểm bản đồ, sản phẩm của nhiều xã phường cùng lúc (chỉ xem)',
+      querystring: {
+        type: 'object', additionalProperties: false,
+        properties: {
+          don_vi: { type: 'array', maxItems: 100, items: maDonVi },
+          kieu: { type: 'string', enum: KIEU },
+          trang_thai: { type: 'string', enum: TRANG_THAI },
+          q: { type: 'string', minLength: 1, maxLength: 100 },
+          trang: { type: 'integer', minimum: 1, maximum: 10000, default: 1 },
+          so_luong: { type: 'integer', minimum: 1, maximum: 100, default: 30 },
+        },
+      },
+    },
+  }, async (req) => {
+    const { don_vi, kieu, trang_thai, q, trang, so_luong } = req.query;
+    const ts: unknown[] = [];
+    const dk: string[] = ['TRUE'];
+    const them = (sql: string, v: unknown) => { ts.push(v); dk.push(sql.replaceAll('?', `$${ts.length}`)); };
+    if (don_vi?.length) them('d.ma = ANY(?::text[])', don_vi);
+    if (kieu) them('t.kieu = ?', kieu);
+    if (trang_thai) them('t.trang_thai = ?', trang_thai);
+    if (q) them('t.tieu_de ILIKE ?', `%${q.replace(/[\\%_]/g, '\\$&')}%`);
+    const tu = `FROM (${TONG_HOP_NOI_DUNG}) t JOIN don_vi d ON d.id = t.don_vi_id
+      LEFT JOIN ap a ON a.don_vi_id = t.don_vi_id AND a.id = t.ap_id WHERE ${dk.join(' AND ')}`;
+    const tong = Number((await req.db.query(`SELECT count(*) ${tu}`, ts)).rows[0].count);
+    const muc = (await req.db.query(
+      `SELECT t.kieu, t.id, t.loai, t.tieu_de, t.tom_tat, t.trang_thai, t.ngay_sua, t.ngay_duyet, t.du_lieu_mau, t.anh_bia,
+         d.ma AS don_vi_ma, d.ten AS don_vi_ten, a.ten AS ap_ten
+       ${tu} ORDER BY t.ngay_sua DESC, t.kieu, t.id DESC LIMIT $${ts.length + 1} OFFSET $${ts.length + 2}`,
+      [...ts, so_luong, (trang - 1) * so_luong])).rows;
+    return { tong, muc };
+  });
+
+  app.get<{ Params: { ma: string; kieu: (typeof KIEU)[number]; id: number } }>('/don-vi/:ma/:kieu/:id', {
+    schema: {
+      ...bao, summary: 'Chi tiết một nội dung, điểm hoặc sản phẩm của một xã (chỉ xem)',
+      params: {
+        type: 'object', required: ['ma', 'kieu', 'id'],
+        properties: { ma: maDonVi, kieu: { type: 'string', enum: KIEU }, id: { type: 'integer', minimum: 1 } },
+      },
+    },
+  }, async (req) => {
+    const { ma, kieu, id } = req.params;
+    const dv = (await req.db.query<{ id: number; ten: string }>('SELECT id, ten FROM don_vi WHERE ma = $1', [ma])).rows[0];
+    if (!dv) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy đơn vị');
+    const row = (await req.db.query(
+      `SELECT ${COT_XEM[kieu]}, x.trang_thai, x.ly_do, x.ngay_tao, x.ngay_sua, x.ngay_duyet, x.du_lieu_mau,
+         a.ten AS ap_ten, g.ho_ten AS nguoi_gui_ten, dy.ho_ten AS nguoi_duyet_ten
+       FROM ${kieu} x
+       LEFT JOIN ap a ON a.don_vi_id = x.don_vi_id AND a.id = x.ap_id
+       LEFT JOIN nguoi_dung g ON g.don_vi_id = x.don_vi_id AND g.id = x.nguoi_gui
+       LEFT JOIN nguoi_dung dy ON dy.don_vi_id = x.don_vi_id AND dy.id = x.nguoi_duyet
+       WHERE x.don_vi_id = $1 AND x.id = $2`, [dv.id, id])).rows[0];
+    if (!row) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy mục này');
+    const trang = kieu === 'noi_dung' && row.loai === 'sach'
+      ? (await req.db.query(
+        'SELECT so_trang, tieu_de, noi_dung, anh, chu_thich FROM sach_trang WHERE don_vi_id = $1 AND noi_dung_id = $2 ORDER BY so_trang',
+        [dv.id, id])).rows
+      : undefined;
+    return { kieu, don_vi_ma: ma, don_vi_ten: dv.ten, ...row, ...(trang ? { trang } : {}) };
   });
 };

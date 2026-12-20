@@ -30,7 +30,8 @@ Một nền tảng, hai phân hệ (Văn hóa số; Bản đồ số và OCOP), 
 - Tách dữ liệu: mọi bảng nghiệp vụ có `don_vi_id`; RLS của PostgreSQL (FORCE) chỉ mở dòng của đơn vị đặt trong biến phiên `app.don_vi`; khóa ngoại kèm đơn vị (kiểm tra khóa ngoại bỏ qua RLS); tài khoản CSDL của API không được là superuser/BYPASSRLS (API kiểm tra khi khởi động).
 - Đăng nhập: mỗi đơn vị một realm `apvhs-<mã>` (Châu Thành giữ realm cũ `apvhs`); API chỉ nhận token đúng realm của tên miền đang truy cập. Nhà sản xuất dùng realm `nha-san-xuat`, vai trò `quan_ly_cao_nhat` (tạo, cấu hình, tạm dừng đơn vị) và `ky_thuat_nsx` (xem).
 - Cổng nhà sản xuất (`/api/v1/nsx/*`): danh sách đơn vị kèm số liệu tổng hợp (chỉ đếm, không trả nội dung), tạo đơn vị (tự tạo realm, tài khoản quản trị đầu tiên, danh mục ấp; Keycloak lỗi thì hoàn tác), sửa cấu hình, đổi trạng thái có lý do, nhật ký `nhat_ky_nsx` chỉ thêm.
-- Chưa làm (đợt sau): giám sát màn hình mọi xã, phát hành APK theo kênh, quyền hỗ trợ có thời hạn do xã cấp, xuất/nhập trọn gói một đơn vị.
+- Nhà sản xuất XEM được nội dung, điểm bản đồ, sản phẩm của nhiều xã cùng lúc (`GET /nsx/noi-dung`, `GET /nsx/don-vi/{mã}/{kiểu}/{id}`; anh Trí chốt 20/12/2026), không sửa: RLS `nsx_doc` chỉ mở quyền đọc.
+- Chưa làm (đợt sau): phát hành APK theo kênh, xuất/nhập trọn gói một đơn vị.
 
 ## 3. Mô hình dữ liệu (chính)
 | Bảng | Trường chính |
