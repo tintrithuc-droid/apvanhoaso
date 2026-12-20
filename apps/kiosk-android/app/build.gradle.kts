@@ -1,4 +1,4 @@
-// Ứng dụng màn hình tại ấp. Cần Android SDK (API 35) và JDK 17+.
+// Ứng dụng màn hình tại ấp. Cần Android SDK (API 36) và JDK 17+.
 // Dựng bản phát hành: gradle :app:assembleRelease (khai báo khóa ký trong keystore.properties, xem README).
 import java.util.Properties
 
