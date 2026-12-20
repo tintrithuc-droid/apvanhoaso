@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { canVaiTro } from '../auth.js';
 import { donViCua } from '../don-vi.js';
 import { LoiApi } from '../loi.js';
+import { tuyenVanHanh } from './van-hanh.js';
 import {
   dangKyTaiNguyen, ghiNhatKy, giaoDich, kiemPhamVi, laNguoiDuyet, nguoi, VAI_TRO_SOAN, type NguoiDungPhamVi,
 } from './duyet-chung.js';
@@ -275,4 +276,7 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
       [doi_tuong ?? null, so_luong]);
     return rows;
   });
+
+  // Vận hành: màn hình, lịch phát, giao diện, thống kê, tuyến, đề nghị OCOP, QR, xuất dữ liệu.
+  await app.register(tuyenVanHanh);
 };
