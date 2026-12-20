@@ -2,8 +2,16 @@ export interface CauHinh {
   databaseUrl: string;
   port: number;
   host: string;
-  /** Issuer của realm Keycloak, ví dụ https://auth.apvanhoaso.trithucsoft.vn/realms/apvhs */
-  oidcIssuer: string;
+  /** Tài khoản chạy migration (cần quyền tạo bảng); mặc định trùng databaseUrl. */
+  migrationDatabaseUrl: string;
+  /** Địa chỉ gốc Keycloak, ví dụ https://auth.apvanhoaso.trithucsoft.vn (issuer = <gốc>/realms/<realm của đơn vị>). */
+  oidcGoc: string;
+  /** Tên miền gốc: đơn vị ở <mã>.<gốc>, nhà sản xuất ở quantri.<gốc>. */
+  tenMienGoc: string;
+  /** Mã đơn vị khi tên miền không khớp (cài một đơn vị, máy phát triển). */
+  donViMacDinh?: string;
+  /** Client realm master có quyền tạo realm; thiếu thì Superadmin không tạo được đơn vị mới. */
+  kcCapPhat?: { clientId: string; secret: string };
   /** Giá trị aud phải có trong token (client của API). */
   oidcAudience: string;
   /** Các nguồn được gọi API từ trình duyệt. */
@@ -22,7 +30,12 @@ export function docCauHinh(): CauHinh {
     databaseUrl: bat('DATABASE_URL'),
     port: Number(process.env.PORT ?? 3000),
     host: process.env.HOST ?? '0.0.0.0',
-    oidcIssuer: bat('OIDC_ISSUER'),
+    migrationDatabaseUrl: process.env.MIGRATION_DATABASE_URL || bat('DATABASE_URL'),
+    oidcGoc: bat('OIDC_GOC'),
+    tenMienGoc: bat('TEN_MIEN_GOC').toLowerCase(),
+    donViMacDinh: process.env.DON_VI_MAC_DINH || undefined,
+    kcCapPhat: process.env.KC_CAP_PHAT_CLIENT_ID && process.env.KC_CAP_PHAT_SECRET
+      ? { clientId: process.env.KC_CAP_PHAT_CLIENT_ID, secret: process.env.KC_CAP_PHAT_SECRET } : undefined,
     oidcAudience: process.env.OIDC_AUDIENCE ?? 'apvhs-api',
     corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
     logLevel: process.env.LOG_LEVEL ?? 'info',

@@ -3,6 +3,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type pg from 'pg';
 
+/** Kết nối đã gắn phạm vi đơn vị (csdlDonVi): dữ liệu mẫu nạp vào đúng đơn vị đó. */
+type NguonKetNoi = { connect(): Promise<pg.PoolClient> };
+
 const TEP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../seed/du-lieu-mau.json');
 
 type Nguoi = { id: string; ho_ten: string; vai_tro: string[]; ap?: string };
@@ -15,7 +18,7 @@ interface DuLieu {
 }
 
 /** Nạp bộ dữ liệu mẫu (một lần). Mọi bản ghi mang cờ du_lieu_mau để xóa gọn bằng xoaDuLieuMau. */
-export async function napDuLieuMau(pool: pg.Pool, tep = TEP): Promise<string> {
+export async function napDuLieuMau(pool: NguonKetNoi, tep = TEP): Promise<string> {
   const du = JSON.parse(await readFile(tep, 'utf8')) as DuLieu;
   const c = await pool.connect();
   try {
@@ -31,14 +34,14 @@ export async function napDuLieuMau(pool: pg.Pool, tep = TEP): Promise<string> {
       const r = await c.query<{ id: number }>(
         `INSERT INTO ap (ma, ten, thu_tu, gioi_thieu, vi_do, kinh_do, anh_bia, dia_chi_nvh, du_lieu_mau)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true)
-         ON CONFLICT (ma) DO UPDATE SET ma = EXCLUDED.ma RETURNING id`,
+         ON CONFLICT (don_vi_id, ma) DO UPDATE SET ma = EXCLUDED.ma RETURNING id`,
         [a.ma, a.ten, a.thu_tu, a.gioi_thieu ?? '', a.vi_do ?? null, a.kinh_do ?? null, a.anh_bia ?? null, a.dia_chi_nvh ?? '']);
       apId.set(a.ma, r.rows[0]!.id);
     }
     const ap = (ma: string | null | undefined) => (ma ? apId.get(ma) ?? null : null);
     const nguoi = (k?: string) => du.nguoi_mau[k ?? 'he-thong']!.id;
     for (const n of Object.values(du.nguoi_mau)) {
-      await c.query(`INSERT INTO nguoi_dung (id, ho_ten, vai_tro, ap_id) VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO UPDATE SET ap_id = EXCLUDED.ap_id`,
+      await c.query(`INSERT INTO nguoi_dung (id, ho_ten, vai_tro, ap_id) VALUES ($1, $2, $3, $4) ON CONFLICT (don_vi_id, id) DO UPDATE SET ap_id = EXCLUDED.ap_id`,
         [n.id, n.ho_ten, n.vai_tro, ap(n.ap)]);
     }
     const duyet = (tt: string) => (tt === 'da_duyet' ? nguoi('bien-tap') : tt === 'tra_lai' ? nguoi('bien-tap') : null);
@@ -99,7 +102,7 @@ export async function napDuLieuMau(pool: pg.Pool, tep = TEP): Promise<string> {
 }
 
 /** Xóa toàn bộ bản ghi gắn cờ dữ liệu mẫu (ấp mẫu chỉ xóa khi không còn dữ liệu thật tham chiếu). */
-export async function xoaDuLieuMau(pool: pg.Pool): Promise<string> {
+export async function xoaDuLieuMau(pool: NguonKetNoi): Promise<string> {
   const c = await pool.connect();
   try {
     await c.query('BEGIN');

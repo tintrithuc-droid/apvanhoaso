@@ -1,0 +1,37 @@
+import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import pg from 'pg';
+import { afterAll, describe, expect, it } from 'vitest';
+import { chayMigration } from '../src/migrate.js';
+
+const url = process.env.TEST_DATABASE_URL ?? 'postgres://apvhs@localhost:5432/apvhs_test';
+const pool = new pg.Pool({ connectionString: url });
+const goc = path.resolve(import.meta.dirname, '../migrations');
+afterAll(async () => { await pool.end(); });
+
+describe('nâng cấp hệ thống một đơn vị lên nhiều đơn vị', () => {
+  it('dữ liệu cũ thuộc đơn vị Châu Thành, giữ realm cũ "apvhs"', async () => {
+    await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+    const tam = await mkdtemp(path.join(tmpdir(), 'mig-'));
+    for (const f of ['001_khoi_tao.sql', '002_ban_do_ocop_sach.sql']) await cp(path.join(goc, f), path.join(tam, f));
+    await chayMigration(pool, tam);
+    await pool.query(`INSERT INTO ap (ma, ten) VALUES ('nga-sau', 'Ấp Ngã Sáu');
+      INSERT INTO nguoi_dung (id, ho_ten, vai_tro, ap_id) VALUES ('u1', 'Cán bộ', '{can_bo_ap}', 1);
+      INSERT INTO noi_dung (loai, tieu_de, ap_id, nguoi_gui) VALUES ('tin', 'Bài cũ', 1, 'u1');
+      INSERT INTO nhat_ky (nguoi, hanh_dong, doi_tuong) VALUES ('u1', 'them', 'noi_dung:1');`);
+    await rm(tam, { recursive: true });
+    expect(await chayMigration(pool)).toEqual(['003_nhieu_don_vi.sql']);
+    const dv = (await pool.query('SELECT id, ma, realm, trang_thai FROM don_vi')).rows;
+    expect(dv).toEqual([{ id: 1, ma: 'chau-thanh', realm: 'apvhs', trang_thai: 'chay_thu' }]);
+    for (const b of ['ap', 'nguoi_dung', 'noi_dung', 'nhat_ky']) {
+      expect((await pool.query(`SELECT count(*)::int AS n FROM ${b} WHERE don_vi_id = 1`)).rows[0].n).toBe(1);
+    }
+  });
+
+  it('hệ thống mới tinh: không tự tạo đơn vị nào', async () => {
+    await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+    await chayMigration(pool);
+    expect((await pool.query('SELECT count(*)::int AS n FROM don_vi')).rows[0].n).toBe(0);
+  });
+});

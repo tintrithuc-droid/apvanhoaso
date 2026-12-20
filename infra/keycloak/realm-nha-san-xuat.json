@@ -1,0 +1,88 @@
+{
+  "realm": "nha-san-xuat",
+  "displayName": "Ấp văn hóa số – Nhà sản xuất",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "passwordPolicy": "length(14) and notUsername and notEmail and passwordHistory(10)",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 900,
+  "ssoSessionMaxLifespan": 28800,
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "vi",
+    "en"
+  ],
+  "defaultLocale": "vi",
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "roles": {
+    "realm": [
+      {
+        "name": "quan_ly_cao_nhat",
+        "description": "Quản lý cao nhất của Tri Thức: tạo, cấu hình, tạm dừng các xã phường"
+      },
+      {
+        "name": "ky_thuat_nsx",
+        "description": "Kỹ thuật nhà sản xuất: theo dõi, hỗ trợ; không tạo hay đổi cấu hình đơn vị"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "apvhs-api",
+      "name": "API Ấp văn hóa số",
+      "enabled": true,
+      "bearerOnly": true,
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    },
+    {
+      "clientId": "apvhs-nsx",
+      "name": "Cổng nhà sản xuất",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "rootUrl": "https://quantri.apvanhoaso.trithucsoft.vn",
+      "baseUrl": "/quan-tri/",
+      "redirectUris": [
+        "https://quantri.apvanhoaso.trithucsoft.vn/quan-tri/*",
+        "http://localhost:5173/quan-tri/*"
+      ],
+      "webOrigins": [
+        "https://quantri.apvanhoaso.trithucsoft.vn",
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "https://quantri.apvanhoaso.trithucsoft.vn/quan-tri/*##http://localhost:5173/quan-tri/*"
+      },
+      "fullScopeAllowed": true,
+      "protocolMappers": [
+        {
+          "name": "audience-apvhs-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "apvhs-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ]
+}

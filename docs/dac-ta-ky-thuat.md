@@ -24,6 +24,14 @@ Một nền tảng, hai phân hệ (Văn hóa số; Bản đồ số và OCOP), 
   - `packages/ui-tokens` – design tokens 4 giao diện (Trang nhã, A Sông nước mặc định, B Vườn trái, C Đêm hội), dùng chung web và Android (xuất JSON → CSS vars / Compose theme).
   - `infra/` – docker-compose, Caddy, Keycloak realm export, sao lưu.
 
+## 2a. Nhiều xã phường trên một hệ thống (Đợt 1c, anh Trí duyệt phương án C ngày 20/12/2026)
+- Mỗi xã phường là một đơn vị (bảng `don_vi`): mã, tên, loại (xã/phường/đặc khu), tỉnh, cơ quan chủ quản, tên gọi đơn vị cơ sở (ấp, khu vực, khóm, thôn, tổ dân phố), giao diện mặc định, phân hệ bật/tắt, hạn mức, tên miền riêng, trạng thái (đang dựng, chạy thử, chính thức, tạm dừng).
+- Nhận đơn vị theo tên miền: `<mã>.apvanhoaso.trithucsoft.vn` hoặc tên miền riêng; `quantri.apvanhoaso.trithucsoft.vn` là cổng nhà sản xuất. `GET /api/v1/cau-hinh` trả tên đơn vị, tên gọi, realm đăng nhập cho trang quản trị, PWA, màn hình.
+- Tách dữ liệu: mọi bảng nghiệp vụ có `don_vi_id`; RLS của PostgreSQL (FORCE) chỉ mở dòng của đơn vị đặt trong biến phiên `app.don_vi`; khóa ngoại kèm đơn vị (kiểm tra khóa ngoại bỏ qua RLS); tài khoản CSDL của API không được là superuser/BYPASSRLS (API kiểm tra khi khởi động).
+- Đăng nhập: mỗi đơn vị một realm `apvhs-<mã>` (Châu Thành giữ realm cũ `apvhs`); API chỉ nhận token đúng realm của tên miền đang truy cập. Nhà sản xuất dùng realm `nha-san-xuat`, vai trò `quan_ly_cao_nhat` (tạo, cấu hình, tạm dừng đơn vị) và `ky_thuat_nsx` (xem).
+- Cổng nhà sản xuất (`/api/v1/nsx/*`): danh sách đơn vị kèm số liệu tổng hợp (chỉ đếm, không trả nội dung), tạo đơn vị (tự tạo realm, tài khoản quản trị đầu tiên, danh mục ấp; Keycloak lỗi thì hoàn tác), sửa cấu hình, đổi trạng thái có lý do, nhật ký `nhat_ky_nsx` chỉ thêm.
+- Chưa làm (đợt sau): giám sát màn hình mọi xã, phát hành APK theo kênh, quyền hỗ trợ có thời hạn do xã cấp, xuất/nhập trọn gói một đơn vị.
+
 ## 3. Mô hình dữ liệu (chính)
 | Bảng | Trường chính |
 |---|---|

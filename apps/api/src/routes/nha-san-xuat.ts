@@ -1,0 +1,254 @@
+import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
+import type pg from 'pg';
+import type { NguoiDungNsx, VaiTroNsx } from '../auth.js';
+import { COT_DON_VI } from '../don-vi.js';
+import { LoiCapPhat } from '../keycloak-cap-phat.js';
+import { LoiApi } from '../loi.js';
+import { giaoDich } from './duyet-chung.js';
+
+declare module 'fastify' {
+  interface FastifyRequest { nhaSanXuat?: NguoiDungNsx }
+}
+
+const maDonVi = { type: 'string', pattern: '^[a-z][a-z0-9-]{1,38}[a-z0-9]$' } as const;
+const tenMien = { type: 'string', pattern: '^(?=.{4,253}$)([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}$' } as const;
+const phanHe = {
+  type: 'object', additionalProperties: false,
+  properties: {
+    van_hoa_so: { type: 'boolean' }, ban_do_ocop: { type: 'boolean' },
+    nhan_biet_nguoi_den: { type: 'boolean' }, ai_ho_tro: { type: 'boolean' },
+  },
+} as const;
+const hanMuc = {
+  type: 'object', additionalProperties: false,
+  properties: {
+    dung_luong_gb: { type: 'integer', minimum: 1, maximum: 10000 },
+    so_man_hinh: { type: 'integer', minimum: 0, maximum: 1000 },
+    ai_luot_thang: { type: 'integer', minimum: 0, maximum: 1_000_000 },
+  },
+} as const;
+
+/** Thông tin cấu hình đơn vị (dùng chung cho tạo và sửa). */
+const cauHinhDauVao = {
+  ten: { type: 'string', minLength: 2, maxLength: 120 },
+  loai: { type: 'string', enum: ['xa', 'phuong', 'dac_khu'] },
+  tinh: { type: 'string', maxLength: 120 },
+  co_quan_chu_quan: { type: 'string', maxLength: 200 },
+  ten_goi_co_so: { type: 'string', minLength: 2, maxLength: 30 },
+  giao_dien: { type: 'string', enum: ['O', 'A', 'B', 'C'] },
+  phan_he: phanHe,
+  han_muc: hanMuc,
+  ten_mien_rieng: { type: 'array', maxItems: 5, uniqueItems: true, items: tenMien },
+  ngay_het_bao_hanh: { type: ['string', 'null'], format: 'date' },
+  ghi_chu: { type: 'string', maxLength: 2000 },
+} as const;
+
+const taoDauVao = {
+  type: 'object', additionalProperties: false, required: ['ma', 'ten', 'quan_tri'],
+  properties: {
+    ma: maDonVi,
+    ...cauHinhDauVao,
+    ds_ap: {
+      type: 'array', maxItems: 200,
+      items: {
+        type: 'object', additionalProperties: false, required: ['ma', 'ten'],
+        properties: { ma: { type: 'string', pattern: '^[a-z0-9-]{2,40}$' }, ten: { type: 'string', minLength: 2, maxLength: 120 } },
+      },
+    },
+    quan_tri: {
+      type: 'object', additionalProperties: false, required: ['email', 'ho_ten'],
+      properties: { email: { type: 'string', format: 'email', maxLength: 200 }, ho_ten: { type: 'string', minLength: 2, maxLength: 120 } },
+    },
+  },
+} as const;
+
+const suaDauVao = { type: 'object', additionalProperties: false, minProperties: 1, properties: cauHinhDauVao } as const;
+
+const COT_SUA = Object.keys(cauHinhDauVao) as (keyof typeof cauHinhDauVao)[];
+const COT_CHI_TIET = `${COT_DON_VI}, ngay_het_bao_hanh::text AS ngay_het_bao_hanh, ghi_chu, ngay_tao, ngay_sua`;
+
+/** Số liệu tổng hợp theo đơn vị: chỉ đếm, không trả nội dung của xã. */
+const SO_LIEU = `
+  (SELECT count(*) FROM ap WHERE don_vi_id = d.id)::int AS so_ap,
+  (SELECT count(*) FROM nguoi_dung WHERE don_vi_id = d.id)::int AS so_tai_khoan,
+  (SELECT max(lan_cuoi) FROM nguoi_dung WHERE don_vi_id = d.id) AS hoat_dong_cuoi,
+  (SELECT count(*) FROM noi_dung WHERE don_vi_id = d.id AND trang_thai = 'da_duyet')::int AS noi_dung_da_dang,
+  (SELECT count(*) FROM diem WHERE don_vi_id = d.id AND trang_thai = 'da_duyet')::int AS diem_da_dang,
+  (SELECT count(*) FROM san_pham WHERE don_vi_id = d.id AND trang_thai = 'da_duyet')::int AS san_pham_da_dang,
+  ((SELECT count(*) FROM noi_dung WHERE don_vi_id = d.id AND trang_thai = 'cho_duyet')
+    + (SELECT count(*) FROM diem WHERE don_vi_id = d.id AND trang_thai = 'cho_duyet')
+    + (SELECT count(*) FROM san_pham WHERE don_vi_id = d.id AND trang_thai = 'cho_duyet'))::int AS cho_duyet`;
+
+export interface TuyChonNsx { tenMienGoc: string }
+
+export const tuyenNhaSanXuat: FastifyPluginAsync<TuyChonNsx> = async (app, tc) => {
+  app.addHook('onRequest', async (req) => {
+    const nd = await app.xacThuc.nhaSanXuat(req);
+    if (nd.vaiTro.length === 0) throw new LoiApi(403, 'chua_phan_quyen', 'Tài khoản chưa được phân quyền nhà sản xuất');
+    req.nhaSanXuat = nd;
+  });
+  const nsx = (req: FastifyRequest) => req.nhaSanXuat!;
+  const can = (req: FastifyRequest, v: VaiTroNsx) => {
+    if (!nsx(req).vaiTro.includes(v)) throw new LoiApi(403, 'khong_du_quyen', 'Tài khoản không có quyền thực hiện thao tác này');
+  };
+  const nguonCua = (ma: string, rieng: string[]) => [`https://${ma}.${tc.tenMienGoc}`, ...rieng.map((t) => `https://${t}`)];
+  const ghi = (c: pg.PoolClient, req: FastifyRequest, hanhDong: string, donViId: number | null, truoc: unknown, sau: unknown) =>
+    c.query('INSERT INTO nhat_ky_nsx (nguoi, nguoi_ten, hanh_dong, don_vi_id, truoc, sau) VALUES ($1, $2, $3, $4, $5, $6)',
+      [nsx(req).id, nsx(req).hoTen, hanhDong, donViId, truoc == null ? null : JSON.stringify(truoc), sau == null ? null : JSON.stringify(sau)]);
+  const bao = { tags: ['Nhà sản xuất'], security: [{ oidc: [] }] };
+
+  app.get('/toi', { schema: { ...bao, summary: 'Tài khoản nhà sản xuất đang đăng nhập' } }, async (req) => {
+    const nd = nsx(req);
+    return { id: nd.id, ho_ten: nd.hoTen, vai_tro: nd.vaiTro, ten_mien_goc: tc.tenMienGoc };
+  });
+
+  app.get('/don-vi', { schema: { ...bao, summary: 'Danh sách xã, phường kèm số liệu tổng hợp' } }, async (req) =>
+    (await req.db.query(`SELECT d.*, ${SO_LIEU} FROM (SELECT ${COT_CHI_TIET} FROM don_vi) d ORDER BY d.ten`)).rows);
+
+  app.get<{ Params: { ma: string } }>('/don-vi/:ma', {
+    schema: { ...bao, summary: 'Chi tiết một đơn vị', params: { type: 'object', required: ['ma'], properties: { ma: maDonVi } } },
+  }, async (req) => {
+    const dv = (await req.db.query(`SELECT d.*, ${SO_LIEU} FROM (SELECT ${COT_CHI_TIET} FROM don_vi WHERE ma = $1) d`, [req.params.ma])).rows[0];
+    if (!dv) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy đơn vị');
+    const ap = (await req.db.query('SELECT ma, ten, thu_tu FROM ap WHERE don_vi_id = $1 ORDER BY thu_tu, ten', [dv.id])).rows;
+    return { ...dv, ap, nguon: nguonCua(dv.ma, dv.ten_mien_rieng) };
+  });
+
+  app.post<{ Body: Record<string, unknown> & { ma: string; ten: string; ds_ap?: { ma: string; ten: string }[]; quan_tri: { email: string; ho_ten: string }; ten_mien_rieng?: string[] } }>('/don-vi', {
+    schema: { ...bao, summary: 'Tạo xã, phường mới (kèm realm đăng nhập và tài khoản quản trị đầu tiên)', body: taoDauVao },
+  }, async (req, reply) => {
+    can(req, 'quan_ly_cao_nhat');
+    const b = req.body;
+    const realm = `apvhs-${b.ma}`;
+    const rieng = (b.ten_mien_rieng ?? []).map((t) => t.toLowerCase());
+    if (rieng.some((t) => t === tc.tenMienGoc || t.endsWith(`.${tc.tenMienGoc}`))) {
+      throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Tên miền riêng không được thuộc tên miền gốc của hệ thống');
+    }
+    let daTaoRealm = false;
+    try {
+      const kq = await giaoDich(req.db, async (c) => {
+        if ((await c.query('SELECT 1 FROM don_vi WHERE ma = $1 OR realm = $2', [b.ma, realm])).rowCount) {
+          throw new LoiApi(409, 'trung_ma', 'Mã đơn vị đã tồn tại');
+        }
+        if (rieng.length && (await c.query('SELECT 1 FROM don_vi WHERE ten_mien_rieng && $1', [rieng])).rowCount) {
+          throw new LoiApi(409, 'trung_ten_mien', 'Tên miền riêng đã gắn với đơn vị khác');
+        }
+        const cot = ['ma', 'realm', 'ten_mien_rieng', ...COT_SUA.filter((k) => k !== 'ten_mien_rieng' && b[k] !== undefined)];
+        const gt = cot.map((k) => (k === 'ma' ? b.ma : k === 'realm' ? realm : k === 'ten_mien_rieng' ? rieng
+          : k === 'phan_he' || k === 'han_muc' ? JSON.stringify(b[k]) : b[k]));
+        // phan_he, han_muc: gộp với mặc định của bảng để thiếu khóa nào giữ mặc định khóa đó.
+        const { rows } = await c.query<{ id: number }>(
+          `INSERT INTO don_vi (${cot.join(', ')}) VALUES (${cot.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`, gt);
+        const id = rows[0]!.id;
+        await c.query(`UPDATE don_vi SET
+            phan_he = '{"van_hoa_so": true, "ban_do_ocop": true, "nhan_biet_nguoi_den": true, "ai_ho_tro": false}'::jsonb || $2::jsonb,
+            han_muc = '{"dung_luong_gb": 50, "so_man_hinh": 20, "ai_luot_thang": 0}'::jsonb || $3::jsonb
+          WHERE id = $1`, [id, JSON.stringify(b.phan_he ?? {}), JSON.stringify(b.han_muc ?? {})]);
+        // Ghi danh mục ấp trong phạm vi đơn vị mới (RLS kiểm tra don_vi_id).
+        await c.query(`SELECT set_config('app.don_vi', $1, true)`, [String(id)]);
+        for (const [i, a] of (b.ds_ap ?? []).entries()) {
+          await c.query('INSERT INTO ap (ma, ten, thu_tu) VALUES ($1, $2, $3)', [a.ma, a.ten, i + 1]);
+        }
+        await c.query(`SELECT set_config('app.don_vi', '', true)`);
+        const sau = (await c.query(`SELECT ${COT_CHI_TIET} FROM don_vi WHERE id = $1`, [id])).rows[0];
+        await ghi(c, req, 'tao_don_vi', id, null, { ...sau, so_ap: b.ds_ap?.length ?? 0, quan_tri: b.quan_tri.email });
+        // Tạo realm sau cùng, trước khi chốt: Keycloak lỗi thì toàn bộ thao tác trên CSDL được hoàn tác.
+        const tao = await app.capPhat.taoRealm({
+          realm, tenHienThi: `${b.ten} – Ấp văn hóa số`, nguon: nguonCua(b.ma, rieng),
+          quanTri: { email: b.quan_tri.email, hoTen: b.quan_tri.ho_ten },
+        });
+        daTaoRealm = true;
+        return { ...sau, da_gui_thu_moi: tao.daGuiThu };
+      });
+      return reply.status(201).send(kq);
+    } catch (e) {
+      if (daTaoRealm) await app.capPhat.xoaRealm(realm).catch((x) => req.log.error(x, 'không dọn được realm'));
+      if (e instanceof LoiCapPhat) throw new LoiApi(502, 'loi_cap_phat', e.message);
+      if ((e as { code?: string }).code === '23505') throw new LoiApi(409, 'trung_ma', 'Mã ấp bị trùng trong danh sách');
+      throw e;
+    }
+  });
+
+  app.put<{ Params: { ma: string }; Body: Record<string, unknown> }>('/don-vi/:ma', {
+    schema: { ...bao, summary: 'Sửa cấu hình đơn vị', params: { type: 'object', required: ['ma'], properties: { ma: maDonVi } }, body: suaDauVao },
+  }, async (req) => {
+    can(req, 'quan_ly_cao_nhat');
+    const b = { ...req.body };
+    if (Array.isArray(b.ten_mien_rieng)) {
+      b.ten_mien_rieng = (b.ten_mien_rieng as string[]).map((t) => t.toLowerCase());
+      if ((b.ten_mien_rieng as string[]).some((t) => t === tc.tenMienGoc || t.endsWith(`.${tc.tenMienGoc}`))) {
+        throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Tên miền riêng không được thuộc tên miền gốc của hệ thống');
+      }
+    }
+    return giaoDich(req.db, async (c) => {
+      const cu = (await c.query(`SELECT ${COT_CHI_TIET} FROM don_vi WHERE ma = $1 FOR UPDATE`, [req.params.ma])).rows[0];
+      if (!cu) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy đơn vị');
+      if (b.ten_mien_rieng && (b.ten_mien_rieng as string[]).length
+        && (await c.query('SELECT 1 FROM don_vi WHERE id <> $1 AND ten_mien_rieng && $2', [cu.id, b.ten_mien_rieng])).rowCount) {
+        throw new LoiApi(409, 'trung_ten_mien', 'Tên miền riêng đã gắn với đơn vị khác');
+      }
+      const cot = COT_SUA.filter((k) => b[k] !== undefined);
+      const gt = cot.map((k) => (k === 'phan_he' || k === 'han_muc' ? JSON.stringify(b[k]) : b[k]));
+      const dat = cot.map((k, i) => (k === 'phan_he' || k === 'han_muc' ? `${k} = ${k} || $${i + 2}::jsonb` : `${k} = $${i + 2}`));
+      await c.query(`UPDATE don_vi SET ${dat.join(', ')}, ngay_sua = now() WHERE id = $1`, [cu.id, ...gt]);
+      const sau = (await c.query(`SELECT ${COT_CHI_TIET} FROM don_vi WHERE id = $1`, [cu.id])).rows[0];
+      await ghi(c, req, 'sua_don_vi', cu.id, cu, sau);
+      if (b.ten_mien_rieng && JSON.stringify(cu.ten_mien_rieng) !== JSON.stringify(sau.ten_mien_rieng)) {
+        try {
+          await app.capPhat.capNhatNguon(cu.realm, nguonCua(cu.ma, sau.ten_mien_rieng));
+        } catch (e) {
+          if (e instanceof LoiCapPhat) throw new LoiApi(502, 'loi_cap_phat', e.message);
+          throw e;
+        }
+      }
+      return sau;
+    });
+  });
+
+  app.post<{ Params: { ma: string }; Body: { trang_thai: string; ly_do: string } }>('/don-vi/:ma/trang-thai', {
+    schema: {
+      ...bao, summary: 'Đổi trạng thái đơn vị (chạy thử, chính thức, tạm dừng…)',
+      params: { type: 'object', required: ['ma'], properties: { ma: maDonVi } },
+      body: {
+        type: 'object', additionalProperties: false, required: ['trang_thai', 'ly_do'],
+        properties: {
+          trang_thai: { type: 'string', enum: ['dang_dung', 'chay_thu', 'chinh_thuc', 'tam_dung'] },
+          ly_do: { type: 'string', minLength: 5, maxLength: 1000 },
+        },
+      },
+    },
+  }, async (req) => {
+    can(req, 'quan_ly_cao_nhat');
+    return giaoDich(req.db, async (c) => {
+      const cu = (await c.query<{ id: number; trang_thai: string }>('SELECT id, trang_thai FROM don_vi WHERE ma = $1 FOR UPDATE', [req.params.ma])).rows[0];
+      if (!cu) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy đơn vị');
+      if (cu.trang_thai === req.body.trang_thai) throw new LoiApi(409, 'khong_doi', 'Đơn vị đang ở trạng thái này');
+      await c.query('UPDATE don_vi SET trang_thai = $2, ngay_sua = now() WHERE id = $1', [cu.id, req.body.trang_thai]);
+      await ghi(c, req, 'doi_trang_thai', cu.id, { trang_thai: cu.trang_thai }, { trang_thai: req.body.trang_thai, ly_do: req.body.ly_do.trim() });
+      return (await c.query(`SELECT ${COT_CHI_TIET} FROM don_vi WHERE id = $1`, [cu.id])).rows[0];
+    });
+  });
+
+  app.get<{ Querystring: { don_vi?: string; trang: number; so_luong: number } }>('/nhat-ky', {
+    schema: {
+      ...bao, summary: 'Nhật ký thao tác của nhà sản xuất',
+      querystring: {
+        type: 'object', additionalProperties: false,
+        properties: {
+          don_vi: maDonVi,
+          trang: { type: 'integer', minimum: 1, maximum: 10000, default: 1 },
+          so_luong: { type: 'integer', minimum: 1, maximum: 100, default: 30 },
+        },
+      },
+    },
+  }, async (req) => {
+    const { don_vi, trang, so_luong } = req.query;
+    const loc = `WHERE $1::text IS NULL OR d.ma = $1`;
+    const tong = Number((await req.db.query(`SELECT count(*) FROM nhat_ky_nsx n LEFT JOIN don_vi d ON d.id = n.don_vi_id ${loc}`, [don_vi ?? null])).rows[0].count);
+    const muc = (await req.db.query(
+      `SELECT n.id, n.thoi_diem, n.nguoi_ten, n.hanh_dong, d.ma AS don_vi_ma, d.ten AS don_vi_ten, n.truoc, n.sau
+       FROM nhat_ky_nsx n LEFT JOIN don_vi d ON d.id = n.don_vi_id ${loc} ORDER BY n.id DESC LIMIT $2 OFFSET $3`,
+      [don_vi ?? null, so_luong, (trang - 1) * so_luong])).rows;
+    return { tong, muc };
+  });
+};

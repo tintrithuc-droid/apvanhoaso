@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { TG } from './CauHinhContext';
 import { useUngDung } from './ApContext';
 import { BieuMauDiem, BieuMauNoiDung, BieuMauSanPham } from './CacBieuMau';
 import { BieuTuong } from './BieuTuong';
@@ -8,13 +9,13 @@ import { Sao } from './ThanhPhan';
 import { TrangQuyTrinh } from './TrangQuyTrinh';
 import { TEN_LOAI, TEN_LOAI_DIEM, type Diem, type NoiDung, type SanPham } from './kieu';
 
-const phamVi = (d: { ap_ten?: string | null }) => d.ap_ten ?? 'Toàn xã';
+const phamVi = (d: { ap_ten?: string | null }) => d.ap_ten ?? `Toàn ${TG.capTren}`;
 
 export function TrangNoiDung() {
   const { api } = useUngDung();
   return (
     <TrangQuyTrinh<NoiDung>
-      tieuDe="Tin tức, bài viết" moTa="Tin tức, lịch sử truyền thống, album ảnh, video hiển thị trên màn hình ấp và điện thoại."
+      tieuDe="Tin tức, bài viết" moTa={`Tin tức, lịch sử truyền thống, album ảnh, video hiển thị trên màn hình ${TG.coSo} và điện thoại.`}
       tenMuc="bài viết" nutTao="Viết bài mới" bo={api.noiDung} locCoDinh={{ la_sach: false }} ten={(d) => d.tieu_de}
       boLocThem={{ nhan: 'Loại', khoa: 'loai', lua: Object.entries(TEN_LOAI).filter(([k]) => k !== 'sach') }}
       cot={[
@@ -59,13 +60,13 @@ export function TrangDiem() {
   const { api } = useUngDung();
   return (
     <TrangQuyTrinh<Diem>
-      tieuDe="Điểm trên bản đồ" moTa="Di tích, điểm văn hóa, du lịch, cơ sở sản xuất của 9 ấp; mỗi điểm có tọa độ để hiện trên bản đồ số."
+      tieuDe="Điểm trên bản đồ" moTa={`Di tích, điểm văn hóa, du lịch, cơ sở sản xuất của các ${TG.coSo}; mỗi điểm có tọa độ để hiện trên bản đồ số.`}
       tenMuc="điểm" nutTao="Thêm điểm" bo={api.diem} ten={(d) => d.ten}
       boLocThem={{ nhan: 'Lớp bản đồ', khoa: 'loai', lua: Object.entries(TEN_LOAI_DIEM) }}
       cot={[
         { tieuDe: 'Tên điểm', rong: '34%', hien: (d) => <strong>{d.ten}</strong> },
         { tieuDe: 'Lớp', hien: (d) => TEN_LOAI_DIEM[d.loai] },
-        { tieuDe: 'Ấp', hien: phamVi },
+        { tieuDe: TG.CoSo, hien: phamVi },
         { tieuDe: 'Vị trí', hien: (d) => (
           <a href={`https://www.openstreetmap.org/?mlat=${d.vi_do}&mlon=${d.kinh_do}#map=17/${d.vi_do}/${d.kinh_do}`} target="_blank" rel="noopener noreferrer" className="nho-chu">
             {d.vi_do.toFixed(4)}, {d.kinh_do.toFixed(4)}<span className="an"> (mở bản đồ trong thẻ mới)</span></a>) },
@@ -79,14 +80,14 @@ export function TrangSanPham() {
   const { api } = useUngDung();
   return (
     <TrangQuyTrinh<SanPham>
-      tieuDe="Sản phẩm OCOP, đặc trưng" moTa="Sản phẩm OCOP có hạng sao và sản phẩm đặc trưng của các ấp, gắn với nơi sản xuất trên bản đồ."
+      tieuDe="Sản phẩm OCOP, đặc trưng" moTa={`Sản phẩm OCOP có hạng sao và sản phẩm đặc trưng của các ${TG.coSo}, gắn với nơi sản xuất trên bản đồ.`}
       tenMuc="sản phẩm" nutTao="Thêm sản phẩm" bo={api.sanPham} ten={(d) => d.ten}
       boLocThem={{ nhan: 'Nhóm', khoa: 'ocop', lua: [['true', 'Sản phẩm OCOP'], ['false', 'Sản phẩm đặc trưng']] }}
       cot={[
         { tieuDe: 'Sản phẩm', rong: '30%', hien: (d) => <strong>{d.ten}</strong> },
         { tieuDe: 'Chủ thể', hien: (d) => d.chu_the },
         { tieuDe: 'OCOP', hien: (d) => <Sao n={d.hang_sao} /> },
-        { tieuDe: 'Ấp', hien: phamVi },
+        { tieuDe: TG.CoSo, hien: phamVi },
       ]}
       bieuMau={(cu, xong, huy) => <BieuMauSanPham cu={cu} onXong={xong} onHuy={huy} />}
     />

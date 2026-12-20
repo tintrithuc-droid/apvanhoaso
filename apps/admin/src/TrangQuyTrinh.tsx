@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { TG } from './CauHinhContext';
 import { useUngDung } from './ApContext';
 import { BieuTuong } from './BieuTuong';
 import { HopThoai } from './HopThoai';
@@ -172,7 +173,7 @@ export function TrangQuyTrinh<T extends DongQuyTrinh>(p: {
             if (lyDo.trim().length < 5) { setLoiLyDo('Nhập lý do gỡ, tối thiểu 5 ký tự.'); document.getElementById('ly-do-go')?.focus(); return; }
             const d = go; setGo(null); void lam(() => bo.go(d.id, lyDo.trim()), `Đã gỡ: ${p.ten(d)}`);
           }}>
-            <p><strong>{p.ten(go)}</strong> sẽ không còn hiện trên màn hình các ấp và trên điện thoại. Có thể sửa và gửi duyệt lại sau.</p>
+            <p><strong>{p.ten(go)}</strong> sẽ không còn hiện trên màn hình các {TG.coSo} và trên điện thoại. Có thể sửa và gửi duyệt lại sau.</p>
             <label htmlFor="ly-do-go">Lý do gỡ <span aria-hidden="true">*</span></label>
             <textarea id="ly-do-go" rows={3} value={lyDo} onChange={(e) => setLyDo(e.target.value)} aria-invalid={!!loiLyDo} aria-describedby={loiLyDo ? 'loi-go' : undefined} />
             {loiLyDo && <p id="loi-go" className="loi-o" role="alert">{loiLyDo}</p>}

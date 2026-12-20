@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { TG } from './CauHinhContext';
 import { useUngDung } from './ApContext';
 import { NutBieuMau, O, sangIso, sangLocal, useBieuMau } from './BieuMau';
 import { BieuTuong } from './BieuTuong';
@@ -12,7 +13,7 @@ function ChonAp(p: { id: string; giaTri: string; doi: (v: string) => void; dsAp:
   const xa = laNguoiDuyet(toi);
   return (
     <select id={`bm-${p.id}`} value={p.giaTri} onChange={(e) => p.doi(e.target.value)} disabled={!xa}>
-      {xa && p.choToanXa !== false && <option value="">Toàn xã (hiện ở cả 9 ấp)</option>}
+      {xa && p.choToanXa !== false && <option value="">Toàn {TG.capTren} (hiện ở tất cả các {TG.coSo})</option>}
       {p.dsAp.filter((a) => xa || a.id === toi.ap_id).map((a) => <option key={a.id} value={a.id}>{a.ten}</option>)}
     </select>
   );
@@ -68,7 +69,7 @@ export function BieuMauNoiDung(p: { cu: NoiDung | null; laSach?: boolean; onXong
               {Object.entries(TEN_LOAI).filter(([k]) => p.laSach || p.cu?.loai === 'sach' || k !== 'sach').map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </O>
-          <O id="ap" nhan="Phạm vi hiển thị" goiY="Nội dung của ấp hiện trên màn hình ấp đó; nội dung toàn xã hiện ở cả 9 ấp.">
+          <O id="ap" nhan="Phạm vi hiển thị" goiY={`Nội dung của ${TG.coSo} hiện trên màn hình ${TG.coSo} đó; nội dung toàn ${TG.capTren} hiện ở tất cả các ${TG.coSo}.`}>
             <ChonAp id="ap" giaTri={apId} doi={setApId} dsAp={dsAp} />
           </O>
         </div>
@@ -149,7 +150,7 @@ export function BieuMauDiem(p: { cu: Diem | null; onXong: (d: Diem) => void; onH
               {Object.entries(TEN_LOAI_DIEM).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </O>
-          <O id="ap" nhan="Thuộc ấp"><ChonAp id="ap" giaTri={apId} doi={setApId} dsAp={dsAp} /></O>
+          <O id="ap" nhan={`Thuộc ${TG.coSo}`}><ChonAp id="ap" giaTri={apId} doi={setApId} dsAp={dsAp} /></O>
         </div>
         <O id="ten" nhan="Tên điểm" batBuoc baoLoi={baoLoi('ten')}>
           <input id="bm-ten" value={ten} onChange={(e) => setTen(e.target.value)} maxLength={200} {...aria('ten')} />
@@ -232,7 +233,7 @@ export function BieuMauSanPham(p: { cu: SanPham | null; onXong: (s: SanPham) => 
         <O id="ten" nhan="Tên sản phẩm" batBuoc baoLoi={baoLoi('ten')}><input id="bm-ten" value={ten} onChange={(e) => setTen(e.target.value)} maxLength={200} {...aria('ten')} /></O>
         <O id="chuThe" nhan="Chủ thể sản xuất" batBuoc baoLoi={baoLoi('chuThe')}><input id="bm-chuThe" value={chuThe} onChange={(e) => setChuThe(e.target.value)} maxLength={200} {...aria('chuThe')} /></O>
         <div className="hai-cot">
-          <O id="ap" nhan="Thuộc ấp"><ChonAp id="ap" giaTri={apId} doi={setApId} dsAp={dsAp} /></O>
+          <O id="ap" nhan={`Thuộc ${TG.coSo}`}><ChonAp id="ap" giaTri={apId} doi={setApId} dsAp={dsAp} /></O>
           <O id="diem" nhan="Nơi sản xuất, điểm bán" goiY="Gắn với một điểm trên bản đồ để người xem được chỉ đường.">
             <select id="bm-diem" value={diemId} onChange={(e) => setDiemId(e.target.value)}>
               <option value="">Chưa gắn điểm</option>

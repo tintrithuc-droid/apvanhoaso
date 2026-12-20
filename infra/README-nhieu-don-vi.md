@@ -1,0 +1,49 @@
+# Vận hành nhiều xã phường trên một hệ thống
+
+Mỗi xã phường là một **đơn vị** (bảng `don_vi`): tên miền con `<mã>.apvanhoaso.trithucsoft.vn`,
+realm Keycloak riêng `apvhs-<mã>`, dữ liệu tách bằng `don_vi_id` + chính sách RLS của PostgreSQL.
+Cổng nhà sản xuất (Superadmin) ở `quantri.apvanhoaso.trithucsoft.vn`, đăng nhập realm `nha-san-xuat`.
+
+## 1. DNS và Caddy
+- Bản ghi `*.apvanhoaso` A → địa chỉ máy chủ (và `apvanhoaso`, `auth.apvanhoaso` như cũ).
+- Dùng khối `https://` trong `caddy-apvanhoaso.mau`: chứng chỉ cấp theo từng tên miền khi có truy cập
+  đầu tiên; Caddy hỏi `/api/v1/kiem-ten-mien` nên chỉ cấp cho tên miền thuộc đơn vị có thật.
+  Các site khác trên cùng Caddy (QLDA…) khai báo tên cụ thể nên không bị ảnh hưởng.
+
+## 2. Hai tài khoản CSDL
+RLS bị bỏ qua với superuser và tài khoản có BYPASSRLS, nên API **từ chối khởi động** nếu dùng loại đó.
+
+```sql
+-- chạy một lần bằng tài khoản quản trị PostgreSQL
+CREATE ROLE apvhs_chu LOGIN PASSWORD '...';                       -- chủ sở hữu bảng, chạy migration
+CREATE ROLE apvhs_api LOGIN PASSWORD '...' NOSUPERUSER NOBYPASSRLS; -- API dùng
+ALTER DATABASE apvhs OWNER TO apvhs_chu;
+\c apvhs
+CREATE EXTENSION IF NOT EXISTS postgis;                             -- cần quyền quản trị
+ALTER SCHEMA public OWNER TO apvhs_chu;
+GRANT USAGE ON SCHEMA public TO apvhs_api;
+ALTER DEFAULT PRIVILEGES FOR ROLE apvhs_chu IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO apvhs_api;
+ALTER DEFAULT PRIVILEGES FOR ROLE apvhs_chu IN SCHEMA public GRANT USAGE ON SEQUENCES TO apvhs_api;
+```
+Nếu bảng đã có từ trước (máy .22), chuyển chủ sở hữu bảng sang `apvhs_chu` và cấp quyền cho bảng đã có:
+`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO apvhs_api; GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO apvhs_api;`
+
+## 3. Keycloak
+- Nhập `keycloak/realm-nha-san-xuat.json`; tạo tài khoản cán bộ Tri Thức, gán `quan_ly_cao_nhat` hoặc `ky_thuat_nsx`,
+  bật xác thực hai lớp bắt buộc (như realm đơn vị).
+- Tạo client `apvhs-cap-phat` trong realm `master`: confidential, chỉ bật *Service accounts*, gán vai trò
+  `create-realm` của realm master (Keycloak tự cấp quyền quản trị realm mới cho tài khoản đã tạo nó; nếu báo thiếu
+  quyền khi cấu hình realm mới thì gán thêm `admin`). Đưa client id/secret vào `.env`
+  (`KC_CAP_PHAT_*`). Thiếu hai biến này thì cổng nhà sản xuất vẫn chạy nhưng không tạo được đơn vị mới.
+- Cấu hình máy chủ thư (SMTP) cho realm mẫu để thư mời quản trị xã gửi được; nếu chưa có, cổng báo
+  "chưa gửi được thư mời" và gửi lại trong Keycloak.
+
+## 4. Nâng cấp máy đang có dữ liệu Châu Thành
+Migration `003_nhieu_don_vi.sql` tự gán toàn bộ dữ liệu cũ cho đơn vị `chau-thanh` và giữ realm cũ `apvhs`
+(tài khoản đang có vẫn đăng nhập được). Truy cập qua `chau-thanh.apvanhoaso.trithucsoft.vn`, hoặc đặt
+`DON_VI_MAC_DINH=chau-thanh` để tên miền cũ `apvanhoaso.trithucsoft.vn` vẫn vào Châu Thành.
+Realm cũ cần thêm địa chỉ mới vào client `apvhs-admin` (redirect URI, web origin):
+`https://chau-thanh.apvanhoaso.trithucsoft.vn/quan-tri/*`.
+
+## 5. Dữ liệu mẫu
+`node dist/du-lieu-mau-cli.js nap <mã đơn vị>` / `xoa <mã đơn vị>` — nạp, xóa đúng trong đơn vị đó.

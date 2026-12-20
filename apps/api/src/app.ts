@@ -7,24 +7,38 @@ import pg from 'pg';
 
 // bigint (id, count) đọc thành số: các giá trị trong hệ thống nhỏ hơn 2^53.
 pg.types.setTypeParser(20, (v) => Number(v));
-import { taoXacThuc, type NguoiDung, type TuyChonXacThuc } from './auth.js';
+import { issuerCua, taoXacThuc, type NguoiDung, type TuyChonXacThuc } from './auth.js';
+import { csdlDonVi, csdlHeThong, csdlNhaSanXuat, type Csdl } from './csdl.js';
+import { nhanDien, type CauHinhDonVi, type DonVi } from './don-vi.js';
+import type { CapPhatRealm } from './keycloak-cap-phat.js';
 import { LoiApi } from './loi.js';
 import { tuyenCongKhai } from './routes/cong-khai.js';
+import { tuyenNhaSanXuat } from './routes/nha-san-xuat.js';
 import { tuyenQuanTri } from './routes/quan-tri.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
     nguoiDung?: NguoiDung;
+    /** Đơn vị (xã, phường) nhận ra từ tên miền; null ở cổng nhà sản xuất. */
+    donVi: DonVi | null;
+    cheDo: 'don_vi' | 'nsx' | 'khong_ro';
+    /** Kết nối CSDL đúng phạm vi của yêu cầu (RLS). */
+    db: Csdl;
   }
   interface FastifyInstance {
-    pool: pg.Pool;
-    xacThuc: (req: FastifyRequest) => Promise<NguoiDung>;
+    xacThuc: ReturnType<typeof taoXacThuc>;
+    capPhat: CapPhatRealm;
+    oidcGoc: string;
+    /** Bể kết nối gốc: chỉ dùng trong các hàm tạo Csdl có phạm vi. */
+    bePool: pg.Pool;
   }
 }
 
 export interface TuyChonUngDung {
   pool: pg.Pool;
   xacThuc: TuyChonXacThuc;
+  donVi?: CauHinhDonVi;
+  capPhat: CapPhatRealm;
   corsOrigins?: string[];
   logger?: boolean | { level: string };
   /** Số yêu cầu tối đa mỗi phút cho một địa chỉ. */
@@ -41,8 +55,30 @@ export async function taoUngDung(tc: TuyChonUngDung): Promise<FastifyInstance> {
     ajv: { customOptions: { removeAdditional: false, coerceTypes: 'array', useDefaults: true, allErrors: false } },
   });
 
-  app.decorate('pool', tc.pool);
+  app.decorate('bePool', tc.pool);
   app.decorate('xacThuc', taoXacThuc(tc.xacThuc));
+  app.decorate('capPhat', tc.capPhat);
+  app.decorate('oidcGoc', tc.xacThuc.oidcGoc);
+  app.decorateRequest('donVi', null);
+  app.decorateRequest('cheDo', 'khong_ro');
+  app.decorateRequest('db', null as unknown as Csdl);
+
+  // Nhận đơn vị theo tên miền cho mọi tuyến /api/v1 (trừ kiểm tra sức khỏe, tài liệu API).
+  app.addHook('onRequest', async (req) => {
+    const url = req.url.split('?')[0]!;
+    if (!url.startsWith('/api/v1/') || ['/api/v1/suc-khoe', '/api/v1/openapi.json', '/api/v1/kiem-ten-mien'].includes(url)) return;
+    const kq = await nhanDien(tc.pool, tc.donVi ?? {}, req.hostname);
+    req.cheDo = kq.cheDo;
+    if (kq.cheDo === 'don_vi') {
+      req.donVi = kq.donVi;
+      req.db = csdlDonVi(tc.pool, kq.donVi.id);
+      if (kq.donVi.trang_thai === 'tam_dung') throw new LoiApi(503, 'don_vi_tam_dung', 'Hệ thống của đơn vị đang tạm dừng');
+    } else if (kq.cheDo === 'nsx') {
+      req.db = url.startsWith('/api/v1/nsx/') ? csdlNhaSanXuat(tc.pool) : csdlHeThong(tc.pool);
+    } else {
+      req.db = csdlHeThong(tc.pool);
+    }
+  });
 
   await app.register(helmet, {
     contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
@@ -82,7 +118,41 @@ export async function taoUngDung(tc: TuyChonUngDung): Promise<FastifyInstance> {
   });
   app.get('/api/v1/openapi.json', { schema: { hide: true } }, async () => app.swagger());
 
-  await app.register(tuyenCongKhai, { prefix: '/api/v1' });
-  await app.register(tuyenQuanTri, { prefix: '/api/v1/quan-tri' });
+  // Caddy hỏi trước khi tự cấp chứng chỉ cho một tên miền (on-demand TLS): chỉ đồng ý tên miền thuộc một đơn vị.
+  app.get<{ Querystring: { domain: string } }>('/api/v1/kiem-ten-mien', {
+    schema: { hide: true, querystring: { type: 'object', required: ['domain'], properties: { domain: { type: 'string', maxLength: 253 } } } },
+  }, async (req, reply) => {
+    const kq = await nhanDien(tc.pool, { tenMienGoc: tc.donVi?.tenMienGoc }, req.query.domain);
+    return kq.cheDo === 'khong_ro' ? reply.status(404).send({ loi: 'khong_tim_thay' }) : { dong_y: true };
+  });
+
+  // Cấu hình cho trang quản trị, trang công khai, màn hình: biết mình đang ở đơn vị nào, đăng nhập realm nào.
+  app.get('/api/v1/cau-hinh', { schema: { tags: ['Công khai'], summary: 'Cấu hình theo tên miền đang truy cập' } }, async (req) => {
+    if (req.cheDo === 'nsx') {
+      return { che_do: 'nsx', oidc: { authority: issuerCua(tc.xacThuc.oidcGoc, 'nha-san-xuat'), client_id: 'apvhs-nsx' } };
+    }
+    const dv = req.donVi;
+    if (!dv) throw new LoiApi(404, 'khong_tim_thay_don_vi', 'Không xác định được xã, phường theo địa chỉ truy cập');
+    return {
+      che_do: 'don_vi',
+      don_vi: { ma: dv.ma, ten: dv.ten, loai: dv.loai, tinh: dv.tinh, ten_goi_co_so: dv.ten_goi_co_so, giao_dien: dv.giao_dien,
+        logo: dv.logo, phan_he: dv.phan_he },
+      oidc: { authority: issuerCua(tc.xacThuc.oidcGoc, dv.realm), client_id: 'apvhs-admin' },
+    };
+  });
+
+  await app.register(async (con) => {
+    con.addHook('onRequest', async (req) => {
+      if (req.cheDo !== 'don_vi') throw new LoiApi(404, 'khong_tim_thay_don_vi', 'Không xác định được xã, phường theo địa chỉ truy cập');
+    });
+    await con.register(tuyenCongKhai);
+    await con.register(tuyenQuanTri, { prefix: '/quan-tri' });
+  }, { prefix: '/api/v1' });
+  await app.register(async (con) => {
+    con.addHook('onRequest', async (req) => {
+      if (req.cheDo !== 'nsx') throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy');
+    });
+    await con.register(tuyenNhaSanXuat, { tenMienGoc: tc.donVi?.tenMienGoc ?? '' });
+  }, { prefix: '/api/v1/nsx' });
   return app;
 }

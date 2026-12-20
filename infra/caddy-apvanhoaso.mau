@@ -1,5 +1,18 @@
 # Mẫu khối site cho Caddy trên máy chủ (ghép vào cấu hình đang có).
-apvanhoaso.trithucsoft.vn {
+# Nhiều đơn vị: mỗi xã phường một tên miền con <mã>.apvanhoaso.trithucsoft.vn, cổng nhà sản xuất ở
+# quantri.apvanhoaso.trithucsoft.vn, xã có thể trỏ thêm tên miền riêng (CNAME). Chứng chỉ cấp theo
+# từng tên miền khi có truy cập đầu tiên (on-demand TLS); Caddy hỏi API trước để chỉ cấp cho tên miền
+# thuộc một đơn vị có thật. Cần bản ghi DNS: *.apvanhoaso A -> địa chỉ máy chủ.
+{
+	on_demand_tls {
+		ask http://127.0.0.1:3101/api/v1/kiem-ten-mien
+	}
+}
+
+https:// {
+	tls {
+		on_demand
+	}
 	encode zstd gzip
 	handle /api/* {
 		reverse_proxy 127.0.0.1:3101

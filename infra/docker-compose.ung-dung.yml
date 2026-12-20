@@ -8,9 +8,13 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: ${API_DATABASE_URL}
-      OIDC_ISSUER: https://auth.${TEN_MIEN}/realms/apvhs
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL}
+      OIDC_GOC: https://auth.${TEN_MIEN}
       OIDC_AUDIENCE: apvhs-api
-      CORS_ORIGINS: https://${TEN_MIEN}
+      TEN_MIEN_GOC: ${TEN_MIEN}
+      DON_VI_MAC_DINH: ${DON_VI_MAC_DINH:-}
+      KC_CAP_PHAT_CLIENT_ID: ${KC_CAP_PHAT_CLIENT_ID:-}
+      KC_CAP_PHAT_SECRET: ${KC_CAP_PHAT_SECRET:-}
       LOG_LEVEL: info
     ports: ["127.0.0.1:3101:3000"]
     read_only: true
@@ -21,8 +25,6 @@ services:
     build:
       context: ..
       dockerfile: apps/admin/Dockerfile
-      args:
-        VITE_OIDC_AUTHORITY: https://auth.${TEN_MIEN}/realms/apvhs
     image: apvhs/admin:${PHIEN_BAN:-dev}
     restart: unless-stopped
     environment:

@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { canVaiTro } from '../auth.js';
+import { donViCua } from '../don-vi.js';
 import { LoiApi } from '../loi.js';
 import {
   dangKyTaiNguyen, ghiNhatKy, giaoDich, kiemPhamVi, laNguoiDuyet, nguoi, VAI_TRO_SOAN, type NguoiDungPhamVi,
@@ -24,13 +25,13 @@ function kiemLich(b: Record<string, unknown>) {
 export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
   // Mọi tuyến quản trị cần đăng nhập và có vai trò; đồng bộ hồ sơ người dùng vào CSDL.
   app.addHook('onRequest', async (req) => {
-    const nd = await app.xacThuc(req);
+    const nd = await app.xacThuc.donVi(req, donViCua(req).realm);
     if (nd.vaiTro.length === 0) throw new LoiApi(403, 'chua_phan_quyen', 'Tài khoản chưa được phân quyền trong hệ thống');
     let apId: number | null = null;
-    if (nd.apMa) apId = (await app.pool.query<{ id: number }>('SELECT id FROM ap WHERE ma = $1', [nd.apMa])).rows[0]?.id ?? null;
-    await app.pool.query(
+    if (nd.apMa) apId = (await req.db.query<{ id: number }>('SELECT id FROM ap WHERE ma = $1', [nd.apMa])).rows[0]?.id ?? null;
+    await req.db.query(
       `INSERT INTO nguoi_dung (id, ho_ten, vai_tro, ap_id, lan_cuoi) VALUES ($1, $2, $3, $4, now())
-       ON CONFLICT (id) DO UPDATE SET ho_ten = EXCLUDED.ho_ten, vai_tro = EXCLUDED.vai_tro, ap_id = EXCLUDED.ap_id, lan_cuoi = now()`,
+       ON CONFLICT (don_vi_id, id) DO UPDATE SET ho_ten = EXCLUDED.ho_ten, vai_tro = EXCLUDED.vai_tro, ap_id = EXCLUDED.ap_id, lan_cuoi = now()`,
       [nd.id, nd.hoTen, nd.vaiTro, apId]);
     req.nguoiDung = { ...nd, apId } as NguoiDungPhamVi;
   });
@@ -39,7 +40,7 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
 
   app.get('/toi', { schema: { tags: ['Quản trị'], summary: 'Tài khoản đang đăng nhập', ...bao } }, async (req) => {
     const nd = nguoi(req);
-    const ap = nd.apId ? (await app.pool.query('SELECT ten FROM ap WHERE id = $1', [nd.apId])).rows[0] : null;
+    const ap = nd.apId ? (await req.db.query('SELECT ten FROM ap WHERE id = $1', [nd.apId])).rows[0] : null;
     return { id: nd.id, ho_ten: nd.hoTen, vai_tro: nd.vaiTro, ap_ma: nd.apMa, ap_id: nd.apId, ap_ten: ap?.ten ?? null };
   });
 
@@ -58,7 +59,7 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
   }, async (req, reply) => {
     const nd = nguoi(req);
     canVaiTro(nd, 'quan_tri_xa');
-    const ap = await giaoDich(app.pool, async (c) => {
+    const ap = await giaoDich(req.db, async (c) => {
       if ((await c.query('SELECT 1 FROM ap WHERE ma = $1', [req.body.ma])).rowCount) throw new LoiApi(409, 'trung_ma', 'Mã ấp đã tồn tại');
       const { rows } = await c.query('INSERT INTO ap (ma, ten, thu_tu) VALUES ($1, $2, $3) RETURNING id, ma, ten, thu_tu',
         [req.body.ma, req.body.ten, req.body.thu_tu]);
@@ -74,7 +75,7 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
     const nd = nguoi(req);
     canVaiTro(nd, ...VAI_TRO_SOAN);
     kiemPhamVi(nd, req.params.id, 'Ấp');
-    const row = (await app.pool.query(`SELECT ${COT_HO_SO_AP} FROM ap WHERE id = $1`, [req.params.id])).rows[0];
+    const row = (await req.db.query(`SELECT ${COT_HO_SO_AP} FROM ap WHERE id = $1`, [req.params.id])).rows[0];
     if (!row) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy ấp');
     return row;
   });
@@ -87,7 +88,7 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
     canVaiTro(nd, 'quan_tri_xa', 'duyet_noi_dung');
     const b = req.body;
     if ((b.vi_do === null) !== (b.kinh_do === null)) throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Cần nhập đủ cả vĩ độ và kinh độ');
-    return giaoDich(app.pool, async (c) => {
+    return giaoDich(req.db, async (c) => {
       const cu = (await c.query(`SELECT ${COT_HO_SO_AP} FROM ap WHERE id = $1 FOR UPDATE`, [req.params.id])).rows[0];
       if (!cu) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy ấp');
       await c.query(`UPDATE ap SET ten = $2, thu_tu = $3, gioi_thieu = $4, so_ho = $5, so_dan = $6, dia_chi_nvh = $7,
@@ -114,7 +115,7 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
         count(*) FILTER (WHERE trang_thai = 'tra_lai') AS tra_lai,
         count(*) FILTER (WHERE trang_thai = 'nhap') AS nhap
       FROM ${bang} GROUP BY ap_id`;
-    const { rows } = await app.pool.query(`
+    const { rows } = await req.db.query(`
       WITH nd AS (${dem('noi_dung')}), d AS (${dem('diem')}), sp AS (${dem('san_pham')})
       SELECT a.id, a.ma, a.ten, a.so_ho, a.so_dan, (a.gioi_thieu <> '') AS co_gioi_thieu, (a.vi_do IS NOT NULL) AS co_vi_tri,
         coalesce(nd.da_dang, 0)::int AS noi_dung_da_dang, coalesce(d.da_dang, 0)::int AS diem_da_dang,
@@ -126,7 +127,7 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
       FROM ap a LEFT JOIN nd ON nd.ap_id = a.id LEFT JOIN d ON d.ap_id = a.id LEFT JOIN sp ON sp.ap_id = a.id
       WHERE $1::int IS NULL OR a.id = $1
       ORDER BY a.thu_tu, a.ten`, [xa ? null : nd.apId]);
-    const toanXa = xa ? (await app.pool.query(`
+    const toanXa = xa ? (await req.db.query(`
       SELECT (SELECT count(*) FROM noi_dung WHERE ap_id IS NULL AND trang_thai = 'da_duyet')::int AS noi_dung_chung,
         (SELECT count(*) FROM noi_dung WHERE trang_thai = 'cho_duyet')::int + (SELECT count(*) FROM diem WHERE trang_thai = 'cho_duyet')::int
           + (SELECT count(*) FROM san_pham WHERE trang_thai = 'cho_duyet')::int AS cho_duyet,
@@ -146,7 +147,7 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
     schema: { tags: ['Quản trị'], summary: 'Hàng chờ duyệt (nội dung, điểm, sản phẩm), cũ nhất trước', ...bao },
   }, async (req) => {
     canVaiTro(nguoi(req), 'quan_tri_xa', 'duyet_noi_dung');
-    const { rows } = await app.pool.query(`
+    const { rows } = await req.db.query(`
       SELECT * FROM (
         SELECT 'noi_dung' AS kieu, x.id, x.loai::text AS loai, x.tieu_de AS tieu_de, x.tom_tat AS tom_tat, x.ap_id, a.ten AS ap_ten,
           x.nguoi_gui, g.ho_ten AS nguoi_gui_ten, x.nguoi_sua_cuoi, x.ngay_sua, x.du_lieu_mau
@@ -220,10 +221,10 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
   }, async (req) => {
     const nd = nguoi(req);
     canVaiTro(nd, ...VAI_TRO_SOAN);
-    const s = (await app.pool.query('SELECT ap_id FROM noi_dung WHERE id = $1', [req.params.id])).rows[0];
+    const s = (await req.db.query('SELECT ap_id FROM noi_dung WHERE id = $1', [req.params.id])).rows[0];
     if (!s) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy nội dung');
     kiemPhamVi(nd, s.ap_id, 'Sách');
-    return (await app.pool.query('SELECT so_trang, tieu_de, noi_dung, anh, chu_thich FROM sach_trang WHERE noi_dung_id = $1 ORDER BY so_trang', [req.params.id])).rows;
+    return (await req.db.query('SELECT so_trang, tieu_de, noi_dung, anh, chu_thich FROM sach_trang WHERE noi_dung_id = $1 ORDER BY so_trang', [req.params.id])).rows;
   });
 
   app.put<{ Params: { id: number }; Body: { tieu_de: string; noi_dung: string; anh: string | null; chu_thich: string }[] }>('/noi-dung/:id/trang', {
@@ -231,7 +232,7 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
   }, async (req) => {
     const nd = nguoi(req);
     canVaiTro(nd, ...VAI_TRO_SOAN);
-    return giaoDich(app.pool, async (c) => {
+    return giaoDich(req.db, async (c) => {
       const s = (await c.query('SELECT id, ap_id, loai, trang_thai FROM noi_dung WHERE id = $1 FOR UPDATE', [req.params.id])).rows[0];
       if (!s) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy nội dung');
       kiemPhamVi(nd, s.ap_id, 'Sách');
@@ -266,7 +267,7 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
   }, async (req) => {
     canVaiTro(nguoi(req), 'quan_tri_xa', 'duyet_noi_dung');
     const { doi_tuong, so_luong } = req.query;
-    const { rows } = await app.pool.query(
+    const { rows } = await req.db.query(
       `SELECT k.id, k.thoi_diem, k.nguoi, d.ho_ten AS nguoi_ten, k.hanh_dong, k.doi_tuong
          ${doi_tuong ? ', k.truoc, k.sau' : ''}
        FROM nhat_ky k LEFT JOIN nguoi_dung d ON d.id = k.nguoi
