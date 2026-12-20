@@ -4,7 +4,7 @@ import java.util.Properties
 
 plugins {
     id("com.android.application") version "8.13.0"
-    kotlin("android") version "2.2.21"
+    kotlin("android") // cùng phiên bản Kotlin khai báo ở build.gradle.kts gốc
 }
 
 val khoaKy = Properties().apply {
