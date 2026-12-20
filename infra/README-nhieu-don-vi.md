@@ -9,6 +9,18 @@ Cổng nhà sản xuất (Superadmin) ở `quantri.apvanhoaso.trithucsoft.vn`, �
 - Dùng khối `https://` trong `caddy-apvanhoaso.mau`: chứng chỉ cấp theo từng tên miền khi có truy cập
   đầu tiên; Caddy hỏi `/api/v1/kiem-ten-mien` nên chỉ cấp cho tên miền thuộc đơn vị có thật.
   Các site khác trên cùng Caddy (QLDA…) khai báo tên cụ thể nên không bị ảnh hưởng.
+- API chỉ trả lời `/api/v1/kiem-ten-mien` cho kết nối trực tiếp từ máy này hoặc mạng nội bộ
+  (loopback, 10/8, 172.16/12, 192.168/16, fc00::/7; API trong Docker thấy Caddy qua cổng mạng 172.x.0.1),
+  không có `X-Forwarded-For`. Từ ngoài, Caddy chặn đường này (`respond 404`).
+- Kiểm tra sau khi triển khai, chạy trên máy chủ:
+  ```sh
+  curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:3101/api/v1/kiem-ten-mien?domain=chau-thanh.apvanhoaso.trithucsoft.vn'  # 200
+  curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:3101/api/v1/kiem-ten-mien?domain=khong-co.apvanhoaso.trithucsoft.vn'  # 404
+  curl -s -o /dev/null -w '%{http_code}\n' 'https://chau-thanh.apvanhoaso.trithucsoft.vn/api/v1/kiem-ten-mien?domain=x'              # 404 (từ ngoài)
+  ```
+  Nếu dòng đầu ra 404, API không nhận Caddy là nội bộ (xem `docker network inspect`), chứng chỉ sẽ không được cấp.
+- API nhớ kết quả nhận diện tên miền 10 giây trong từng tiến trình. Chạy nhiều tiến trình API thì việc tạm dừng
+  hoặc đổi tên miền có hiệu lực ở tiến trình khác chậm tối đa 10 giây.
 
 ## 2. Hai tài khoản CSDL
 RLS bị bỏ qua với superuser và tài khoản có BYPASSRLS, nên API **từ chối khởi động** nếu dùng loại đó.

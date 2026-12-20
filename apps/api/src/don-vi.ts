@@ -52,6 +52,80 @@ export async function nhanDien(pool: pg.Pool, ch: CauHinhDonVi, host: string): P
   return { cheDo: 'khong_ro' };
 }
 
+/**
+ * Bộ nhận diện có bộ nhớ đệm, dùng cho mỗi yêu cầu.
+ * - Nạp sẵn danh sách mã đơn vị và tên miền riêng (làm mới sau 10 giây hoặc khi bị xóa): tên miền lạ
+ *   bị từ chối ngay, không truy vấn CSDL, không chiếm chỗ trong bộ nhớ đệm.
+ * - Kết quả tên miền hợp lệ giữ 10 giây; đầy thì bỏ mục cũ nhất, không xóa cả bảng.
+ * - Bộ đếm thế hệ: truy vấn bắt đầu trước khi xóa sẽ không ghi kết quả cũ vào bộ nhớ đệm.
+ * Bộ nhớ đệm nằm trong một tiến trình. Nếu chạy nhiều tiến trình API, trạng thái mới (ví dụ tạm dừng)
+ * có hiệu lực ở tiến trình khác sau tối đa 10 giây.
+ */
+export function taoBoNhanDien(pool: pg.Pool, ch: CauHinhDonVi, tuyChon: { thoiGianMs?: number; toiDa?: number } = {}) {
+  const thoiGian = tuyChon.thoiGianMs ?? 10_000;
+  const toiDa = tuyChon.toiDa ?? 2000;
+  const goc = ch.tenMienGoc?.toLowerCase();
+  const boNho = new Map<string, { kq: KetQuaNhanDien; het: number }>();
+  let theHe = 0;
+  let ds: { ma: Set<string>; mien: Set<string>; het: number; theHe: number } | null = null;
+  let dangNap: Promise<{ ma: Set<string>; mien: Set<string> }> | null = null;
+
+  const napDanhSach = async () => {
+    if (ds && ds.het > Date.now() && ds.theHe === theHe) return ds;
+    if (!dangNap) {
+      const g = theHe;
+      dangNap = pool.query<{ ma: string; ten_mien_rieng: string[] | null }>('SELECT ma, ten_mien_rieng FROM ds_ten_nhan_dien()')
+        .then((r) => {
+          const moi = { ma: new Set(r.rows.map((x) => x.ma)), mien: new Set(r.rows.flatMap((x) => x.ten_mien_rieng ?? []).map((x) => x.toLowerCase())) };
+          if (g === theHe) ds = { ...moi, het: Date.now() + thoiGian, theHe: g };
+          return moi;
+        })
+        .finally(() => { dangNap = null; });
+    }
+    return dangNap;
+  };
+
+  const ghi = (h: string, kq: KetQuaNhanDien, g: number) => {
+    if (g !== theHe) return;
+    boNho.delete(h);
+    if (boNho.size >= toiDa) {
+      const cuNhat = boNho.keys().next().value;
+      if (cuNhat !== undefined) boNho.delete(cuNhat);
+    }
+    boNho.set(h, { kq, het: Date.now() + thoiGian });
+  };
+
+  return {
+    async nhanDien(host: string): Promise<KetQuaNhanDien> {
+      const h = host.toLowerCase().replace(/\.$/, '');
+      if (goc && h === `${MA_NHA_SAN_XUAT}.${goc}`) return { cheDo: 'nsx' };
+      const co = boNho.get(h);
+      if (co && co.het > Date.now()) return co.kq;
+      const g = theHe;
+      const danhSach = await napDanhSach();
+      const laDuoiGoc = !!goc && h.endsWith(`.${goc}`);
+      let khoa = h;
+      if (laDuoiGoc) {
+        const nhan = h.slice(0, -goc!.length - 1);
+        if (nhan.includes('.') || !danhSach.ma.has(nhan)) return { cheDo: 'khong_ro' };
+      } else if (!danhSach.mien.has(h)) {
+        if (!ch.donViMacDinh) return { cheDo: 'khong_ro' };
+        khoa = '\u0000mac-dinh'; // mọi tên miền lạ dùng chung một mục: đơn vị mặc định
+        const md = boNho.get(khoa);
+        if (md && md.het > Date.now()) return md.kq;
+      }
+      const kq = await nhanDien(pool, ch, h);
+      ghi(khoa, kq, g);
+      return kq;
+    },
+    xoa() {
+      theHe += 1;
+      boNho.clear();
+      ds = null;
+    },
+  };
+}
+
 export function donViCua(req: FastifyRequest): DonVi {
   if (!req.donVi) throw new LoiApi(404, 'khong_tim_thay_don_vi', 'Không xác định được xã, phường theo địa chỉ truy cập');
   return req.donVi;
