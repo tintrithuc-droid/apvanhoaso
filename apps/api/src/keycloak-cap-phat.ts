@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +23,46 @@ export interface CapPhatRealm {
   taoRealm(yc: YeuCauTaoRealm): Promise<KetQuaTaoRealm>;
   xoaRealm(realm: string): Promise<void>;
   capNhatNguon(realm: string, nguon: string[]): Promise<void>;
+  /** Tài khoản của một đơn vị (dùng cho cổng nhà sản xuất). */
+  dsTaiKhoan(realm: string): Promise<TaiKhoanDonVi[]>;
+  /** Tạo tài khoản với mật khẩu tạm (bắt đổi mật khẩu và cài xác thực hai lớp ở lần đăng nhập đầu). */
+  taoTaiKhoan(realm: string, yc: YeuCauTaiKhoan): Promise<{ id: string; matKhauTam: string }>;
+  datLaiMatKhau(realm: string, id: string): Promise<{ matKhauTam: string }>;
+  batTatTaiKhoan(realm: string, id: string, bat: boolean): Promise<void>;
+}
+
+/** Vai trò được gán cho tài khoản của xã/phường (realm role trên Keycloak). */
+export const VAI_TRO_DON_VI = ['quan_tri_xa', 'duyet_noi_dung', 'can_bo_ap', 'chu_the_ocop', 'ky_thuat'] as const;
+export type VaiTroDonVi = (typeof VAI_TRO_DON_VI)[number];
+
+export interface TaiKhoanDonVi {
+  id: string; ten_dang_nhap: string; ho_ten: string; email: string | null; bat: boolean;
+  vai_tro: VaiTroDonVi[]; ap_ma: string | null; viec_can_lam: string[]; ngay_tao: string | null;
+}
+
+export interface YeuCauTaiKhoan {
+  tenDangNhap: string; hoTen: string; email?: string; vaiTro: VaiTroDonVi[]; apMa?: string | null;
+}
+
+interface KcNguoiDung {
+  id: string; username: string; email?: string; enabled?: boolean; firstName?: string; lastName?: string;
+  attributes?: Record<string, string[]>; requiredActions?: string[]; createdTimestamp?: number;
+}
+
+const CHU_MAT_KHAU = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+/** Mật khẩu tạm 14 ký tự (đủ chính sách độ dài 12 của realm), luôn có chữ hoa, chữ thường, chữ số. */
+export function taoMatKhauTam(): string {
+  for (;;) {
+    const b = randomBytes(14);
+    const s = Array.from(b, (x) => CHU_MAT_KHAU[x % CHU_MAT_KHAU.length]).join('');
+    if (/[A-Z]/.test(s) && /[a-z]/.test(s) && /[0-9]/.test(s)) return s;
+  }
+}
+
+/** Họ tên tiếng Việt: chữ đầu là họ, phần còn lại là tên. */
+function tachHoTen(hoTen: string) {
+  const [ho = '', ...ten] = hoTen.trim().split(/\s+/);
+  return { firstName: ten.join(' ') || ho, lastName: ten.length ? ho : '' };
 }
 
 export interface CauHinhCapPhat {
@@ -33,6 +74,8 @@ export interface CauHinhCapPhat {
 }
 
 export class LoiCapPhat extends Error {}
+export class LoiTrungTaiKhoan extends Error {}
+export class LoiKhongCoTaiKhoan extends Error {}
 
 /** Mỗi lệnh gọi Keycloak chờ tối đa 15 giây, để Keycloak treo không giữ khóa tạo đơn vị lâu. */
 const CHO_TOI_DA = 15_000;
@@ -108,6 +151,61 @@ export function taoCapPhatKeycloak(ch: CauHinhCapPhat): CapPhatRealm {
       apNguon({ clients: [c] }, nguon);
       await goi('PUT', `/${r}/clients/${c.id as string}`, c);
     },
+    async dsTaiKhoan(realm) {
+      const r = encodeURIComponent(realm);
+      const ds = (await (await goi('GET', `/${r}/users?briefRepresentation=false&max=1000`)).json()) as KcNguoiDung[];
+      const vaiTroCua = new Map<string, VaiTroDonVi[]>();
+      for (const v of VAI_TRO_DON_VI) {
+        const res = await goi('GET', `/${r}/roles/${v}/users?max=1000&briefRepresentation=true`);
+        if (res.status === 404) continue;
+        for (const u of (await res.json()) as { id: string }[]) vaiTroCua.set(u.id, [...(vaiTroCua.get(u.id) ?? []), v]);
+      }
+      return ds.map((u) => ({
+        id: u.id, ten_dang_nhap: u.username, email: u.email ?? null, bat: u.enabled !== false,
+        ho_ten: [u.lastName, u.firstName].filter(Boolean).join(' ') || u.username,
+        vai_tro: vaiTroCua.get(u.id) ?? [], ap_ma: u.attributes?.ap_ma?.[0] ?? null,
+        viec_can_lam: u.requiredActions ?? [], ngay_tao: u.createdTimestamp ? new Date(u.createdTimestamp).toISOString() : null,
+      }));
+    },
+    async taoTaiKhoan(realm, yc) {
+      const r = encodeURIComponent(realm);
+      const matKhauTam = taoMatKhauTam();
+      const res = await fetch(`${goc}/admin/realms/${r}/users`, {
+        method: 'POST', signal: AbortSignal.timeout(CHO_TOI_DA),
+        headers: { Authorization: `Bearer ${await layToken()}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: yc.tenDangNhap, enabled: true, ...tachHoTen(yc.hoTen),
+          ...(yc.email ? { email: yc.email, emailVerified: true } : {}),
+          ...(yc.apMa ? { attributes: { ap_ma: [yc.apMa] } } : {}),
+          credentials: [{ type: 'password', value: matKhauTam, temporary: true }],
+          requiredActions: ['UPDATE_PASSWORD', 'CONFIGURE_TOTP'],
+        }),
+      });
+      if (res.status === 409) throw new LoiTrungTaiKhoan('Tên đăng nhập hoặc thư điện tử đã có trong đơn vị');
+      if (!res.ok) throw new LoiCapPhat(`Keycloak POST /${realm}/users: ${res.status}`);
+      const id = res.headers.get('location')?.split('/').pop();
+      if (!id) throw new LoiCapPhat('Keycloak không trả về mã tài khoản');
+      try {
+        const vaiTro = await Promise.all(yc.vaiTro.map(async (v) => (await goi('GET', `/${r}/roles/${v}`)).json()));
+        await goi('POST', `/${r}/users/${id}/role-mappings/realm`, vaiTro);
+      } catch (e) {
+        await goi('DELETE', `/${r}/users/${id}`).catch(() => undefined);
+        throw e;
+      }
+      return { id, matKhauTam };
+    },
+    async datLaiMatKhau(realm, id) {
+      const r = encodeURIComponent(realm);
+      const matKhauTam = taoMatKhauTam();
+      const res = await goi('PUT', `/${r}/users/${encodeURIComponent(id)}/reset-password`, { type: 'password', value: matKhauTam, temporary: true });
+      if (res.status === 404) throw new LoiKhongCoTaiKhoan('Không tìm thấy tài khoản');
+      return { matKhauTam };
+    },
+    async batTatTaiKhoan(realm, id, bat) {
+      const r = encodeURIComponent(realm);
+      const res = await goi('PUT', `/${r}/users/${encodeURIComponent(id)}`, { enabled: bat });
+      if (res.status === 404) throw new LoiKhongCoTaiKhoan('Không tìm thấy tài khoản');
+    },
   };
 
   async function hoanTatRealm(yc: YeuCauTaoRealm): Promise<KetQuaTaoRealm> {
@@ -115,11 +213,9 @@ export function taoCapPhatKeycloak(ch: CauHinhCapPhat): CapPhatRealm {
       // Bắt buộc xác thực hai lớp với mọi tài khoản mới của đơn vị.
       await goi('PUT', `/${r}/authentication/required-actions/CONFIGURE_TOTP`,
         { alias: 'CONFIGURE_TOTP', name: 'Configure OTP', providerId: 'CONFIGURE_TOTP', enabled: true, defaultAction: true, priority: 10, config: {} });
-      // Họ tên tiếng Việt: chữ đầu là họ, phần còn lại là tên.
-      const [ho = '', ...ten] = yc.quanTri.hoTen.trim().split(/\s+/);
       const tao = await goi('POST', `/${r}/users`, {
         username: yc.quanTri.email, email: yc.quanTri.email, enabled: true, emailVerified: false,
-        firstName: ten.join(' ') || ho, lastName: ten.length ? ho : '',
+        ...tachHoTen(yc.quanTri.hoTen),
         requiredActions: ['UPDATE_PASSWORD', 'CONFIGURE_TOTP', 'VERIFY_EMAIL'],
       });
       const id = tao.headers.get('location')?.split('/').pop();
@@ -141,4 +237,8 @@ export const capPhatChuaCauHinh: CapPhatRealm = {
   async taoRealm() { throw new LoiCapPhat('Máy chủ chưa cấu hình tài khoản cấp phát Keycloak (KC_CAP_PHAT_*)'); },
   async xoaRealm() { /* không có gì để dọn */ },
   async capNhatNguon() { throw new LoiCapPhat('Máy chủ chưa cấu hình tài khoản cấp phát Keycloak (KC_CAP_PHAT_*)'); },
+  async dsTaiKhoan() { throw new LoiCapPhat('Máy chủ chưa cấu hình tài khoản cấp phát Keycloak (KC_CAP_PHAT_*)'); },
+  async taoTaiKhoan() { throw new LoiCapPhat('Máy chủ chưa cấu hình tài khoản cấp phát Keycloak (KC_CAP_PHAT_*)'); },
+  async datLaiMatKhau() { throw new LoiCapPhat('Máy chủ chưa cấu hình tài khoản cấp phát Keycloak (KC_CAP_PHAT_*)'); },
+  async batTatTaiKhoan() { throw new LoiCapPhat('Máy chủ chưa cấu hình tài khoản cấp phát Keycloak (KC_CAP_PHAT_*)'); },
 };

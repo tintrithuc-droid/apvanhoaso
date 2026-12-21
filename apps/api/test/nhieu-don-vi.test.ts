@@ -219,6 +219,57 @@ describe('cổng nhà sản xuất (Superadmin)', () => {
     expect(r.body.muc[0].nguoi_ten).toBe('Người nsx-1');
     await expect(mt.pool.query('DELETE FROM nhat_ky_nsx')).rejects.toThrow(/chỉ được thêm/);
   });
+
+  it('tài khoản của xã: quản lý cao nhất tạo, đặt lại mật khẩu, khóa; kỹ thuật chỉ xem', async () => {
+    mt.capPhat.taiKhoan.length = 0;
+    const tao = (b: object, t = tk.nsx) => goi(NSX, 'POST', '/api/v1/nsx/don-vi/chau-thanh/tai-khoan', t, b);
+    expect((await tao({ ten_dang_nhap: 'kt.ngasau', ho_ten: 'Kỹ Thuật', vai_tro: ['ky_thuat'] }, tk.nsxKt)).status).toBe(403);
+    expect((await tao({ ten_dang_nhap: 'cb.ngasau', ho_ten: 'Cán Bộ', vai_tro: ['can_bo_ap'] })).status).toBe(400);
+    expect((await tao({ ten_dang_nhap: 'cb.ngasau', ho_ten: 'Cán Bộ', vai_tro: ['can_bo_ap'], ap_ma: 'khong-co' })).status).toBe(400);
+    expect((await tao({ ten_dang_nhap: 'x', ho_ten: 'Sai', vai_tro: ['quan_tri_xa'] })).status).toBe(400);
+    expect((await tao({ ten_dang_nhap: 'sai.vai', ho_ten: 'Sai', vai_tro: ['quan_ly_cao_nhat'] })).status).toBe(400);
+    const r = await tao({ ten_dang_nhap: 'cb.ngasau', ho_ten: 'Nguyễn Văn Bình', vai_tro: ['can_bo_ap'], ap_ma: 'nga-sau' });
+    expect(r.status).toBe(201);
+    expect(r.body).toMatchObject({ ten_dang_nhap: 'cb.ngasau', mat_khau_tam: 'TamThoi123456' });
+    expect(mt.capPhat.da.at(-1)).toMatchObject({ lenh: 'tao_tk', yc: { realm: 'apvhs-chau-thanh', apMa: 'nga-sau', vaiTro: ['can_bo_ap'] } });
+    expect((await tao({ ten_dang_nhap: 'cb.ngasau', ho_ten: 'Trùng', vai_tro: ['ky_thuat'] })).status).toBe(409);
+    const ds = await goi(NSX, 'GET', '/api/v1/nsx/don-vi/chau-thanh/tai-khoan', tk.nsxKt);
+    expect(ds.status).toBe(200);
+    expect(ds.body).toHaveLength(1);
+    expect(JSON.stringify(ds.body)).not.toContain('TamThoi');
+    const id = r.body.id as string;
+    expect((await goi(NSX, 'POST', `/api/v1/nsx/don-vi/chau-thanh/tai-khoan/${id}/dat-lai-mat-khau`, tk.nsxKt)).status).toBe(403);
+    expect((await goi(NSX, 'POST', `/api/v1/nsx/don-vi/chau-thanh/tai-khoan/${id}/dat-lai-mat-khau`, tk.nsx)).body).toEqual({ mat_khau_tam: 'MoiTam1234567' });
+    expect((await goi(NSX, 'POST', `/api/v1/nsx/don-vi/chau-thanh/tai-khoan/00000000-0000-4000-8000-999999999999/dat-lai-mat-khau`, tk.nsx)).status).toBe(404);
+    expect((await goi(NSX, 'POST', `/api/v1/nsx/don-vi/chau-thanh/tai-khoan/${id}/trang-thai`, tk.nsx, { bat: false })).status).toBe(200);
+    expect(mt.capPhat.taiKhoan[0]!.bat).toBe(false);
+    const nk = (await mt.pool.query(`SELECT hanh_dong, sau::text FROM nhat_ky_nsx WHERE hanh_dong IN ('tao_tai_khoan', 'dat_lai_mat_khau', 'khoa_tai_khoan')`)).rows;
+    expect(nk.map((x) => x.hanh_dong).sort()).toEqual(['dat_lai_mat_khau', 'khoa_tai_khoan', 'tao_tai_khoan']);
+    expect(nk.some((x) => /TamThoi|MoiTam/.test(x.sau))).toBe(false);
+    expect((await goi(CT, 'GET', '/api/v1/nsx/don-vi/chau-thanh/tai-khoan', tk.ctXa)).status).toBe(404);
+  });
+
+  it('màn hình: nhà sản xuất thêm màn hình cho ấp của xã bất kỳ, lấy mã kích hoạt, màn hình kích hoạt được', async () => {
+    const r = await goi(NSX, 'POST', '/api/v1/nsx/don-vi/chau-thanh/man-hinh', tk.nsxKt, { ten: 'Màn hình Nhà văn hóa ấp Ngã Sáu', ap_ma: 'nga-sau' });
+    expect(r.status).toBe(201);
+    expect(r.body.ma_kich_hoat).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+    expect((await goi(NSX, 'POST', '/api/v1/nsx/don-vi/vi-thanh/man-hinh', tk.nsx, { ten: 'Sai ấp', ap_ma: 'nga-sau' })).status).toBe(400);
+    expect((await goi(NSX, 'POST', '/api/v1/nsx/don-vi/khong-co/man-hinh', tk.nsx, { ten: 'X X', ap_ma: null })).status).toBe(404);
+    expect((await goi(NSX, 'POST', '/api/v1/nsx/don-vi/chau-thanh/man-hinh', tk.nsxKhongVaiTro, { ten: 'X X', ap_ma: null })).status).toBe(403);
+    const ds = await goi(NSX, 'GET', '/api/v1/nsx/man-hinh?don_vi=chau-thanh', tk.nsxKt);
+    const mh = ds.body.find((m: { id: number }) => Number(m.id) === Number(r.body.id));
+    expect(mh).toMatchObject({ don_vi_ma: 'chau-thanh', ap_ma: 'nga-sau', trang_thai: 'cho_kich_hoat' });
+    expect(JSON.stringify(ds.body)).not.toMatch(/ma_kich_hoat_bam|khoa_bam/);
+    const kh = await goi(CT, 'POST', '/api/v1/may-tram/kich-hoat', undefined, { ma_kich_hoat: r.body.ma_kich_hoat });
+    expect(kh.status).toBe(200);
+    expect(kh.body.man_hinh).toMatchObject({ ten: 'Màn hình Nhà văn hóa ấp Ngã Sáu' });
+    // Cấp lại mã: khóa cũ mất hiệu lực; không cấp lại được màn hình của xã khác qua mã đơn vị sai.
+    expect((await goi(NSX, 'POST', `/api/v1/nsx/don-vi/vi-thanh/man-hinh/${r.body.id}/ma-kich-hoat`, tk.nsx)).status).toBe(404);
+    const lai = await goi(NSX, 'POST', `/api/v1/nsx/don-vi/chau-thanh/man-hinh/${r.body.id}/ma-kich-hoat`, tk.nsx);
+    expect(lai.status).toBe(200);
+    expect(lai.body.ma_kich_hoat).not.toBe(r.body.ma_kich_hoat);
+    expect((await mt.pool.query(`SELECT count(*)::int AS n FROM nhat_ky_nsx WHERE hanh_dong IN ('them_man_hinh', 'cap_lai_ma_man_hinh')`)).rows[0].n).toBeGreaterThanOrEqual(2);
+  });
 });
 
 describe('bảo vệ bảng cấu hình đơn vị', () => {

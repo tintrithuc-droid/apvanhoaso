@@ -4,7 +4,8 @@
  * - Mã, kiểu dáng, phông chữ (/assets/): lưu lâu dài (tên tệp có mã băm nên không bao giờ cũ).
  * - Ảnh (/api/v1/tep, /api/v1/anh-mau): lưu trước, dùng bản đã lưu (tên ảnh tải lên là băm nội dung).
  * - Dữ liệu công khai (GET /api/v1/...): lấy mạng trước, mất mạng thì dùng bản đã lưu.
- * - Không lưu: trang quản trị, API quản trị, API máy trạm, bản đồ nền bên ngoài.
+ * - Ô bản đồ nền (/o-ban-do/, qua máy chủ của hệ thống): lưu trước, tối đa 3000 ô để xem được khi mất mạng.
+ * - Không lưu: trang quản trị, API quản trị, API máy trạm.
  */
 const PHIEN_BAN = 'apvhs-v1';
 const KHO_TRANG = `${PHIEN_BAN}-trang`;
@@ -12,6 +13,8 @@ const KHO_TAI_NGUYEN = `${PHIEN_BAN}-tai-nguyen`;
 const KHO_ANH = `${PHIEN_BAN}-anh`;
 const KHO_DU_LIEU = `${PHIEN_BAN}-du-lieu`;
 const TOI_DA_ANH = 600;
+const KHO_BAN_DO = `${PHIEN_BAN}-ban-do`;
+const TOI_DA_O_BAN_DO = 3000;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(KHO_TRANG).then((c) => c.addAll(['/', '/man-hinh/'])).catch(() => undefined).then(() => self.skipWaiting()));
@@ -64,6 +67,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (p.startsWith('/assets/') || p.endsWith('.woff2')) { e.respondWith(khoTruoc(req, KHO_TAI_NGUYEN)); return; }
+  if (p.startsWith('/o-ban-do/')) { e.respondWith(khoTruoc(req, KHO_BAN_DO, TOI_DA_O_BAN_DO)); return; }
   if (p.startsWith('/api/v1/tep/') || p.startsWith('/api/v1/anh-mau/')) { e.respondWith(khoTruoc(req, KHO_ANH, TOI_DA_ANH)); return; }
   if (p.startsWith('/api/v1/')) { e.respondWith(mangTruoc(req, KHO_DU_LIEU)); return; }
 });

@@ -2,7 +2,7 @@ import pg from 'pg';
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose';
 import { taoUngDung } from '../src/app.js';
 import { csdlDonVi, kiemTaiKhoanCsdl } from '../src/csdl.js';
-import type { CapPhatRealm, YeuCauTaoRealm } from '../src/keycloak-cap-phat.js';
+import { LoiKhongCoTaiKhoan, LoiTrungTaiKhoan, type CapPhatRealm, type TaiKhoanDonVi, type YeuCauTaiKhoan, type YeuCauTaoRealm } from '../src/keycloak-cap-phat.js';
 import { chayMigration } from '../src/migrate.js';
 
 export const OIDC_GOC = 'https://auth.vi-du.test';
@@ -46,6 +46,27 @@ export async function dungMoiTruong() {
     },
     async xoaRealm(realm: string) { this.da.push({ lenh: 'xoa', yc: realm }); },
     async capNhatNguon(realm: string, nguon: string[]) { this.da.push({ lenh: 'nguon', yc: { realm, nguon } }); },
+    taiKhoan: [] as TaiKhoanDonVi[],
+    async dsTaiKhoan(realm: string) { this.da.push({ lenh: 'ds_tk', yc: realm }); return this.taiKhoan; },
+    async taoTaiKhoan(realm: string, yc: YeuCauTaiKhoan) {
+      this.da.push({ lenh: 'tao_tk', yc: { realm, ...yc } });
+      if (this.taiKhoan.some((t) => t.ten_dang_nhap === yc.tenDangNhap)) throw new LoiTrungTaiKhoan('Tên đăng nhập đã có');
+      const id = `00000000-0000-4000-8000-${String(this.taiKhoan.length + 1).padStart(12, '0')}`;
+      this.taiKhoan.push({ id, ten_dang_nhap: yc.tenDangNhap, ho_ten: yc.hoTen, email: yc.email ?? null, bat: true,
+        vai_tro: yc.vaiTro, ap_ma: yc.apMa ?? null, viec_can_lam: ['UPDATE_PASSWORD', 'CONFIGURE_TOTP'], ngay_tao: null });
+      return { id, matKhauTam: 'TamThoi123456' };
+    },
+    async datLaiMatKhau(realm: string, id: string) {
+      this.da.push({ lenh: 'dat_lai', yc: { realm, id } });
+      if (!this.taiKhoan.some((t) => t.id === id)) throw new LoiKhongCoTaiKhoan('Không tìm thấy tài khoản');
+      return { matKhauTam: 'MoiTam1234567' };
+    },
+    async batTatTaiKhoan(realm: string, id: string, bat: boolean) {
+      this.da.push({ lenh: 'bat_tat', yc: { realm, id, bat } });
+      const t = this.taiKhoan.find((x) => x.id === id);
+      if (!t) throw new LoiKhongCoTaiKhoan('Không tìm thấy tài khoản');
+      t.bat = bat;
+    },
   } satisfies CapPhatRealm & Record<string, unknown>;
 
   const { publicKey, privateKey } = await generateKeyPair('RS256');

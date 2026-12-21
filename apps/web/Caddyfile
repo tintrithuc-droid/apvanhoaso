@@ -25,6 +25,23 @@
 		header @apk Content-Type application/vnd.android.package-archive
 		file_server
 	}
+	# Ô bản đồ nền chạy thử: lấy hộ từ OpenStreetMap, cùng tên miền với trang (mạng tại ấp không cần ra ngoài),
+	# chỉ nhận đúng dạng /o-ban-do/<z>/<x>/<y>.png, z 0–19. Chạy chính thức thay bằng máy chủ ô bản đồ riêng (KIEU_BAN_DO).
+	handle_path /o-ban-do/* {
+		@o path_regexp o ^/(1?[0-9])/[0-9]{1,6}/[0-9]{1,6}\.png$
+		handle @o {
+			reverse_proxy https://tile.openstreetmap.org {
+				header_up Host tile.openstreetmap.org
+				header_up User-Agent "ApVanHoaSo/1.0 (+https://apvanhoaso.trithucsoft.vn)"
+				header_up -Cookie
+				header_up -Authorization
+				header_up Referer "https://apvanhoaso.trithucsoft.vn/"
+				header_down -Set-Cookie
+				header_down Cache-Control "public, max-age=604800"
+			}
+		}
+		respond 404
+	}
 	handle /man-hinh* {
 		try_files {path} /index.html
 		file_server
