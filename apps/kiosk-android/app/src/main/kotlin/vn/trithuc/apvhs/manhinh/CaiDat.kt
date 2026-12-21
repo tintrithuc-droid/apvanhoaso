@@ -73,6 +73,11 @@ class CaiDat(private val ctx: Context) {
         get() = sp.getString("cau_hinh_cam_bien", null)
         set(v) { sp.edit().putString("cau_hinh_cam_bien", v).apply() }
 
+    /** Cấu hình cổng radar kỹ thuật viên lưu tại máy (JSON của [CauHinhCong]); khóa nào quản trị đặt thì quản trị thắng. */
+    var cauHinhCongTaiMay: String?
+        get() = sp.getString("cau_hinh_cong_tai_may", null)
+        set(v) { sp.edit().putString("cau_hinh_cong_tai_may", v).apply() }
+
     // ---- Khóa thiết bị (mã hóa) ----
     fun luuKhoa(khoa: String) {
         if (khoa.isEmpty()) { sp.edit().remove("khoa_mh").remove("khoa_iv").apply(); return }

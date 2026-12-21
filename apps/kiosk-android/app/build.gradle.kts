@@ -19,8 +19,8 @@ android {
         applicationId = "vn.trithuc.apvhs.manhinh"
         minSdk = 28            // Android 9 trở lên (màn hình cảm ứng thương mại phổ biến chạy Android 11–14)
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.1.0"
     }
     // Khóa ký bản thử nghiệm (CI lấy từ GitHub Secrets): mọi bản gỡ lỗi cùng chữ ký nên màn hình tự cập nhật được.
     val khoaThuNghiem = System.getenv("APVHS_KHOA_THU_NGHIEM_TEP").orEmpty()
@@ -65,4 +65,6 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.5.0")
     // Cổng USB–UART cho module radar (CH340, CP210x, FTDI, PL2303, CDC).
     implementation("com.github.mik3y:usb-serial-for-android:3.9.0")
+    // Cổng serial gắn trên bo mạch (/dev/ttyS*): thư viện JNI đặt tốc độ baud (termios); bản 2.1.5 hỗ trợ trang nhớ 16 KB.
+    implementation("com.licheedev:android-serialport:2.1.5")
 }

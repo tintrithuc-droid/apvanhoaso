@@ -103,6 +103,21 @@ describe('màn hình tại ấp: kích hoạt, đồng bộ, lệnh từ xa', ()
     expect((await goi(CT, 'GET', '/api/v1/may-tram/dong-bo', khoa)).body.cau_hinh.nhan_biet.khoang_cach_m).toBe(2);
   });
 
+  it('kết nối radar qua cổng serial trên bo: lưu, màn hình nhận, chặn giá trị sai, báo mô tả cổng', async () => {
+    const nb = { cong: '/dev/ttyS3', baud: 9600, giao_thuc: 'mau_hex', lenh_hoi_hex: 'F0', chu_ky_hoi_ms: 1000, mau_co_hex: 'F0 01|AA 01', mau_khong_hex: 'F0 00' };
+    const s = await goi(CT, 'PUT', `/api/v1/quan-tri/man-hinh/${mhId}`, tk.kt, { cau_hinh: { nhan_biet: nb } });
+    expect(s.status).toBe(200);
+    expect(s.body.cau_hinh.nhan_biet).toMatchObject({ nguon: 'radar', ...nb });
+    expect((await goi(CT, 'GET', '/api/v1/may-tram/dong-bo', khoa)).body.cau_hinh.nhan_biet).toMatchObject(nb);
+    for (const sai of [{ cong: '/etc/passwd' }, { baud: 1234 }, { lenh_hoi_hex: 'XYZ' }, { giao_thuc: 'khac' }, { mau_co_hex: '<script>' }]) {
+      expect((await goi(CT, 'PUT', `/api/v1/quan-tri/man-hinh/${mhId}`, tk.kt, { cau_hinh: { nhan_biet: sai } })).status).toBe(400);
+    }
+    const bt = await goi(CT, 'POST', '/api/v1/may-tram/bao-tinh-trang', khoa, { cam_bien: { nguon: 'radar', ket_noi: true, mo_ta: 'ttyS3 · 9600 · mau_hex' } });
+    expect(bt.status).toBe(200);
+    const ds = await goi(CT, 'GET', '/api/v1/quan-tri/man-hinh', tk.kt);
+    expect(ds.body.find((m: { id: number }) => m.id === mhId).tinh_trang.cam_bien.mo_ta).toBe('ttyS3 · 9600 · mau_hex');
+  });
+
   it('giao diện: đổi cả xã và riêng một ấp, màn hình nhận đúng', async () => {
     expect((await goi(CT, 'PUT', '/api/v1/quan-tri/giao-dien', tk.duyet, { xa: 'B' })).status).toBe(403);
     expect((await goi(CT, 'PUT', '/api/v1/quan-tri/giao-dien', tk.xa, { xa: 'B' })).status).toBe(200);

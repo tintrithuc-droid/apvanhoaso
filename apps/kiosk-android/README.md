@@ -77,7 +77,7 @@ Chế độ Device Owner chỉ đặt được trên máy **vừa khôi phục c
    - đặt mã PIN kỹ thuật viên (4–8 chữ số);
    - bấm *Lưu và mở màn hình*.
 5. Màn hình hiện ô *Mã kích hoạt*. Nhập mã do cán bộ xã tạo trong trang quản trị (mục Màn hình tại ấp).
-6. Cắm radar: lần đầu Android hỏi quyền USB. Tích *Luôn dùng cho thiết bị này* rồi bấm *OK*.
+6. Radar: cắm vào cổng serial trên bo mạch (không cần cấp quyền) hoặc qua bộ chuyển USB–UART (lần đầu Android hỏi quyền USB, tích *Luôn dùng cho thiết bị này*). Chưa nhận thì dùng *Thử cổng radar* trong Cài đặt.
 7. Tắt *Gỡ lỗi USB*.
 
 Từ đây ứng dụng tự mở khi bật máy. Thanh hệ thống và màn hình khóa bị ẩn. Android chỉ tự cập nhật hệ điều hành trong khung 02:00–04:00.
@@ -94,6 +94,14 @@ Từ đây ứng dụng tự mở khi bật máy. Thanh hệ thống và màn h�
 **Gỡ chế độ chủ thiết bị** (thu hồi màn hình): khôi phục cài đặt gốc. Chức năng này bị chặn trong giao diện, phải dùng phím cứng của máy.
 
 ## Cảm biến người đến
+
+**Kết nối radar** (`CongNoiTiep.kt`, `RadarNoiTiep.kt`): cổng serial gắn trên bo mạch (`/dev/ttyS*`… qua thư viện JNI
+`com.licheedev:android-serialport`, cần quyền đọc ghi cổng, thường 0666 trên bo công nghiệp) hoặc bộ chuyển USB–UART
+(`usb-serial-for-android`). Mặc định tự dò: các cổng trên bo đọc ghi được (bỏ ttyFIQ), rồi USB; tốc độ 9600, 115200, 256000;
+giao thức LD2410, dòng chữ, hoặc mẫu hex khai báo (`BoDocTuDo` trong `radar/`). Module chỉ trả lời khi được hỏi thì đặt
+`lenh_hoi_hex` (ví dụ `F0`) và `chu_ky_hoi_ms`. Các khóa `cong`, `baud`, `giao_thuc`, `lenh_hoi_hex`, `chu_ky_hoi_ms`,
+`mau_co_hex`, `mau_khong_hex` nằm trong `nhan_biet` của cấu hình màn hình (trang quản trị) hoặc lưu tại máy từ màn hình
+*Thử cổng radar* (chọn cổng, baud, gửi hex, xem byte nhận về); giá trị từ quản trị được ưu tiên.
 
 Cảm biến được cấu hình trong trang quản trị, mục Màn hình → Cấu hình, gồm:
 - nguồn: radar, camera hoặc tắt;

@@ -103,7 +103,7 @@ Tài khoản quản trị bắt buộc xác thực hai lớp (TOTP).
 | Video dung lượng lớn | SeaweedFS (S3) | Bảng `tep` đã có cột `s3_key`; ảnh hiện lưu trong CSDL |
 | Dựng, ký APK | Máy có Android SDK, khóa ký chính thức | CI dựng bản gỡ lỗi để kiểm tra; khóa ký giữ tại Tri Thức |
 | Thử trên màn hình thật | Màn hình 55 inch Android | Device Owner, lock task, tắt/bật màn hình, âm lượng, cập nhật im lặng, chạy 7 ngày |
-| Module radar | Mã module, cáp USB–UART | Đã hỗ trợ khung LD2410 và dòng chữ; giao thức khác thêm bộ đọc trong `radar/` |
+| Module radar | Màn hình thật có radar cắm cổng serial trên bo (RK3576) | Đã có: đọc cổng serial trên bo (`/dev/ttyS*`, thư viện `com.licheedev:android-serialport`) và USB–UART; tự dò cổng, baud (9600/115200/256000), giao thức (LD2410, dòng chữ, mẫu hex khai báo); lệnh hỏi định kỳ (ví dụ `F0` ở 9600); màn hình Thử cổng radar. Cần thử thật: cổng nào (COMA–COMD ↔ ttyS?), quyền đọc ghi cổng của ứng dụng (nếu không có 666 phải nhờ hãng mở), chuỗi byte module trả về khi có/không người để điền mẫu, độ trễ phát hiện |
 | Kiểm thử bảo mật, hiệu năng | Môi trường chạy thử có tên miền thật | OWASP ZAP, Lighthouse, đo tải đồng bộ 9 màn hình |
 | Hoàn thiện hình trong tài liệu hướng dẫn | Hệ thống chạy trên tên miền thật, màn hình thật | Chụp lại: màn hình đăng nhập Keycloak; màn hình Cài đặt của ứng dụng Android; bản đồ có nền thật (ảnh hiện tại dùng nền trống); mã QR mang tên miền thật. Bộ dựng tài liệu ở thư mục `nguon-tao-tai-lieu` chạy lại được |
 | Trang bìa tài liệu | Tên chủ đầu tư chính thức | Thêm dòng chủ đầu tư khi có quyết định giao |

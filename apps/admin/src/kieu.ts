@@ -99,14 +99,18 @@ export const TEN_LENH: Record<LenhManHinh, string> = {
   cap_nhat_ung_dung: 'Cập nhật ứng dụng', tai_lai_giao_dien: 'Tải lại giao diện',
 };
 export interface CauHinhManHinh {
-  nhan_biet: { nguon: 'radar' | 'camera' | 'tat'; khoang_cach_m: number; giu_giay: number; do_nhay: number };
+  nhan_biet: {
+    nguon: 'radar' | 'camera' | 'tat'; khoang_cach_m: number; giu_giay: number; do_nhay: number;
+    cong?: string; baud?: number; giao_thuc?: 'tu_dong' | 'ld2410' | 'dong_chu' | 'mau_hex'; lenh_hoi_hex?: string; chu_ky_hoi_ms?: number;
+    mau_co_hex?: string; mau_khong_hex?: string;
+  };
   cho_sau_giay: number; gio_bat: string; gio_tat: string; am_luong: number; doc_tu_dong: boolean; giao_dien: string | null;
 }
 export interface ManHinh {
   id: number; ten: string; ap_id: number | null; ap_ten: string | null; trang_thai: 'cho_kich_hoat' | 'hoat_dong' | 'vo_hieu';
   ket_noi: 'truc_tuyen' | 'mat_ket_noi' | 'cho_kich_hoat' | 'vo_hieu'; cau_hinh: CauHinhManHinh;
   thiet_bi: { model?: string; android?: string; phien_ban_ung_dung?: string };
-  tinh_trang: { phien_ban_ung_dung?: string; dung_luong_trong_mb?: number; man_hinh_bat?: boolean; cam_bien?: { nguon?: string; ket_noi?: boolean; loi?: string } };
+  tinh_trang: { phien_ban_ung_dung?: string; dung_luong_trong_mb?: number; man_hinh_bat?: boolean; cam_bien?: { nguon?: string; ket_noi?: boolean; loi?: string; mo_ta?: string } };
   lan_bao_cuoi: string | null; lan_dong_bo_cuoi: string | null; han_kich_hoat: string | null;
 }
 export interface DongLenh { id: number; lenh: LenhManHinh; trang_thai: string; ghi_chu: string | null; ngay_tao: string; ngay_xong: string | null; nguoi_tao_ten: string | null }

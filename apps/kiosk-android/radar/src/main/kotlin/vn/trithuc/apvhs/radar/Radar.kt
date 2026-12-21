@@ -151,3 +151,84 @@ class BoLocCoNguoi(
         if (coNguoi && bayGioMs - lanCoCuoiMs >= giuGiay * 1000L) { coNguoi = false; demCo = 0; baoThayDoi(false) }
     }
 }
+
+/** Chuyển đổi chuỗi hex ("F0", "fd fc 01", "0xF0,0x01") ⇄ mảng byte, dùng cho lệnh thử và mẫu trả lời. */
+object Hex {
+    /** Trả null nếu chuỗi không phải hex hợp lệ (số chữ số lẻ, ký tự lạ). Chuỗi rỗng ⇒ mảng rỗng. */
+    fun doc(s: String): ByteArray? {
+        val t = s.replace(Regex("0[xX]"), "").replace(Regex("[\\s,;:-]"), "")
+        if (t.length % 2 != 0 || !t.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
+        return ByteArray(t.length / 2) { t.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+    }
+
+    fun viet(b: ByteArray, soByte: Int = b.size): String =
+        (0 until soByte).joinToString(" ") { "%02X".format(b[it].toInt() and 0xFF) }
+
+    /** Nhiều mẫu cách nhau dấu "|" hoặc xuống dòng, ví dụ "01 01 | AA 01". Bỏ mẫu sai hoặc rỗng. */
+    fun docNhieu(s: String): List<ByteArray> =
+        s.split('|', '\n').mapNotNull { doc(it.trim()) }.filter { it.isNotEmpty() }
+}
+
+/**
+ * Bộ đọc theo mẫu byte do kỹ thuật viên khai báo, cho module có giao thức riêng (ví dụ hỏi bằng lệnh F0 ở 9600 baud,
+ * module trả về một chuỗi byte cố định khi có / không có người). Gặp mẫu "có người" ⇒ có người, mẫu "không" ⇒ không.
+ */
+class BoDocMauHex(private val mauCo: List<ByteArray>, private val mauKhong: List<ByteArray>) : BoDocRadar {
+    private val dem = ArrayList<Byte>(256)
+    private val daiNhat = (mauCo + mauKhong).maxOfOrNull { it.size } ?: 0
+
+    val coMau: Boolean get() = daiNhat > 0
+
+    override fun nap(du: ByteArray, soByte: Int): List<KetQuaRadar> {
+        if (!coMau) return emptyList()
+        val kq = mutableListOf<KetQuaRadar>()
+        for (i in 0 until soByte) {
+            dem.add(du[i])
+            val khop = when {
+                mauCo.any(::cuoiKhop) -> true
+                mauKhong.any(::cuoiKhop) -> false
+                else -> null
+            }
+            if (khop != null) { kq.add(KetQuaRadar(khop)); dem.clear() }
+            else if (dem.size > daiNhat) dem.removeAt(0)
+        }
+        return kq
+    }
+
+    private fun cuoiKhop(m: ByteArray): Boolean {
+        if (dem.size < m.size) return false
+        val lech = dem.size - m.size
+        return m.indices.all { dem[lech + it] == m[it] }
+    }
+}
+
+/**
+ * Tự dò giao thức: nạp cùng dữ liệu cho mọi bộ đọc ứng viên (mẫu hex nếu có khai báo, LD2410, dòng chữ);
+ * bộ nào ra kết quả trước thì chốt dùng bộ đó. [giaoThuc] khác "tu_dong" thì chỉ dùng đúng bộ đó.
+ */
+class BoDocTuDo(giaoThuc: String = "tu_dong", mauCo: String = "", mauKhong: String = "") : BoDocRadar {
+    private val mau = BoDocMauHex(Hex.docNhieu(mauCo), Hex.docNhieu(mauKhong))
+    private val ungVien: List<Pair<String, BoDocRadar>> = when (giaoThuc) {
+        "ld2410" -> listOf("ld2410" to BoDocLd2410())
+        "dong_chu" -> listOf("dong_chu" to BoDocDongChu())
+        "mau_hex" -> listOf("mau_hex" to mau)
+        else -> buildList {
+            if (mau.coMau) add("mau_hex" to mau)
+            add("ld2410" to BoDocLd2410())
+            add("dong_chu" to BoDocDongChu())
+        }
+    }
+
+    /** Tên giao thức đã chốt, null khi chưa nhận dạng được. */
+    var daChot: String? = if (ungVien.size == 1) ungVien[0].first else null
+        private set
+
+    override fun nap(du: ByteArray, soByte: Int): List<KetQuaRadar> {
+        daChot?.let { ten -> return ungVien.first { it.first == ten }.second.nap(du, soByte) }
+        for ((ten, bo) in ungVien) {
+            val kq = bo.nap(du, soByte)
+            if (kq.isNotEmpty()) { daChot = ten; return kq }
+        }
+        return emptyList()
+    }
+}

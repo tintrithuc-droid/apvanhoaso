@@ -100,7 +100,7 @@ export function useVanHanh(khoa: string, onMatKhoa: () => void): TrangThaiVanHan
         phien_ban_ung_dung: (cauNoi.thongTinMay().phien_ban_ung_dung ?? `web-${PHIEN_BAN_WEB}`).slice(0, 30),
         ...(cauNoi.dungLuongTrongMb() !== undefined ? { dung_luong_trong_mb: Math.max(0, Math.floor(cauNoi.dungLuongTrongMb()!)) } : {}),
         man_hinh_bat: !document.hidden,
-        ...(camBien ? { cam_bien: { nguon: camBien.nguon, ket_noi: camBien.ket_noi, ...(camBien.loi ? { loi: camBien.loi.slice(0, 200) } : {}) } } : {}),
+        ...(camBien ? { cam_bien: { nguon: camBien.nguon, ket_noi: camBien.ket_noi, ...(camBien.loi ? { loi: camBien.loi.slice(0, 200) } : {}), ...(camBien.mo_ta ? { mo_ta: camBien.mo_ta.slice(0, 120) } : {}) } } : {}),
         ...(duRef.current ? { lan_dong_bo: duRef.current.moc.slice(0, 40) } : {}),
         so_muc_ngoai_tuyen: Object.keys(demRef.current).length,
       });

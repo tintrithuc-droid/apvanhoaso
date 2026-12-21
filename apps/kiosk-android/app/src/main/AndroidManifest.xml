@@ -62,6 +62,13 @@
             android:theme="@style/CaiDat"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Thử cổng radar: chọn cổng serial, baud, gửi lệnh hex, xem dữ liệu nhận về (sau mã PIN). -->
+        <activity
+            android:name=".ThuCongActivity"
+            android:exported="false"
+            android:theme="@style/CaiDat"
+            android:windowSoftInputMode="adjustResize" />
+
         <receiver
             android:name=".QuanTriThietBi"
             android:exported="true"

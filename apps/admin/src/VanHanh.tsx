@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useUngDung } from './ApContext';
 import { NutBieuMau, O, useBieuMau } from './BieuMau';
 import { BieuTuong } from './BieuTuong';
@@ -87,6 +87,7 @@ export function TrangManHinh() {
                       <td><span className={`nhan-tt ${kn.lop}`}><span aria-hidden="true">{kn.kh}</span> {kn.chu}</span>
                         {m.tinh_trang.man_hinh_bat === false && <p className="phu nho-chu">Đang tắt theo giờ</p>}</td>
                       <td className="nho-chu">{m.cau_hinh.nhan_biet.nguon === 'tat' ? 'Đã tắt' : `${m.cau_hinh.nhan_biet.nguon === 'radar' ? 'Radar' : 'Camera'} ${cb ? (cb.ket_noi ? '· đã kết nối' : '· chưa kết nối') : ''}`}
+                        {cb?.mo_ta && <p className="phu">{cb.mo_ta}</p>}
                         {cb?.loi && <p className="canh-bao-chu">{cb.loi}</p>}</td>
                       <td className="nho-chu">{m.tinh_trang.phien_ban_ung_dung ?? m.thiet_bi.phien_ban_ung_dung ?? '—'}</td>
                       <td className="nho-chu">{m.lan_bao_cuoi ? truoc(m.lan_bao_cuoi) : '—'}</td>
@@ -161,7 +162,7 @@ function ChiTietManHinh(p: { mh: ManHinh; dsAp: Ap[]; onDong: () => void; onDoi:
   const doiNb = (m: Partial<CauHinhManHinh['nhan_biet']>) => setCh({ ...ch, nhan_biet: { ...nb, ...m } });
   async function luu(e: FormEvent) {
     e.preventDefault();
-    if (!bm.kiem({ ...(ch.gio_tat <= ch.gio_bat ? { gio_tat: 'Giờ tắt phải sau giờ bật' } : {}), ...(ten.trim().length < 2 ? { tenmh: 'Nhập tên' } : {}) })) return;
+    if (!bm.kiem({ ...(ch.gio_tat <= ch.gio_bat ? { gio_tat: 'Giờ tắt phải sau giờ bật' } : {}), ...(ten.trim().length < 2 ? { tenmh: 'Nhập tên' } : {}), ...(ch.nhan_biet.nguon === 'radar' ? loiKetNoiRadar(ch.nhan_biet) : {}) })) return;
     await bm.luu(async () => {
       await api.suaManHinh(p.mh.id, { ten: ten.trim(), ap_id: apId ? Number(apId) : null, cau_hinh: ch });
       p.onDoi('Đã lưu cấu hình. Màn hình nhận cấu hình mới ở lần báo tình trạng tiếp theo (trong khoảng 1 phút).');
@@ -199,6 +200,7 @@ function ChiTietManHinh(p: { mh: ManHinh; dsAp: Ap[]; onDong: () => void; onDoi:
                 <O id="giu" nhan="Giữ nội dung khi người rời đi (giây)"><input id="bm-giu" type="number" min={5} max={600} value={nb.giu_giay} onChange={(e) => doiNb({ giu_giay: Number(e.target.value) })} /></O>
               </div>
             )}
+            {nb.nguon === 'radar' && <KetNoiRadar nb={nb} doiNb={doiNb} baoLoi={bm.baoLoi} />}
           </fieldset>
           <div className="hai-cot">
             <O id="gio_bat" nhan="Giờ bật"><input id="bm-gio_bat" type="time" value={ch.gio_bat} onChange={(e) => setCh({ ...ch, gio_bat: e.target.value })} /></O>
@@ -839,4 +841,72 @@ export function NutChuThe({ kieu, id, ten, hienTai, onXong }: {
       </HopThoai>
     </>
   );
+}
+
+const BAUD = [9600, 19200, 38400, 57600, 115200, 230400, 256000, 460800];
+const LA_HEX = (s: string) => /^[0-9A-Fa-f ]*$/.test(s) && s.replace(/\s/g, '').length % 2 === 0;
+
+/** Kết nối radar (kỹ thuật): cổng serial trên bo hoặc USB, tốc độ, giao thức, lệnh hỏi và mẫu trả lời dạng hex. */
+function KetNoiRadar({ nb, doiNb, baoLoi }: {
+  nb: CauHinhManHinh['nhan_biet']; doiNb: (m: Partial<CauHinhManHinh['nhan_biet']>) => void; baoLoi: (k: string) => ReactNode;
+}) {
+  const cong = nb.cong ?? '';
+  const loaiCong = cong === '' ? '' : cong === 'usb' ? 'usb' : 'bo_mach';
+  return (
+    <details className="khung-goi-y" open={!!cong || !!nb.lenh_hoi_hex || !!nb.mau_co_hex}>
+      <summary>Kết nối radar (kỹ thuật viên)</summary>
+      <p className="goi-y">Để trống thì màn hình tự dò cổng serial trên bo mạch, rồi bộ chuyển USB; tốc độ 9600, 115200, 256000; giao thức LD2410 hoặc dòng chữ. Kỹ thuật viên cũng thử và lưu được ngay trên màn hình (Cài đặt › Thử cổng radar); giá trị đặt ở đây được ưu tiên.</p>
+      <div className="hai-cot">
+        <O id="cong" nhan="Cổng">
+          <select id="bm-cong" value={loaiCong} onChange={(e) => doiNb({ cong: e.target.value === '' ? '' : e.target.value === 'usb' ? 'usb' : '/dev/ttyS3' })}>
+            <option value="">Tự dò</option>
+            <option value="bo_mach">Cổng serial trên bo mạch</option>
+            <option value="usb">Bộ chuyển USB–UART</option>
+          </select>
+        </O>
+        {loaiCong === 'bo_mach' && (
+          <O id="duong-cong" nhan="Đường dẫn cổng" goiY="Theo vị trí cáp trên bo, ví dụ /dev/ttyS3 (COMA–COMD trên công cụ của hãng)." baoLoi={baoLoi('duong-cong')}>
+            <input id="bm-duong-cong" value={cong} maxLength={30} onChange={(e) => doiNb({ cong: e.target.value.trim() })} />
+          </O>
+        )}
+        <O id="baud" nhan="Tốc độ (baud)">
+          <select id="bm-baud" value={nb.baud ?? 0} onChange={(e) => doiNb({ baud: Number(e.target.value) })}>
+            <option value={0}>Tự dò</option>
+            {BAUD.map((b) => <option key={b} value={b}>{b.toLocaleString('vi-VN')}</option>)}
+          </select>
+        </O>
+        <O id="giao-thuc" nhan="Giao thức">
+          <select id="bm-giao-thuc" value={nb.giao_thuc ?? 'tu_dong'} onChange={(e) => doiNb({ giao_thuc: e.target.value as CauHinhManHinh['nhan_biet']['giao_thuc'] })}>
+            <option value="tu_dong">Tự dò</option>
+            <option value="ld2410">HLK-LD2410 (khung nhị phân)</option>
+            <option value="dong_chu">Dòng chữ (ON/OFF, 1/0…)</option>
+            <option value="mau_hex">Theo mẫu hex bên dưới</option>
+          </select>
+        </O>
+        <O id="lenh-hoi" nhan="Lệnh hỏi định kỳ (hex)" goiY="Chỉ điền khi module phải được hỏi mới trả lời, ví dụ F0." baoLoi={baoLoi('lenh-hoi')}>
+          <input id="bm-lenh-hoi" value={nb.lenh_hoi_hex ?? ''} maxLength={120} placeholder="F0" onChange={(e) => doiNb({ lenh_hoi_hex: e.target.value.toUpperCase() })} />
+        </O>
+        <O id="chu-ky" nhan="Chu kỳ hỏi (ms)">
+          <input id="bm-chu-ky" type="number" min={200} max={10000} step={100} value={nb.chu_ky_hoi_ms ?? 1000} onChange={(e) => doiNb({ chu_ky_hoi_ms: Number(e.target.value) })} />
+        </O>
+        <O id="mau-co" nhan="Mẫu trả lời khi CÓ người (hex)" goiY="Nhiều mẫu cách nhau dấu |" baoLoi={baoLoi('mau-co')}>
+          <input id="bm-mau-co" value={nb.mau_co_hex ?? ''} maxLength={200} onChange={(e) => doiNb({ mau_co_hex: e.target.value.toUpperCase() })} />
+        </O>
+        <O id="mau-khong" nhan="Mẫu trả lời khi KHÔNG có người (hex)" baoLoi={baoLoi('mau-khong')}>
+          <input id="bm-mau-khong" value={nb.mau_khong_hex ?? ''} maxLength={200} onChange={(e) => doiNb({ mau_khong_hex: e.target.value.toUpperCase() })} />
+        </O>
+      </div>
+    </details>
+  );
+}
+
+/** Kiểm tra các ô kết nối radar trước khi lưu; trả về lỗi theo id ô. */
+export function loiKetNoiRadar(nb: CauHinhManHinh['nhan_biet']): Record<string, string> {
+  const loi: Record<string, string> = {};
+  if (nb.cong && nb.cong !== 'usb' && !/^\/dev\/tty[A-Za-z0-9_]{1,20}$/.test(nb.cong)) loi['duong-cong'] = 'Đường dẫn dạng /dev/ttyS3.';
+  if (nb.lenh_hoi_hex && !LA_HEX(nb.lenh_hoi_hex)) loi['lenh-hoi'] = 'Chỉ gồm cặp chữ số hex, ví dụ F0 hoặc FD FC 01.';
+  for (const [k, v] of [['mau-co', nb.mau_co_hex], ['mau-khong', nb.mau_khong_hex]] as const) {
+    if (v && !v.split('|').every((m) => LA_HEX(m.trim()))) loi[k] = 'Mỗi mẫu gồm cặp chữ số hex, các mẫu cách nhau dấu |.';
+  }
+  return loi;
 }

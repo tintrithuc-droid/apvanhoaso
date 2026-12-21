@@ -17,7 +17,11 @@ export const chuanHoaMa = (ma: string) => ma.toUpperCase().replace(/[^A-Z0-9]/g,
 
 /** Cấu hình mặc định của màn hình; quản trị ghi đè từng khóa. */
 export const CAU_HINH_MAC_DINH = {
-  nhan_biet: { nguon: 'radar', khoang_cach_m: 1.5, giu_giay: 45, do_nhay: 5 },   // nguon: radar | camera | tat
+  nhan_biet: {
+    nguon: 'radar', khoang_cach_m: 1.5, giu_giay: 45, do_nhay: 5,   // nguon: radar | camera | tat
+    // Kết nối radar: rỗng/0 = màn hình tự dò (cổng serial trên bo, rồi USB; 9600/115200/256000 baud; LD2410/dòng chữ/mẫu hex).
+    cong: '', baud: 0, giao_thuc: 'tu_dong', lenh_hoi_hex: '', chu_ky_hoi_ms: 1000, mau_co_hex: '', mau_khong_hex: '',
+  },
   cho_sau_giay: 90,          // không có ai và không chạm trong khoảng này thì về chế độ chờ
   gio_bat: '06:00',
   gio_tat: '21:30',
@@ -165,7 +169,10 @@ export const tuyenMayTram: FastifyPluginAsync = async (app) => {
           man_hinh_bat: { type: 'boolean' },
           cam_bien: {
             type: 'object', additionalProperties: false,
-            properties: { nguon: { type: 'string', enum: ['radar', 'camera', 'tat'] }, ket_noi: { type: 'boolean' }, loi: { type: 'string', maxLength: 200 } },
+            properties: {
+              nguon: { type: 'string', enum: ['radar', 'camera', 'tat'] }, ket_noi: { type: 'boolean' }, loi: { type: 'string', maxLength: 200 },
+              mo_ta: { type: 'string', maxLength: 120 },   // cổng, baud, giao thức đang dùng, ví dụ "ttyS3 · 9600 · mau_hex"
+            },
           },
           lan_dong_bo: { type: 'string', maxLength: 40 },
           so_muc_ngoai_tuyen: { type: 'integer', minimum: 0 },

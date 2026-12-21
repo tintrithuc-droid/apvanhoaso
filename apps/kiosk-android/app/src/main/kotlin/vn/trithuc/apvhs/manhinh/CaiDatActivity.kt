@@ -61,6 +61,7 @@ class CaiDatActivity : Activity() {
             val tm = ud.caiDat.tenMien
             trangThai.text = if (tm == null) "Chưa có tên miền." else "Đang kiểm tra bản cập nhật (${CapNhat.batDau(this, tm)})…"
         }
+        nut("Thử cổng radar (serial trên bo mạch hoặc USB)") { startActivity(Intent(this, ThuCongActivity::class.java)) }
         nut("Mở hỗ trợ từ xa (AnyDesk)") { moHoTroTuXa() }
         nut("Tạm mở khóa 15 phút và mở Cài đặt Android") {
             ud.caiDat.tamMoKhoaDen = System.currentTimeMillis() + 15 * 60_000
@@ -103,6 +104,7 @@ class CaiDatActivity : Activity() {
             appendLine("Hỗ trợ từ xa: ${hoTro ?: "chưa cài (${ud.caiDat.goiHoTro.joinToString()})"}")
             appendLine("Kích hoạt: ${if (ud.caiDat.docKhoa().isNotEmpty()) "đã kích hoạt" else "chưa kích hoạt"}")
             append("Cảm biến: nguồn ${ch.optString("nguon")}, ${if (ch.optBoolean("ket_noi")) "đang nhận dữ liệu" else "chưa nhận dữ liệu"}")
+            ch.optString("mo_ta").takeIf { it.isNotEmpty() }?.let { append(" – $it") }
             ch.optString("loi").takeIf { it.isNotEmpty() }?.let { append(" ($it)") }
         }
     }

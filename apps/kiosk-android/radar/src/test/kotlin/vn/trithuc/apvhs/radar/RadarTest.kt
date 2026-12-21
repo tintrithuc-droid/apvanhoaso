@@ -57,4 +57,42 @@ class RadarTest {
         loc.kiemHet(10_300)
         assertEquals(listOf(true, false), su)
     }
+    @Test fun hexDocVaViet() {
+        assertEquals("F0", Hex.viet(Hex.doc("f0")!!))
+        assertEquals("FD FC 01", Hex.viet(Hex.doc("0xFD,0xfc 01")!!))
+        assertEquals(null, Hex.doc("F"))
+        assertEquals(null, Hex.doc("ZZ"))
+        assertEquals(0, Hex.doc("")!!.size)
+        assertEquals(2, Hex.docNhieu("01 01 | AA 01 | sai | ").size)
+    }
+
+    @Test fun mauHexNhanCoVaKhongNguoiKeCaKhiBiCatDoi() {
+        val bd = BoDocMauHex(Hex.docNhieu("A5 01"), Hex.docNhieu("A5 00"))
+        assertTrue(bd.nap(b(0x00, 0xA5)).isEmpty())
+        assertEquals(listOf(KetQuaRadar(true)), bd.nap(b(0x01)))
+        assertEquals(listOf(KetQuaRadar(false), KetQuaRadar(true)), bd.nap(b(0xA5, 0x00, 0x13, 0xA5, 0x01)))
+    }
+
+    @Test fun tuDoChotGiaoThucLd2410() {
+        val bd = BoDocTuDo()
+        assertEquals(null, bd.daChot)
+        assertEquals(listOf(KetQuaRadar(true, 0.9, 60)), bd.nap(khung(3, 150, 60, 90, 40)))
+        assertEquals("ld2410", bd.daChot)
+    }
+
+    @Test fun tuDoUuTienMauHexDaKhaiBao() {
+        val bd = BoDocTuDo(mauCo = "F0 01", mauKhong = "F0 00")
+        assertEquals(listOf(KetQuaRadar(false)), bd.nap(b(0xF0, 0x00)))
+        assertEquals("mau_hex", bd.daChot)
+    }
+
+    @Test fun tuDoDongChu() {
+        val bd = BoDocTuDo()
+        assertEquals(listOf(KetQuaRadar(true, 1.2)), bd.nap("ON 120cm\r\n".toByteArray()))
+        assertEquals("dong_chu", bd.daChot)
+    }
+
+    @Test fun chiDinhGiaoThucThiChotNgay() {
+        assertEquals("ld2410", BoDocTuDo("ld2410").daChot)
+    }
 }
