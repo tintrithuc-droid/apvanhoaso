@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, 'claude/**']
   pull_request:
 
 permissions:
@@ -40,6 +40,8 @@ jobs:
   man-hinh-android:
     # Máy chạy GitHub đã có Android SDK (ANDROID_HOME) nên dựng được cả ứng dụng, không chỉ thư viện radar.
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # đăng bản cài thử nghiệm lên mục Releases
     timeout-minutes: 20
     defaults:
       run:
@@ -61,3 +63,13 @@ jobs:
           name: ap-van-hoa-so-debug-apk
           path: apps/kiosk-android/app/build/outputs/apk/debug/*.apk
           retention-days: 30
+      - name: Phát hành bản cài thử nghiệm (tải công khai, chỉ khi đẩy lên nhánh)
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk ap-van-hoa-so-thu-nghiem.apk
+          ghi="Bản gỡ lỗi để thử trên màn hình thật, dựng từ ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. Không dùng cho chạy chính thức (chưa ký bằng khóa phát hành)."
+          gh release view man-hinh-thu-nghiem >/dev/null 2>&1 || gh release create man-hinh-thu-nghiem --prerelease --title "Màn hình tại ấp – bản thử nghiệm" --notes "$ghi" --target "$GITHUB_SHA"
+          gh release edit man-hinh-thu-nghiem --notes "$ghi"
+          gh release upload man-hinh-thu-nghiem ap-van-hoa-so-thu-nghiem.apk --clobber

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { User } from 'oidc-client-ts';
 import {
   GIAO_DIEN, LOAI_DV, PHAN_HE, TEN_TRANG_THAI_DV, maTuTen, tachDsAp, taoApiNsx,
+  TEN_VAI_TRO_DV, type ManHinhNsx, type TaiKhoanDv, type VaiTroDonVi,
   type ApiNsx, type CauHinhDonVi, type ChiTietMucNsx, type KieuMuc, type LocNoiDungNsx, type MucNoiDungNsx, type ChiTietDonVi, type DonVi, type DongNhatKyNsx, type ToiNsx, type TrangThaiDonVi,
 } from './api-nsx';
 import { NutBieuMau, O, useBieuMau } from './BieuMau';
@@ -13,7 +14,11 @@ import { TEN_KIEU, TEN_LOAI, TEN_LOAI_DIEM, TEN_TRANG_THAI, ngayGio, truoc, type
 import { BaoLoi, DangTai, DauTrang, Rong, TheSo, ThongBao } from './ThanhPhan';
 
 const TEN_GOI_CO_SO = ['ấp', 'khu vực', 'khóm', 'thôn', 'tổ dân phố'];
-const HANH_DONG_NSX: Record<string, string> = { tao_don_vi: 'Tạo đơn vị', sua_don_vi: 'Sửa cấu hình', doi_trang_thai: 'Đổi trạng thái' };
+const HANH_DONG_NSX: Record<string, string> = {
+  tao_don_vi: 'Tạo đơn vị', sua_don_vi: 'Sửa cấu hình', doi_trang_thai: 'Đổi trạng thái',
+  tao_tai_khoan: 'Tạo tài khoản', dat_lai_mat_khau: 'Đặt lại mật khẩu', khoa_tai_khoan: 'Khóa tài khoản', mo_tai_khoan: 'Mở tài khoản',
+  them_man_hinh: 'Thêm màn hình', cap_lai_ma_man_hinh: 'Cấp lại mã màn hình',
+};
 
 function NhanTrangThaiDv({ tt }: { tt: TrangThaiDonVi }) {
   const lop = { dang_dung: 'tt-nhap', chay_thu: 'tt-cho_duyet', chinh_thuc: 'tt-da_duyet', tam_dung: 'tt-go' }[tt];
@@ -69,6 +74,7 @@ export function CongNhaSanXuat() {
   const menu = [
     { duong: '', nhan: 'Các xã, phường', bt: 'ap' as const },
     ...(quanLy ? [{ duong: 'tao', nhan: 'Tạo xã, phường', bt: 'them' as const }] : []),
+    { duong: 'man-hinh', nhan: 'Màn hình các xã', bt: 'manHinh' as const },
     { duong: 'noi-dung', nhan: 'Nội dung các xã', bt: 'noiDung' as const },
     { duong: 'nhat-ky', nhan: 'Nhật ký', bt: 'nhatKy' as const },
   ];
@@ -77,6 +83,7 @@ export function CongNhaSanXuat() {
   if (goc === 'tao' && quanLy) trang = <TaoDonVi api={api} toi={toi} />;
   else if (goc === 'don-vi' && tham) trang = <ChiTiet key={tham} api={api} toi={toi} ma={tham} />;
   else if (goc === 'nhat-ky') trang = <NhatKyNsx api={api} />;
+  else if (goc === 'man-hinh') trang = <ManHinhCacXa api={api} />;
   else if (goc === 'noi-dung') trang = <NoiDungCacXa key={tham ?? ''} api={api} batDau={tham ? [tham] : []} />;
   else if (!goc) trang = <DanhSach api={api} toi={toi} />;
   else trang = <Rong tieuDe="Không tìm thấy trang này." />;
@@ -108,7 +115,7 @@ export function CongNhaSanXuat() {
               ))}
             </ul>
           </div>
-          <p className="phu nho-chu chan-menu">Nhà sản xuất cấu hình đơn vị, xem số liệu và nội dung của các xã, phường; không sửa nội dung của đơn vị.</p>
+          <p className="phu nho-chu chan-menu">Nhà sản xuất cấu hình đơn vị, cấp tài khoản và màn hình, xem số liệu và nội dung của các xã, phường; không sửa nội dung của đơn vị.</p>
         </nav>
         <main id="noi-dung-chinh" className="khung" tabIndex={-1}>{trang}</main>
       </div>
@@ -403,6 +410,7 @@ function ChiTiet({ api, toi, ma }: { api: ApiNsx; toi: ToiNsx; ma: string }) {
           </div>
         </div>
       )}
+      <TaiKhoanCuaDonVi api={api} dv={dv} quanLy={quanLy} onDoi={(t) => { setTb(t); tai(); }} />
       <div className="the khung-bang" style={{ marginTop: 16 }}>
         <div className="the-dau"><h2>Nhật ký của đơn vị này</h2></div>
         <BangNhatKy ds={nk} coDonVi={false} />
@@ -634,6 +642,278 @@ function XemMuc({ api, muc, onDong }: { api: ApiNsx; muc: MucNoiDungNsx | null; 
           </>
         )}
       </div>
+    </HopThoai>
+  );
+}
+
+/** Hộp hiện một giá trị bí mật đúng một lần (mật khẩu tạm, mã kích hoạt), có nút chép. */
+function HopMotLan(p: { mo: boolean; tieuDe: string; nhan: string; giaTri: string; moTa: string; onDong: () => void }) {
+  const [daChep, setDaChep] = useState(false);
+  useEffect(() => setDaChep(false), [p.giaTri]);
+  return (
+    <HopThoai mo={p.mo} tieuDe={p.tieuDe} onDong={p.onDong}>
+      <div>
+        <p>{p.nhan}</p>
+        <p className="ma-kich-hoat" aria-label={p.giaTri.split('').join(' ')}>{p.giaTri}</p>
+        <p className="phu">{p.moTa}</p>
+        <div className="hang-nut">
+          <button type="button" className="nut phu-nut" onClick={() => navigator.clipboard?.writeText(p.giaTri).then(() => setDaChep(true), () => undefined)}>
+            {daChep ? 'Đã chép' : 'Chép'}
+          </button>
+          <button type="button" className="nut chinh" onClick={p.onDong}>Đã ghi lại</button>
+        </div>
+      </div>
+    </HopThoai>
+  );
+}
+
+const TEN_DANG_NHAP_RE = /^[a-z0-9][a-z0-9._-]{2,59}$/;
+
+function TaiKhoanCuaDonVi({ api, dv, quanLy, onDoi }: { api: ApiNsx; dv: ChiTietDonVi; quanLy: boolean; onDoi: (tb: string) => void }) {
+  const [ds, setDs] = useState<TaiKhoanDv[] | null>(null);
+  const [loi, setLoi] = useState('');
+  const [them, setThem] = useState(false);
+  const [mk, setMk] = useState<{ ten: string; mk: string } | null>(null);
+  const [dangLam, setDangLam] = useState('');
+  const tai = () => { api.taiKhoan(dv.ma).then(setDs).catch((e) => setLoi((e as Error).message)); };
+  useEffect(tai, [api, dv.ma]);
+  const tenAp = (ma: string | null) => (ma ? dv.ap.find((a) => a.ma === ma)?.ten ?? ma : '');
+  async function lam(id: string, viec: () => Promise<void>) {
+    setDangLam(id); setLoi('');
+    try { await viec(); } catch (e) { setLoi((e as Error).message); } finally { setDangLam(''); }
+  }
+  return (
+    <div className="the khung-bang" style={{ marginTop: 16 }}>
+      <div className="the-dau">
+        <h2>Tài khoản của đơn vị</h2>
+        {quanLy && <button type="button" className="nut chinh nho" onClick={() => setThem(true)}><BieuTuong ten="them" /> Tạo tài khoản</button>}
+      </div>
+      <BaoLoi loi={loi} />
+      {!ds && !loi && <DangTai />}
+      {ds && ds.length === 0 && <Rong tieuDe="Chưa có tài khoản." moTa="Bấm Tạo tài khoản để cấp tài khoản đầu tiên cho đơn vị." />}
+      {ds && ds.length > 0 && (
+        <table className="bang">
+          <caption className="an">Tài khoản của {dv.ten}</caption>
+          <thead><tr><th scope="col">Họ tên</th><th scope="col">Tên đăng nhập</th><th scope="col">Vai trò</th><th scope="col">Tình trạng</th>{quanLy && <th scope="col"><span className="an">Thao tác</span></th>}</tr></thead>
+          <tbody>
+            {ds.map((t) => (
+              <tr key={t.id}>
+                <td>{t.ho_ten}{t.email && <p className="phu nho-chu">{t.email}</p>}</td>
+                <td>{t.ten_dang_nhap}</td>
+                <td>{t.vai_tro.map((v) => TEN_VAI_TRO_DV[v]).join(', ') || '—'}{t.ap_ma && <p className="phu nho-chu">{tenAp(t.ap_ma)}</p>}</td>
+                <td>
+                  {t.bat ? <span className="nhan-tt tt-da_duyet">Đang dùng</span> : <span className="nhan-tt tt-go">Đã khóa</span>}
+                  {t.viec_can_lam.length > 0 && <p className="phu nho-chu">Chưa đăng nhập lần đầu</p>}
+                </td>
+                {quanLy && (
+                  <td className="hang-nut nho">
+                    <button type="button" className="nut phu-nut nho" disabled={dangLam === t.id}
+                      onClick={() => lam(t.id, async () => { const r = await api.datLaiMatKhau(dv.ma, t.id); setMk({ ten: t.ten_dang_nhap, mk: r.mat_khau_tam }); onDoi(`Đã đặt lại mật khẩu cho ${t.ten_dang_nhap}.`); })}>
+                      Đặt lại mật khẩu
+                    </button>
+                    <button type="button" className={`nut nho ${t.bat ? 'nguy-hiem-vien' : 'phu-nut'}`} disabled={dangLam === t.id}
+                      onClick={() => lam(t.id, async () => { await api.batTatTaiKhoan(dv.ma, t.id, !t.bat); onDoi(t.bat ? `Đã khóa ${t.ten_dang_nhap}.` : `Đã mở ${t.ten_dang_nhap}.`); tai(); })}>
+                      {t.bat ? 'Khóa' : 'Mở khóa'}
+                    </button>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <HopTaoTaiKhoan api={api} dv={dv} mo={them} onDong={() => setThem(false)}
+        onXong={(ten, matKhau) => { setThem(false); setMk({ ten, mk: matKhau }); onDoi(`Đã tạo tài khoản ${ten}.`); tai(); }} />
+      <HopMotLan mo={!!mk} tieuDe="Mật khẩu tạm" nhan={`Tài khoản ${mk?.ten ?? ''} đăng nhập tại ${dv.nguon[0] ?? ''}/quan-tri/ bằng mật khẩu tạm:`}
+        giaTri={mk?.mk ?? ''} moTa="Mật khẩu chỉ hiện lúc này. Lần đăng nhập đầu, người dùng phải đổi mật khẩu và cài xác thực hai lớp. Gửi mật khẩu cho đúng người qua kênh riêng."
+        onDong={() => setMk(null)} />
+    </div>
+  );
+}
+
+function HopTaoTaiKhoan(p: { api: ApiNsx; dv: ChiTietDonVi; mo: boolean; onDong: () => void; onXong: (ten: string, matKhau: string) => void }) {
+  const bm = useBieuMau();
+  const [hoTen, setHoTen] = useState('');
+  const [ten, setTen] = useState('');
+  const [email, setEmail] = useState('');
+  const [vaiTro, setVaiTro] = useState<VaiTroDonVi[]>(['quan_tri_xa']);
+  const [apMa, setApMa] = useState('');
+  useEffect(() => { if (p.mo) { setHoTen(''); setTen(''); setEmail(''); setVaiTro(['quan_tri_xa']); setApMa(''); bm.kiem({}); } }, [p.mo]);
+  const canAp = vaiTro.includes('can_bo_ap');
+  async function gui(e: FormEvent) {
+    e.preventDefault();
+    const l: Record<string, string> = {};
+    if (hoTen.trim().length < 2) l.tkHoTen = 'Nhập họ tên.';
+    if (!TEN_DANG_NHAP_RE.test(ten)) l.tkTen = 'Từ 3 đến 60 ký tự: chữ thường không dấu, số, dấu chấm, gạch ngang, gạch dưới.';
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) l.tkEmail = 'Thư điện tử không hợp lệ.';
+    if (vaiTro.length === 0) l.tkVaiTro = 'Chọn ít nhất một vai trò.';
+    if (canAp && !apMa) l.tkAp = `Cán bộ ${p.dv.ten_goi_co_so} phải gắn với một ${p.dv.ten_goi_co_so}.`;
+    if (!bm.kiem(l)) return;
+    await bm.luu(async () => {
+      const r = await p.api.taoTaiKhoan(p.dv.ma, { ten_dang_nhap: ten, ho_ten: hoTen.trim(), ...(email ? { email } : {}), vai_tro: vaiTro, ap_ma: apMa || null });
+      p.onXong(r.ten_dang_nhap, r.mat_khau_tam);
+    });
+  }
+  return (
+    <HopThoai mo={p.mo} tieuDe={`Tạo tài khoản – ${p.dv.ten}`} onDong={p.onDong}>
+      <form className="bieu-mau" onSubmit={gui} noValidate>
+        <BaoLoi loi={bm.loi.chung ?? ''} />
+        <O id="tkHoTen" nhan="Họ tên" batBuoc baoLoi={bm.baoLoi('tkHoTen')}>
+          <input id="bm-tkHoTen" value={hoTen} autoComplete="off" {...bm.aria('tkHoTen')}
+            onChange={(e) => { setHoTen(e.target.value); if (!ten || ten === maTuTen(hoTen, []).replace(/-/g, '.')) setTen(maTuTen(e.target.value, []).replace(/-/g, '.')); }} />
+        </O>
+        <div className="hai-cot">
+          <O id="tkTen" nhan="Tên đăng nhập" batBuoc goiY="Ví dụ nguyen.van.an" baoLoi={bm.baoLoi('tkTen')}>
+            <input id="bm-tkTen" value={ten} autoComplete="off" {...bm.aria('tkTen')} onChange={(e) => setTen(e.target.value.toLowerCase().trim())} />
+          </O>
+          <O id="tkEmail" nhan="Thư điện tử (không bắt buộc)" baoLoi={bm.baoLoi('tkEmail')}>
+            <input id="bm-tkEmail" type="email" value={email} autoComplete="off" {...bm.aria('tkEmail')} onChange={(e) => setEmail(e.target.value.trim())} />
+          </O>
+        </div>
+        <fieldset className="o" aria-describedby={bm.loi.tkVaiTro ? 'loi-tkVaiTro' : undefined}>
+          <legend>Vai trò<span className="bat-buoc" aria-hidden="true"> *</span></legend>
+          <div className="hang-chip">
+            {(Object.keys(TEN_VAI_TRO_DV) as VaiTroDonVi[]).map((v) => (
+              <label key={v} className="chip">
+                <input type="checkbox" checked={vaiTro.includes(v)} onChange={(e) => setVaiTro(e.target.checked ? [...vaiTro, v] : vaiTro.filter((x) => x !== v))} />
+                {v === 'can_bo_ap' ? `Cán bộ ${p.dv.ten_goi_co_so}` : TEN_VAI_TRO_DV[v]}
+              </label>
+            ))}
+          </div>
+          {bm.loi.tkVaiTro && <p id="loi-tkVaiTro" className="loi-o" role="alert">{bm.loi.tkVaiTro}</p>}
+        </fieldset>
+        {(canAp || vaiTro.includes('ky_thuat')) && (
+          <O id="tkAp" nhan={`${p.dv.ten_goi_co_so[0]!.toUpperCase()}${p.dv.ten_goi_co_so.slice(1)} phụ trách`} batBuoc={canAp} baoLoi={bm.baoLoi('tkAp')}>
+            <select id="bm-tkAp" value={apMa} {...bm.aria('tkAp')} onChange={(e) => setApMa(e.target.value)}>
+              <option value="">{canAp ? `Chọn ${p.dv.ten_goi_co_so}` : 'Cấp xã (không gắn)'}</option>
+              {p.dv.ap.map((a) => <option key={a.ma} value={a.ma}>{a.ten}</option>)}
+            </select>
+          </O>
+        )}
+        <NutBieuMau dangLuu={bm.dangLuu} onHuy={p.onDong} nhan="Tạo tài khoản" />
+      </form>
+    </HopThoai>
+  );
+}
+
+const TEN_TT_MH: Record<ManHinhNsx['trang_thai'], [string, string]> = {
+  cho_kich_hoat: ['Chờ kích hoạt', 'tt-cho_duyet'], hoat_dong: ['Đang hoạt động', 'tt-da_duyet'],
+  mat_ket_noi: ['Mất kết nối', 'tt-tra_lai'], vo_hieu: ['Đã vô hiệu', 'tt-go'],
+};
+
+function ManHinhCacXa({ api }: { api: ApiNsx }) {
+  const [ds, setDs] = useState<ManHinhNsx[] | null>(null);
+  const [dsDv, setDsDv] = useState<DonVi[]>([]);
+  const [loc, setLoc] = useState('');
+  const [loi, setLoi] = useState('');
+  const [tb, setTb] = useState('');
+  const [them, setThem] = useState(false);
+  const [ma, setMa] = useState<{ ten: string; ma: string; diaChi: string } | null>(null);
+  const tai = () => { api.manHinh(loc || undefined).then(setDs).catch((e) => setLoi((e as Error).message)); };
+  useEffect(() => { api.dsDonVi().then(setDsDv).catch(() => undefined); }, [api]);
+  useEffect(tai, [api, loc]);
+  useEffect(() => { const t = window.setInterval(tai, 30_000); return () => window.clearInterval(t); }, [api, loc]);
+  const goc = (maDv: string) => `${maDv}.${window.location.hostname.replace(/^quantri\./, '')}`;
+  const dem = (t: ManHinhNsx['trang_thai']) => ds?.filter((m) => m.trang_thai === t).length ?? 0;
+  return (
+    <section>
+      <DauTrang tieuDe="Màn hình các xã" moTa="Màn hình tại ấp của mọi xã, phường: tình trạng, lần báo gần nhất; thêm màn hình và lấy mã kích hoạt.">
+        <button type="button" className="nut chinh" onClick={() => setThem(true)}><BieuTuong ten="them" /> Thêm màn hình</button>
+      </DauTrang>
+      <ThongBao tb={tb} />
+      <BaoLoi loi={loi} />
+      <div className="luoi-so">
+        <TheSo nhan="Đang hoạt động" gia={dem('hoat_dong')} bieuTuong="manHinh" mau="o3" />
+        <TheSo nhan="Mất kết nối" gia={dem('mat_ket_noi')} bieuTuong="canhBao" mau="o4" />
+        <TheSo nhan="Chờ kích hoạt" gia={dem('cho_kich_hoat')} bieuTuong="hangCho" mau="o2" />
+      </div>
+      <div className="the khung-bang">
+        <div className="the-dau">
+          <label htmlFor="loc-dv-mh" className="an">Lọc theo đơn vị</label>
+          <select id="loc-dv-mh" value={loc} onChange={(e) => setLoc(e.target.value)}>
+            <option value="">Tất cả xã, phường</option>
+            {dsDv.map((d) => <option key={d.ma} value={d.ma}>{d.ten}</option>)}
+          </select>
+        </div>
+        {!ds && !loi && <DangTai />}
+        {ds && ds.length === 0 && <Rong tieuDe="Chưa có màn hình." moTa="Bấm Thêm màn hình, chọn xã và ấp để lấy mã kích hoạt." />}
+        {ds && ds.length > 0 && (
+          <table className="bang">
+            <caption className="an">Danh sách màn hình</caption>
+            <thead><tr><th scope="col">Màn hình</th><th scope="col">Đơn vị</th><th scope="col">Tình trạng</th><th scope="col">Thiết bị</th><th scope="col">Báo gần nhất</th><th scope="col"><span className="an">Thao tác</span></th></tr></thead>
+            <tbody>
+              {ds.map((m) => (
+                <tr key={`${m.don_vi_ma}-${m.id}`}>
+                  <td>{m.ten}</td>
+                  <td>{m.don_vi_ten}{m.ap_ten && <p className="phu nho-chu">{m.ap_ten}</p>}</td>
+                  <td><span className={`nhan-tt ${TEN_TT_MH[m.trang_thai][1]}`}>{TEN_TT_MH[m.trang_thai][0]}</span></td>
+                  <td className="nho-chu">{m.model ?? '—'}{m.phien_ban && <p className="phu">{m.phien_ban}</p>}</td>
+                  <td className="nho-chu">{m.lan_bao_cuoi ? truoc(m.lan_bao_cuoi) : 'Chưa báo'}</td>
+                  <td>
+                    {m.trang_thai !== 'vo_hieu' && (
+                      <button type="button" className="nut phu-nut nho" onClick={async () => {
+                        try { const r = await api.capLaiMa(m.don_vi_ma, Number(m.id)); setMa({ ten: m.ten, ma: r.ma_kich_hoat, diaChi: goc(m.don_vi_ma) }); setTb(`Đã cấp lại mã cho ${m.ten}.`); tai(); }
+                        catch (e) { setLoi((e as Error).message); }
+                      }}>Cấp lại mã</button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+      <HopThemManHinhNsx api={api} dsDv={dsDv} mo={them} macDinh={loc} onDong={() => setThem(false)}
+        onXong={(ten, m, maDv) => { setThem(false); setMa({ ten, ma: m, diaChi: goc(maDv) }); setTb(`Đã thêm ${ten}.`); tai(); }} />
+      <HopMotLan mo={!!ma} tieuDe="Mã kích hoạt màn hình" giaTri={ma?.ma ?? ''}
+        nhan={`Trên màn hình ${ma?.ten ?? ''}: cài ứng dụng, nhập tên miền ${ma?.diaChi ?? ''}, rồi nhập mã:`}
+        moTa="Mã dùng một lần, hết hạn sau 7 ngày. Mã chỉ hiện lúc này; nếu quên, bấm Cấp lại mã."
+        onDong={() => setMa(null)} />
+    </section>
+  );
+}
+
+function HopThemManHinhNsx(p: { api: ApiNsx; dsDv: DonVi[]; mo: boolean; macDinh: string; onDong: () => void; onXong: (ten: string, ma: string, maDv: string) => void }) {
+  const bm = useBieuMau();
+  const [maDv, setMaDv] = useState('');
+  const [dv, setDv] = useState<ChiTietDonVi | null>(null);
+  const [apMa, setApMa] = useState('');
+  const [ten, setTen] = useState('');
+  const [suaTen, setSuaTen] = useState(false);
+  useEffect(() => { if (p.mo) { setMaDv(p.macDinh); setApMa(''); setTen(''); setSuaTen(false); bm.kiem({}); } }, [p.mo]);
+  useEffect(() => { setDv(null); if (maDv) p.api.donVi(maDv).then(setDv).catch(() => undefined); }, [maDv, p.api]);
+  const ap = dv?.ap.find((a) => a.ma === apMa);
+  const tenGoiY = ap ? `Màn hình Nhà văn hóa ${ap.ten.toLocaleLowerCase('vi').startsWith(dv!.ten_goi_co_so) ? ap.ten : `${dv!.ten_goi_co_so} ${ap.ten}`}` : '';
+  const tenDung = suaTen ? ten : tenGoiY;
+  async function gui(e: FormEvent) {
+    e.preventDefault();
+    const l: Record<string, string> = {};
+    if (!maDv) l.mhDv = 'Chọn xã, phường.';
+    if (tenDung.trim().length < 2) l.mhTen = 'Nhập tên màn hình.';
+    if (!bm.kiem(l)) return;
+    await bm.luu(async () => { const r = await p.api.themManHinh(maDv, tenDung.trim(), apMa || null); p.onXong(r.ten, r.ma_kich_hoat, maDv); });
+  }
+  return (
+    <HopThoai mo={p.mo} tieuDe="Thêm màn hình" onDong={p.onDong}>
+      <form className="bieu-mau" onSubmit={gui} noValidate>
+        <BaoLoi loi={bm.loi.chung ?? ''} />
+        <O id="mhDv" nhan="Xã, phường" batBuoc baoLoi={bm.baoLoi('mhDv')}>
+          <select id="bm-mhDv" value={maDv} {...bm.aria('mhDv')} onChange={(e) => { setMaDv(e.target.value); setApMa(''); }}>
+            <option value="">Chọn xã, phường</option>
+            {p.dsDv.map((d) => <option key={d.ma} value={d.ma}>{d.ten}</option>)}
+          </select>
+        </O>
+        <O id="mhAp" nhan={`Đặt tại ${dv?.ten_goi_co_so ?? 'ấp'}`} goiY="Màn hình phát nội dung chung của xã và nội dung riêng của nơi đặt.">
+          <select id="bm-mhAp" value={apMa} disabled={!dv} onChange={(e) => setApMa(e.target.value)}>
+            <option value="">Trụ sở xã (không gắn {dv?.ten_goi_co_so ?? 'ấp'})</option>
+            {dv?.ap.map((a) => <option key={a.ma} value={a.ma}>{a.ten}</option>)}
+          </select>
+        </O>
+        <O id="mhTen" nhan="Tên màn hình" batBuoc baoLoi={bm.baoLoi('mhTen')}>
+          <input id="bm-mhTen" value={tenDung} {...bm.aria('mhTen')} onChange={(e) => { setSuaTen(true); setTen(e.target.value); }} />
+        </O>
+        <NutBieuMau dangLuu={bm.dangLuu} onHuy={p.onDong} nhan="Thêm và lấy mã kích hoạt" />
+      </form>
     </HopThoai>
   );
 }
