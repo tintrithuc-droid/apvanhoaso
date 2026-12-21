@@ -50,7 +50,8 @@ Nếu bảng đã có từ trước (máy .22), chuyển chủ sở hữu bảng
   bật xác thực hai lớp bắt buộc (như realm đơn vị).
 - Tạo client `apvhs-cap-phat` trong realm `master`: confidential, chỉ bật *Service accounts*, gán vai trò
   `create-realm` của realm master (Keycloak tự cấp quyền quản trị realm mới cho tài khoản đã tạo nó; nếu báo thiếu
-  quyền khi cấu hình realm mới thì gán thêm `admin`). Đưa client id/secret vào `.env`
+  quyền khi cấu hình realm mới thì gán thêm `admin`). Keycloak 26 trở lên: thêm client scope `kc-admin-api`
+  (mặc định) cho client này, nếu không API quản trị trả 401 dù đã có vai trò. Đưa client id/secret vào `.env`
   (`KC_CAP_PHAT_*`). Thiếu hai biến này thì cổng nhà sản xuất vẫn chạy nhưng không tạo được đơn vị mới.
 - Cấu hình máy chủ thư (SMTP) cho realm mẫu để thư mời quản trị xã gửi được; nếu chưa có, cổng báo
   "chưa gửi được thư mời" và gửi lại trong Keycloak.
