@@ -55,3 +55,9 @@ jobs:
         run: ./gradlew --no-daemon :radar:test
       - name: Dựng ứng dụng (bản gỡ lỗi) và kiểm tra lint
         run: ./gradlew --no-daemon :app:assembleDebug :app:lintDebug
+      - name: Lưu bản cài gỡ lỗi (để thử trên màn hình thật)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ap-van-hoa-so-debug-apk
+          path: apps/kiosk-android/app/build/outputs/apk/debug/*.apk
+          retention-days: 30
