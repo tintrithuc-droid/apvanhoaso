@@ -25,6 +25,10 @@ interface CongNoiTiep {
 /** Cổng serial trên bo mạch chủ (RK3576 và các bo Android công nghiệp): /dev/ttyS*, /dev/ttyACM*, /dev/ttyUSB*… */
 class CongBoMach(val duongDan: String, val baud: Int) : CongNoiTiep {
     private val cong: SerialPort = try {
+        // Tự kiểm tra trước: thư viện sẽ chạy su để chmod 666 nếu thiếu quyền; ứng dụng kiosk không được tự đổi quyền thiết bị.
+        val f = File(duongDan)
+        if (!f.exists()) throw IOException("not exists")
+        if (!f.canRead() || !f.canWrite()) throw SecurityException()
         // O_NONBLOCK: không treo ở lệnh open khi cổng chờ tín hiệu modem; việc đọc đã dò available() nên không cần chặn.
         SerialPort.newBuilder(File(duongDan), baud).flags(O_NONBLOCK).build()
     } catch (e: SecurityException) {
@@ -53,6 +57,7 @@ class CongBoMach(val duongDan: String, val baud: Int) : CongNoiTiep {
     override fun dong() { if (daDong.compareAndSet(false, true)) runCatching { cong.tryClose() } }
 
     companion object {
+        init { SerialPort.setSuPath("/khong-dung-su") } // chặn hẳn đường gọi su của thư viện
         private const val O_NONBLOCK = 0x800
         private val TIEN_TO = listOf("ttyS", "ttyACM", "ttyUSB", "ttyWCH", "ttyGS", "ttyHS", "ttyFIQ", "ttyAMA", "ttyMSM")
 

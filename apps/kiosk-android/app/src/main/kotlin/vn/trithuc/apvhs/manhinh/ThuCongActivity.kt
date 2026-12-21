@@ -73,7 +73,7 @@ class ThuCongActivity : Activity() {
         nhan("Radar tạm dừng trong lúc thử. Chọn cổng theo vị trí cáp cắm trên bo mạch (COMA–COMD tương ứng ttyS…), tốc độ theo tài liệu module.", 15f)
 
         nhan("Cổng")
-        dsCong = CongBoMach.danhSach() + "usb"
+        dsCong = CongBoMach.danhSach().filter { !it.contains("ttyFIQ") } + "usb"
         chonCong = Spinner(this).also { cot.addView(it) }
         chonCong.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, dsCong.map { if (it == "usb") "Bộ chuyển USB–UART" else it })
         dsCong.indexOf(ch.cong).takeIf { it >= 0 }?.let { chonCong.setSelection(it) }
@@ -95,7 +95,7 @@ class ThuCongActivity : Activity() {
         nhan("Lệnh gửi (hex), ví dụ F0")
         oLenh = o("F0", ch.lenhHoiHex.ifEmpty { "F0" })
         val h2 = hang()
-        nut("Gửi", h2) { gui(); hoiDinhKy.isChecked = true }
+        nut("Gửi", h2) { gui() }
         nutLap = nut("Gửi lặp lại", h2) {
             lapLai = !lapLai; nutLap.text = if (lapLai) "Dừng gửi lặp" else "Gửi lặp lại"
             if (lapLai) hoiDinhKy.isChecked = true
@@ -167,6 +167,7 @@ class ThuCongActivity : Activity() {
             cong = null
             c.dong()
             ghiDong("· Đã đóng cổng")
+            if (dangMo) thatBai("· Cổng đóng do lỗi đọc, bấm Mở cổng để thử lại")
         }
     }
 
@@ -198,7 +199,7 @@ class ThuCongActivity : Activity() {
 
     private fun luu() {
         val lenh = oLenh.text.toString().trim()
-        if (Hex.doc(lenh) == null) { ghiDong("✗ Lệnh không phải hex hợp lệ"); return }
+        if (hoiDinhKy.isChecked && Hex.doc(lenh).let { it == null || it.isEmpty() }) { ghiDong("✗ Lệnh hỏi không phải hex hợp lệ"); return }
         val ch = CauHinhCong(
             cong = congChon(), baud = baudChon(),
             giaoThuc = boDoc.daChot ?: "tu_dong",

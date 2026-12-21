@@ -143,14 +143,23 @@ class RadarNoiTiep(
         val batDau = System.currentTimeMillis()
         var lanHoi = 0L
         var daNhan = false
+        var lanNhanCuoi = batDau
+        var baoMat = false
         while (chay) {
             val bayGio = System.currentTimeMillis()
             if (lenh != null && bayGio - lanHoi >= ch.chuKyHoiMs) { cong.ghi(lenh); lanHoi = bayGio }
             val n = cong.doc(dem, 200)
             if (n > 0) {
                 val kq = boDoc.nap(dem, n)
-                if (kq.isNotEmpty() && !daNhan) { daNhan = true; trangThai(true, null, "${cong.moTa} · ${boDoc.daChot}") }
+                if (kq.isNotEmpty()) {
+                    lanNhanCuoi = bayGio
+                    if (!daNhan || baoMat) { daNhan = true; baoMat = false; trangThai(true, null, "${cong.moTa} · ${boDoc.daChot}") }
+                }
                 kq.forEach(nhan)
+            }
+            // Module được hỏi định kỳ hoặc LD2410 (gửi liên tục): im quá 30 giây là mất dữ liệu (ttyS không báo lỗi khi rút cáp).
+            if (daNhan && !baoMat && (lenh != null || boDoc.daChot == "ld2410") && bayGio - lanNhanCuoi > 30_000) {
+                baoMat = true; trangThai(false, "mat_du_lieu_30_giay", cong.moTa)
             }
             if (!daNhan && bayGio - batDau > 6000) return false
         }
