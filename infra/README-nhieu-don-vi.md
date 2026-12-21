@@ -73,14 +73,25 @@ trong chính giao dịch đó rồi bật lại.
 ## 7. Trang điện thoại, màn hình tại ấp, mã QR, bản cài Android
 - Dịch vụ `web` (cổng 127.0.0.1:3103) phục vụ trang điện thoại `/` và giao diện màn hình `/man-hinh` cho mọi xã.
   Caddy chuyển `/api/*` → API (3101), `/quan-tri/*` → admin, `/d/*` → `/api/v1/qr/*` (mã QR in ra), còn lại → `web`.
-- Bản đồ nền: mặc định dùng ô OpenStreetMap (chỉ để chạy thử). Chạy chính thức đặt máy chủ ô bản đồ riêng rồi khai báo
+- Bản đồ nền: mặc định dùng ô OpenStreetMap, lấy qua `https://<tên miền xã>/o-ban-do/` (dịch vụ `web` chuyển tiếp,
+  nên màn hình tại ấp không cần phân giải tile.openstreetmap.org). Chạy chính thức đặt máy chủ ô bản đồ riêng rồi khai báo
   `KIEU_BAN_DO=<đường dẫn style.json>` (lúc dựng ảnh `web`) và `BAN_DO_ORIGIN=<https://máy chủ ô bản đồ>` (CSP).
 - Bản cài ứng dụng Android: đặt tệp APK và `phien-ban.json` vào `THU_MUC_UNG_DUNG`
   (mặc định `/home/ap-van-hoa-so/data/ung-dung`) bằng `apps/kiosk-android/tao-phien-ban.sh`;
-  dịch vụ `web` phục vụ tại `https://<tên miền xã>/ung-dung/` (chỉ đọc).
+  dịch vụ `web` phục vụ tại `https://<tên miền xã>/ung-dung/` (chỉ đọc). Bản thử nghiệm do CI dựng nằm ở
+  GitHub Releases, thẻ `man-hinh-thu-nghiem` (tệp `ap-van-hoa-so-thu-nghiem.apk`); bản chính thức phải ký bằng khóa phát hành.
+- Quyền cho tài khoản dịch vụ `apvhs-cap-phat` (realm `master`) để cổng nhà sản xuất quản lý tài khoản của xã:
+  với realm đã có từ trước (ví dụ `apvhs`), gán vai trò của client `<realm>-realm`: `manage-users`, `view-users`,
+  `query-users`, `view-realm`:
+  ```sh
+  kcadm.sh add-roles -r master --uusername service-account-apvhs-cap-phat --cclientid apvhs-realm \
+    --rolename manage-users --rolename view-users --rolename query-users --rolename view-realm
+  ```
+  Realm do cổng tạo mới thì tài khoản dịch vụ đã là người tạo nên có sẵn quyền.
 - Kiểm tra sau khi triển khai:
   ```sh
   curl -s -o /dev/null -w '%{http_code}\n' https://chau-thanh.apvanhoaso.trithucsoft.vn/man-hinh            # 200
   curl -s -o /dev/null -w '%{http_code}\n' https://chau-thanh.apvanhoaso.trithucsoft.vn/sw.js                # 200
+  curl -s -o /dev/null -w '%{http_code} %{content_type}\n' https://chau-thanh.apvanhoaso.trithucsoft.vn/o-ban-do/14/13040/7790.png # 200 image/png
   curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' https://chau-thanh.apvanhoaso.trithucsoft.vn/d/d1 # 302 → /diem/1?qr=1 (nếu điểm 1 đã đăng)
   ```

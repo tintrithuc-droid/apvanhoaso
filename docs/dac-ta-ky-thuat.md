@@ -33,7 +33,8 @@ Một nền tảng, hai phân hệ (Văn hóa số; Bản đồ số và OCOP), 
 - Đăng nhập: mỗi đơn vị một realm `apvhs-<mã>` (Châu Thành giữ realm cũ `apvhs`); API chỉ nhận token đúng realm của tên miền đang truy cập. Nhà sản xuất dùng realm `nha-san-xuat`, vai trò `quan_ly_cao_nhat` (tạo, cấu hình, tạm dừng đơn vị) và `ky_thuat_nsx` (xem).
 - Cổng nhà sản xuất (`/api/v1/nsx/*`): danh sách đơn vị kèm số liệu tổng hợp (chỉ đếm, không trả nội dung), tạo đơn vị (tự tạo realm, tài khoản quản trị đầu tiên, danh mục ấp; Keycloak lỗi thì hoàn tác), sửa cấu hình, đổi trạng thái có lý do, nhật ký `nhat_ky_nsx` chỉ thêm.
 - Nhà sản xuất XEM được nội dung, điểm bản đồ, sản phẩm của nhiều xã cùng lúc (`GET /nsx/noi-dung`, `GET /nsx/don-vi/{mã}/{kiểu}/{id}`; anh Trí chốt 20/12/2026), không sửa: RLS `nsx_doc` chỉ mở quyền đọc.
-- Chưa làm (đợt sau): phát hành APK theo kênh (hiện một kênh cho mọi xã, đặt tệp tại `/ung-dung/`), xuất/nhập trọn gói một đơn vị.
+- Cổng nhà sản xuất có thêm (21/12/2026): **Tài khoản của đơn vị** (tạo theo vai trò, đặt lại mật khẩu, khóa/mở) và **Màn hình các xã** (tình trạng mọi màn hình, thêm màn hình và cấp mã kích hoạt cho bất kỳ xã/ấp nào). Tài khoản dịch vụ `apvhs-cap-phat` cần thêm quyền `manage-users`, `view-users`, `query-users`, `view-realm` trên realm của xã.
+- Chưa làm (đợt sau): phát hành APK theo kênh và tải APK lên từ cổng (hiện một kênh cho mọi xã, CI đăng bản thử nghiệm lên GitHub Releases thẻ `man-hinh-thu-nghiem`, kỹ thuật viên chép vào `/ung-dung/`), xuất/nhập trọn gói một đơn vị.
 
 ## 2b. Đã lập trình đến 20/12/2026 (PR #4)
 - **Quản trị:** chọn giao diện (cả xã hoặc từng ấp), lịch phát, tuyến tham quan, màn hình tại ấp (mã kích hoạt, cấu hình nhận biết, lệnh từ xa, tình trạng), thống kê (lượt chạm, lượt có người đến, lượt quét QR, lượt xem), xuất dữ liệu đã đăng (CSV, GeoJSON), in mã QR, gán chủ thể OCOP cho điểm/sản phẩm.
@@ -41,7 +42,7 @@ Một nền tảng, hai phân hệ (Văn hóa số; Bản đồ số và OCOP), 
 - **Điện thoại (PWA):** trang chủ xã/ấp, tin, bài viết + nghe đọc (giọng tiếng Việt của máy), sách lật trang, bản đồ MapLibre (lọc loại điểm, chỉ đường), tuyến tham quan, OCOP, tìm kiếm không dấu, song ngữ Việt–Anh, cài lên màn hình chính, chạy khi mất mạng.
 - **Màn hình tại ấp:** kích hoạt bằng mã XXXX-XXXX; đồng bộ delta 5 phút/lần; báo tình trạng và nhận lệnh 60 giây/lần; chế độ chờ trình chiếu theo lịch phát; trang chính 6 ô; giờ bật/tắt; tự về chế độ chờ sau thời gian không dùng; nhận biết người đến qua cầu nối Android.
 - **Mã QR:** `https://<tên miền xã>/d/{tiền tố}{id}` (Caddy chuyển tới `/api/v1/qr/…`), ghi lượt quét rồi chuyển đến trang tương ứng.
-- **Bản đồ nền:** mặc định ô bản đồ OpenStreetMap (chỉ dùng thử). Chạy chính thức nên dùng máy chủ ô bản đồ riêng (PMTiles/OpenMapTiles trên VPS Tri Thức, `VITE_KIEU_BAN_DO` + `BAN_DO_ORIGIN`) để tuân thủ chính sách sử dụng của OSM và thể hiện đúng chủ quyền (Hoàng Sa, Trường Sa).
+- **Bản đồ nền:** mặc định ô bản đồ OpenStreetMap lấy QUA CHÍNH TÊN MIỀN CỦA XÃ (`/o-ban-do/{z}/{x}/{y}.png`, Caddy dịch vụ `web` chuyển tiếp và cho trình duyệt lưu 7 ngày; service worker giữ tối đa 3000 ô): màn hình tại ấp chỉ cần vào được tên miền xã (sửa lỗi 21/12/2026: mạng tại ấp không phân giải được tile.openstreetmap.org). Chạy chính thức nên dùng máy chủ ô bản đồ riêng (PMTiles/OpenMapTiles trên VPS Tri Thức, `VITE_KIEU_BAN_DO` + `BAN_DO_ORIGIN`) để tuân thủ chính sách sử dụng của OSM và thể hiện đúng chủ quyền (Hoàng Sa, Trường Sa).
 
 ## 3. Mô hình dữ liệu (chính)
 | Bảng | Trường chính |
@@ -72,7 +73,7 @@ Tài khoản quản trị bắt buộc xác thực hai lớp (TOTP).
 - Công khai (không đăng nhập): `GET /cau-hinh`, `GET /ap`, `GET /ap/{mã}`, `GET /noi-dung`, `GET /noi-dung/{id}`, `GET /diem`, `GET /diem/{id}`, `GET /san-pham`, `GET /san-pham/{id}`, `GET /tuyen`, `GET /tuyen/{id}`, `GET /tep/{tên}`, `GET /qr/{mã}`, `POST /thong-ke/su-kien` (giới hạn tần suất).
 - Quản trị (OIDC, tiền tố `/api/v1/quan-tri`): nội dung, điểm, sản phẩm (tạo/sửa/gửi duyệt/duyệt/trả lại/gỡ), `GET /hang-cho`, `GET /tong-quan`, đề nghị cập nhật (`GET /de-nghi`, `POST /de-nghi/{id}/xu-ly`), `GET/PUT /giao-dien`, `/lich-phat`, `/tuyen`, `GET /man-hinh`, `POST /man-hinh/{id}/ma-kich-hoat|vo-hieu|lenh`, `GET /thong-ke`, `GET /xuat/{tên}`, `POST /tep`, `GET /nhat-ky`, `GET /nguoi-dung`.
 - Máy trạm (`Authorization: May-Tram <khóa>`, khóa cấp khi kích hoạt): `POST /may-tram/kich-hoat`, `GET /may-tram/dong-bo?tu=<mốc>` (delta + danh sách id còn lại), `POST /may-tram/bao-tinh-trang` (trả cấu hình và lệnh chờ), `POST /may-tram/lenh/{id}/ket-qua`, `POST /may-tram/thong-ke`.
-- Nhà sản xuất (`/api/v1/nsx`, realm `nha-san-xuat`): đơn vị, trạng thái, xem nội dung nhiều xã.
+- Nhà sản xuất (`/api/v1/nsx`, realm `nha-san-xuat`): đơn vị, trạng thái, xem nội dung nhiều xã; tài khoản của đơn vị (`GET/POST /don-vi/{mã}/tai-khoan`, `POST …/tai-khoan/{id}/dat-lai-mat-khau`, `POST …/tai-khoan/{id}/trang-thai`; mật khẩu tạm chỉ trả một lần, bắt đổi mật khẩu và cài TOTP khi đăng nhập lần đầu); màn hình các xã (`GET /man-hinh?don_vi=`, `POST /don-vi/{mã}/man-hinh` cấp mã kích hoạt 7 ngày trong hạn mức, `POST /don-vi/{mã}/man-hinh/{id}/ma-kich-hoat`). Mọi thao tác ghi `nhat_ky_nsx`, không ghi mật khẩu.
 
 ## 6. Yêu cầu phi chức năng (nghiệm thu)
 - WCAG 2.2 AA; vùng chạm ≥ 44 px (kiosk ≥ 72 px); chữ thân kiosk ≥ 28 px.
