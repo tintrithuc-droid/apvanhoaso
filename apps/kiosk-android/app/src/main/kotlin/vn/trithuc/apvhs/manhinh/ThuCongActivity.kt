@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -39,11 +40,14 @@ class ThuCongActivity : Activity() {
     private lateinit var cuon: ScrollView
     private lateinit var nutMo: Button
     private lateinit var nutLap: Button
+    private lateinit var hoiDinhKy: CheckBox
+    private var dsCong: List<String> = emptyList()
     @Volatile private var cong: CongNoiTiep? = null
     @Volatile private var lapLai = false
     @Volatile private var dangMo = false
     @Volatile private var chuKyMs = 1000L
-    private var boDoc = BoDocTuDo()
+    @Volatile private var boDoc = BoDocTuDo()
+    @Volatile private var luongDoc: Thread? = null
     private val dong = ArrayDeque<String>()
     private val gio = SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT)
 
@@ -69,7 +73,7 @@ class ThuCongActivity : Activity() {
         nhan("Radar tạm dừng trong lúc thử. Chọn cổng theo vị trí cáp cắm trên bo mạch (COMA–COMD tương ứng ttyS…), tốc độ theo tài liệu module.", 15f)
 
         nhan("Cổng")
-        val dsCong = CongBoMach.danhSach() + "usb"
+        dsCong = CongBoMach.danhSach() + "usb"
         chonCong = Spinner(this).also { cot.addView(it) }
         chonCong.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, dsCong.map { if (it == "usb") "Bộ chuyển USB–UART" else it })
         dsCong.indexOf(ch.cong).takeIf { it >= 0 }?.let { chonCong.setSelection(it) }
@@ -91,8 +95,15 @@ class ThuCongActivity : Activity() {
         nhan("Lệnh gửi (hex), ví dụ F0")
         oLenh = o("F0", ch.lenhHoiHex.ifEmpty { "F0" })
         val h2 = hang()
-        nut("Gửi", h2) { gui() }
-        nutLap = nut("Gửi lặp lại", h2) { lapLai = !lapLai; nutLap.text = if (lapLai) "Dừng gửi lặp" else "Gửi lặp lại" }
+        nut("Gửi", h2) { gui(); hoiDinhKy.isChecked = true }
+        nutLap = nut("Gửi lặp lại", h2) {
+            lapLai = !lapLai; nutLap.text = if (lapLai) "Dừng gửi lặp" else "Gửi lặp lại"
+            if (lapLai) hoiDinhKy.isChecked = true
+        }
+        hoiDinhKy = CheckBox(this).apply {
+            text = "Khi chạy, hỏi module định kỳ bằng lệnh này (bỏ chọn nếu module tự gửi dữ liệu)"; textSize = 16f
+            isChecked = ch.lenhHoiHex.isNotEmpty()
+        }.also { cot.addView(it) }
         nhan("Chu kỳ gửi lặp / hỏi định kỳ (ms)", 15f)
         oChuKy = o("1000", ch.chuKyHoiMs.toString()).apply { inputType = InputType.TYPE_CLASS_NUMBER }
 
@@ -100,7 +111,7 @@ class ThuCongActivity : Activity() {
         oMauCo = o("ví dụ: F0 01", ch.mauCoHex)
         nhan("Mẫu trả lời khi KHÔNG có người", 15f)
         oMauKhong = o("ví dụ: F0 00", ch.mauKhongHex)
-        nut("Áp dụng mẫu để dò lại") { boDoc = BoDocTuDo("tu_dong", oMauCo.text.toString(), oMauKhong.text.toString()); ghiDong("· Dò lại giao thức với mẫu mới") }
+        nut("Áp dụng mẫu để dò lại") { boDoc = boDocMoi(); ghiDong("· Dò lại giao thức với mẫu mới") }
 
         nhan("Dữ liệu (→ gửi, ← nhận)", 18f, true)
         nhatKy = TextView(this).apply { textSize = 14f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#0B3F48")); setBackgroundColor(Color.WHITE); setPadding(pad / 2, pad / 2, pad / 2, pad / 2); minLines = 12 }
@@ -121,22 +132,27 @@ class ThuCongActivity : Activity() {
         }
     }
 
-    private fun congChon(): String = (CongBoMach.danhSach() + "usb").getOrElse(chonCong.selectedItemPosition) { "usb" }
+    private fun congChon(): String = dsCong.getOrElse(chonCong.selectedItemPosition) { "usb" }
+    /** Đọc ô mẫu trên luồng giao diện rồi mới giao cho luồng đọc. */
+    private fun boDocMoi() = BoDocTuDo("tu_dong", oMauCo.text.toString(), oMauKhong.text.toString())
     private fun baudChon(): Int = CauHinhCong.BAUD_CHON.getOrElse(chonBaud.selectedItemPosition) { 9600 }
 
     private fun moCong() {
+        if (luongDoc?.isAlive == true) { ghiDong("· Đang đóng cổng trước, bấm lại sau giây lát"); return }
         val ten = congChon(); val baud = baudChon()
+        boDoc = boDocMoi()
+        dangMo = true
+        runOnUiThread { nutMo.text = "Đóng cổng" }
         ghiDong("· Mở $ten ở $baud baud…")
-        thread(name = "thu-cong-doc", isDaemon = true) {
+        luongDoc = thread(name = "thu-cong-doc", isDaemon = true) {
             val c: CongNoiTiep = try {
                 if (ten == "usb") when (val kq = CongUsb.mo(this, baud)) {
                     is CongUsb.Companion.KetQua.Mo -> kq.cong
-                    is CongUsb.Companion.KetQua.Loi -> { ghiDong("✗ ${kq.ma}"); return@thread }
+                    is CongUsb.Companion.KetQua.Loi -> { thatBai("✗ ${kq.ma}"); return@thread }
                 } else CongBoMach(ten, baud)
-            } catch (e: Exception) { ghiDong("✗ Không mở được: ${e.message ?: e.javaClass.simpleName}"); return@thread }
-            cong = c; dangMo = true
-            boDoc = BoDocTuDo("tu_dong", oMauCo.text.toString(), oMauKhong.text.toString())
-            runOnUiThread { nutMo.text = "Đóng cổng" }
+            } catch (e: Exception) { thatBai("✗ Không mở được: ${e.message ?: e.javaClass.simpleName}"); return@thread }
+            if (!dangMo) { c.dong(); return@thread }
+            cong = c
             ghiDong("✓ Đã mở ${c.moTa}. Bấm Gửi để thử, hoặc chờ module tự gửi.")
             val dem = ByteArray(512)
             while (dangMo && cong === c) {
@@ -147,8 +163,16 @@ class ThuCongActivity : Activity() {
                     kq.lastOrNull()?.let { ghiDong("  ⇒ ${boDoc.daChot}: ${if (it.coNguoi) "CÓ người" else "không có người"}${it.khoangCachM?.let { m -> " · %.2f m".format(m) } ?: ""}") }
                 }
             }
+            // Chỉ luồng đọc đóng cổng, tránh đóng hai lần hoặc đóng khi đang đọc.
+            cong = null
             c.dong()
+            ghiDong("· Đã đóng cổng")
         }
+    }
+
+    private fun thatBai(s: String) {
+        ghiDong(s); dangMo = false
+        runOnUiThread { nutMo.text = "Mở cổng" }
     }
 
     /** Nếu dữ liệu là chữ in được thì hiện kèm để dễ đọc ("ON", "OFF"…). */
@@ -159,9 +183,7 @@ class ThuCongActivity : Activity() {
 
     private fun dongCong() {
         dangMo = false; lapLai = false
-        cong?.dong(); cong = null
         nutMo.text = "Mở cổng"; nutLap.text = "Gửi lặp lại"
-        ghiDong("· Đã đóng cổng")
     }
 
     private fun gui() {
@@ -180,13 +202,12 @@ class ThuCongActivity : Activity() {
         val ch = CauHinhCong(
             cong = congChon(), baud = baudChon(),
             giaoThuc = boDoc.daChot ?: "tu_dong",
-            // Chỉ lưu lệnh hỏi khi đang dùng gửi lặp (module cần được hỏi mới trả lời).
-            lenhHoiHex = if (lapLai) lenh else "",
+            lenhHoiHex = if (hoiDinhKy.isChecked) lenh else "",
             chuKyHoiMs = (oChuKy.text.toString().toIntOrNull() ?: 1000).coerceIn(200, 10_000),
             mauCoHex = oMauCo.text.toString().trim(), mauKhongHex = oMauKhong.text.toString().trim(),
         )
         ud.caiDat.cauHinhCongTaiMay = ch.json().toString()
-        ghiDong("✓ Đã lưu: ${ch.json()}. Cấu hình trên trang quản trị (nếu có) được ưu tiên.")
+        ghiDong("✓ Đã lưu: ${ch.json()}. Ô nào đã đặt trên trang quản trị thì ô đó được ưu tiên.")
     }
 
     private fun ghiDong(s: String) {
@@ -200,7 +221,8 @@ class ThuCongActivity : Activity() {
 
     override fun onDestroy() {
         dangMo = false; lapLai = false
-        cong?.dong(); cong = null
+        // Chờ luồng đọc đóng cổng (tối đa 1 giây) rồi mới trả cổng cho radar.
+        try { luongDoc?.join(1000) } catch (_: InterruptedException) {}
         ud.camBien.tiepTucRadar()
         super.onDestroy()
     }

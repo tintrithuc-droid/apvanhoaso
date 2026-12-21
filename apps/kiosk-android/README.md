@@ -101,7 +101,7 @@ Từ đây ứng dụng tự mở khi bật máy. Thanh hệ thống và màn h�
 giao thức LD2410, dòng chữ, hoặc mẫu hex khai báo (`BoDocTuDo` trong `radar/`). Module chỉ trả lời khi được hỏi thì đặt
 `lenh_hoi_hex` (ví dụ `F0`) và `chu_ky_hoi_ms`. Các khóa `cong`, `baud`, `giao_thuc`, `lenh_hoi_hex`, `chu_ky_hoi_ms`,
 `mau_co_hex`, `mau_khong_hex` nằm trong `nhan_biet` của cấu hình màn hình (trang quản trị) hoặc lưu tại máy từ màn hình
-*Thử cổng radar* (chọn cổng, baud, gửi hex, xem byte nhận về); giá trị từ quản trị được ưu tiên.
+*Thử cổng radar* (chọn cổng, baud, gửi hex, xem byte nhận về; ô *Khi chạy, hỏi module định kỳ bằng lệnh này* quyết định có lưu lệnh hỏi hay không). Ô nào đã điền trên trang quản trị thì ô đó được ưu tiên; ô để trống (hoặc "Tự dò") dùng giá trị lưu tại máy. Khi tự dò cổng chưa chỉ định, ứng dụng chỉ nghe, không gửi lệnh vào cổng.
 
 Cảm biến được cấu hình trong trang quản trị, mục Màn hình → Cấu hình, gồm:
 - nguồn: radar, camera hoặc tắt;

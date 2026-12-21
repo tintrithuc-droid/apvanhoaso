@@ -109,7 +109,7 @@ describe('màn hình tại ấp: kích hoạt, đồng bộ, lệnh từ xa', ()
     expect(s.status).toBe(200);
     expect(s.body.cau_hinh.nhan_biet).toMatchObject({ nguon: 'radar', ...nb });
     expect((await goi(CT, 'GET', '/api/v1/may-tram/dong-bo', khoa)).body.cau_hinh.nhan_biet).toMatchObject(nb);
-    for (const sai of [{ cong: '/etc/passwd' }, { baud: 1234 }, { lenh_hoi_hex: 'XYZ' }, { giao_thuc: 'khac' }, { mau_co_hex: '<script>' }]) {
+    for (const sai of [{ cong: '/etc/passwd' }, { baud: 1234 }, { lenh_hoi_hex: 'XYZ' }, { giao_thuc: 'khac' }, { mau_co_hex: '<script>' }, { lenh_hoi_hex: 'F' }, { cong: '/dev/ttyFIQ0' }, { mau_khong_hex: 'F0 0' }]) {
       expect((await goi(CT, 'PUT', `/api/v1/quan-tri/man-hinh/${mhId}`, tk.kt, { cau_hinh: { nhan_biet: sai } })).status).toBe(400);
     }
     const bt = await goi(CT, 'POST', '/api/v1/may-tram/bao-tinh-trang', khoa, { cam_bien: { nguon: 'radar', ket_noi: true, mo_ta: 'ttyS3 · 9600 · mau_hex' } });

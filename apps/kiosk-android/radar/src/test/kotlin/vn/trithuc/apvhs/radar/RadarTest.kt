@@ -95,4 +95,20 @@ class RadarTest {
     @Test fun chiDinhGiaoThucThiChotNgay() {
         assertEquals("ld2410", BoDocTuDo("ld2410").daChot)
     }
+
+    @Test fun mauChongNhauThiChonMauDaiNhat() {
+        val bd = BoDocMauHex(Hex.docNhieu("01"), Hex.docNhieu("F0 01"))
+        assertEquals(listOf(KetQuaRadar(false)), bd.nap(b(0xF0, 0x01)))
+    }
+
+    @Test fun hexBoTienTo0xDungCach() {
+        assertEquals(listOf(0xF0, 0x01), Hex.doc("0xF0 0x01")!!.map { it.toInt() and 0xFF })
+        assertEquals(listOf(0x10, 0xF0), Hex.doc("10 F0")!!.map { it.toInt() and 0xFF })
+    }
+
+    @Test fun khongChoDongChuKhiQuetCong() {
+        val bd = BoDocTuDo(choDongChu = false)
+        assertTrue(bd.nap("ON 120cm\r\n".toByteArray()).isEmpty())
+        assertEquals(null, bd.daChot)
+    }
 }

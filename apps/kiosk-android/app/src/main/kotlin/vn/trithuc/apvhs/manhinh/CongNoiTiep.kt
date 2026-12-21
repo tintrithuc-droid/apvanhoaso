@@ -10,6 +10,7 @@ import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Một cổng nối tiếp đã mở: cổng serial gắn trên bo mạch (/dev/ttyS*) hoặc bộ chuyển USB–UART. */
 interface CongNoiTiep {
@@ -24,10 +25,14 @@ interface CongNoiTiep {
 /** Cổng serial trên bo mạch chủ (RK3576 và các bo Android công nghiệp): /dev/ttyS*, /dev/ttyACM*, /dev/ttyUSB*… */
 class CongBoMach(val duongDan: String, val baud: Int) : CongNoiTiep {
     private val cong: SerialPort = try {
-        SerialPort.newBuilder(File(duongDan), baud).build()
+        // O_NONBLOCK: không treo ở lệnh open khi cổng chờ tín hiệu modem; việc đọc đã dò available() nên không cần chặn.
+        SerialPort.newBuilder(File(duongDan), baud).flags(O_NONBLOCK).build()
     } catch (e: SecurityException) {
-        throw IOException("khong_co_quyen_doc_ghi $duongDan (cần quyền 666 trên cổng, xem hướng dẫn lắp đặt)")
+        throw IOException("khong_co_quyen_doc_ghi $duongDan")
+    } catch (e: IOException) {
+        throw IOException(if (e.message?.contains("not exists") == true) "khong_thay_cong $duongDan" else "khong_mo_duoc_cong $duongDan (quyền hoặc SELinux)")
     }
+    private val daDong = AtomicBoolean(false)
     private val vao = cong.inputStream
     private val ra = cong.outputStream
     override val moTa = "${duongDan.substringAfterLast('/')} · $baud"
@@ -44,9 +49,11 @@ class CongBoMach(val duongDan: String, val baud: Int) : CongNoiTiep {
     }
 
     override fun ghi(du: ByteArray) { ra.write(du); ra.flush() }
-    override fun dong() { runCatching { cong.tryClose() } }
+    /** Chỉ đóng một lần: thư viện không xóa mã tệp sau khi đóng, đóng lần hai có thể đóng nhầm tệp khác vừa mở. */
+    override fun dong() { if (daDong.compareAndSet(false, true)) runCatching { cong.tryClose() } }
 
     companion object {
+        private const val O_NONBLOCK = 0x800
         private val TIEN_TO = listOf("ttyS", "ttyACM", "ttyUSB", "ttyWCH", "ttyGS", "ttyHS", "ttyFIQ", "ttyAMA", "ttyMSM")
 
         /** Danh sách cổng serial có trên máy (đọc /proc/tty/drivers và quét /dev). */

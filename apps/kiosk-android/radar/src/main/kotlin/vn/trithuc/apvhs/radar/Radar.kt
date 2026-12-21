@@ -156,7 +156,7 @@ class BoLocCoNguoi(
 object Hex {
     /** Trả null nếu chuỗi không phải hex hợp lệ (số chữ số lẻ, ký tự lạ). Chuỗi rỗng ⇒ mảng rỗng. */
     fun doc(s: String): ByteArray? {
-        val t = s.replace(Regex("0[xX]"), "").replace(Regex("[\\s,;:-]"), "")
+        val t = s.replace(Regex("\\b0[xX]"), "").replace(Regex("[\\s,;:-]"), "")
         if (t.length % 2 != 0 || !t.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
         return ByteArray(t.length / 2) { t.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
     }
@@ -184,11 +184,9 @@ class BoDocMauHex(private val mauCo: List<ByteArray>, private val mauKhong: List
         val kq = mutableListOf<KetQuaRadar>()
         for (i in 0 until soByte) {
             dem.add(du[i])
-            val khop = when {
-                mauCo.any(::cuoiKhop) -> true
-                mauKhong.any(::cuoiKhop) -> false
-                else -> null
-            }
+            // Mẫu dài hơn được ưu tiên, để mẫu này là tiền tố của mẫu kia vẫn phân biệt đúng.
+            val khop = (mauCo.map { it to true } + mauKhong.map { it to false })
+                .filter { cuoiKhop(it.first) }.maxByOrNull { it.first.size }?.second
             if (khop != null) { kq.add(KetQuaRadar(khop)); dem.clear() }
             else if (dem.size > daiNhat) dem.removeAt(0)
         }
@@ -206,7 +204,11 @@ class BoDocMauHex(private val mauCo: List<ByteArray>, private val mauKhong: List
  * Tự dò giao thức: nạp cùng dữ liệu cho mọi bộ đọc ứng viên (mẫu hex nếu có khai báo, LD2410, dòng chữ);
  * bộ nào ra kết quả trước thì chốt dùng bộ đó. [giaoThuc] khác "tu_dong" thì chỉ dùng đúng bộ đó.
  */
-class BoDocTuDo(giaoThuc: String = "tu_dong", mauCo: String = "", mauKhong: String = "") : BoDocRadar {
+class BoDocTuDo(
+    giaoThuc: String = "tu_dong", mauCo: String = "", mauKhong: String = "",
+    /** false khi đang quét cổng chưa chỉ định: dòng chữ "0"/"1" dễ nhận nhầm thiết bị khác. */
+    choDongChu: Boolean = true,
+) : BoDocRadar {
     private val mau = BoDocMauHex(Hex.docNhieu(mauCo), Hex.docNhieu(mauKhong))
     private val ungVien: List<Pair<String, BoDocRadar>> = when (giaoThuc) {
         "ld2410" -> listOf("ld2410" to BoDocLd2410())
@@ -215,12 +217,12 @@ class BoDocTuDo(giaoThuc: String = "tu_dong", mauCo: String = "", mauKhong: Stri
         else -> buildList {
             if (mau.coMau) add("mau_hex" to mau)
             add("ld2410" to BoDocLd2410())
-            add("dong_chu" to BoDocDongChu())
+            if (choDongChu) add("dong_chu" to BoDocDongChu())
         }
     }
 
     /** Tên giao thức đã chốt, null khi chưa nhận dạng được. */
-    var daChot: String? = if (ungVien.size == 1) ungVien[0].first else null
+    var daChot: String? = if (giaoThuc in listOf("ld2410", "dong_chu", "mau_hex")) ungVien[0].first else null
         private set
 
     override fun nap(du: ByteArray, soByte: Int): List<KetQuaRadar> {

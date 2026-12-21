@@ -37,17 +37,23 @@ data class CauHinhCong(
         val BAUD_TU_DO = listOf(9600, 115200, 256000)
         val BAUD_CHON = listOf(9600, 19200, 38400, 57600, 115200, 230400, 256000, 460800)
 
-        /** Ghép: khóa nào cấu hình từ trang quản trị có giá trị thì dùng, còn lại lấy cấu hình tại máy. */
+        /**
+         * Ghép: khóa nào trang quản trị đặt cụ thể thì dùng, còn lại lấy cấu hình kỹ thuật viên lưu tại máy, cuối cùng là tự dò.
+         * "tu_dong" và chuỗi rỗng/0 nghĩa là "không đặt"; chu kỳ hỏi của quản trị chỉ tính khi quản trị đặt lệnh hỏi.
+         */
         fun tu(quanTri: JSONObject?, taiMay: JSONObject?): CauHinhCong {
-            fun s(k: String, md: String) = quanTri?.optString(k)?.takeIf { it.isNotBlank() } ?: taiMay?.optString(k)?.takeIf { it.isNotBlank() } ?: md
+            fun co(j: JSONObject?, k: String) = j?.optString(k)?.takeIf { it.isNotBlank() && it != "tu_dong" }
+            fun s(k: String, md: String) = co(quanTri, k) ?: co(taiMay, k) ?: md
             fun i(k: String, md: Int) = quanTri?.optInt(k, 0)?.takeIf { it > 0 } ?: taiMay?.optInt(k, 0)?.takeIf { it > 0 } ?: md
+            val chuKy = (if (co(quanTri, "lenh_hoi_hex") != null) quanTri?.optInt("chu_ky_hoi_ms", 0) else null)?.takeIf { it > 0 }
+                ?: taiMay?.optInt("chu_ky_hoi_ms", 0)?.takeIf { it > 0 } ?: 1000
             val gt = s("giao_thuc", "tu_dong")
             return CauHinhCong(
                 cong = s("cong", ""),
                 baud = i("baud", 0),
                 giaoThuc = gt.takeIf { it in listOf("tu_dong", "ld2410", "dong_chu", "mau_hex") } ?: "tu_dong",
                 lenhHoiHex = s("lenh_hoi_hex", "").takeIf { Hex.doc(it) != null } ?: "",
-                chuKyHoiMs = i("chu_ky_hoi_ms", 1000).coerceIn(200, 10_000),
+                chuKyHoiMs = chuKy.coerceIn(200, 10_000),
                 mauCoHex = s("mau_co_hex", ""),
                 mauKhongHex = s("mau_khong_hex", ""),
             )
@@ -78,10 +84,12 @@ class RadarNoiTiep(
         moLuong()
     }
 
+    /** Dừng và chờ luồng đọc đóng cổng (tối đa 2 giây) để nơi khác mở lại cổng không bị tranh. */
     fun dung() {
         chay = false
         runCatching { ctx.unregisterReceiver(nhanQuyen) }
-        luong?.interrupt(); luong = null
+        luong?.let { it.interrupt(); runCatching { it.join(2000) } }
+        luong = null
     }
 
     private fun moLuong() {
@@ -111,7 +119,7 @@ class RadarNoiTiep(
                     try { CongBoMach(ten, baud) } catch (e: Exception) { loiCuoi = e.message ?: "khong_mo_duoc_cong"; continue }
                 }
                 try {
-                    if (docVoi(cong)) break@thu // đã đọc đến khi dừng
+                    if (docVoi(cong, chiDinh = ch.cong.isNotEmpty() || ten == "usb")) break@thu // đã đọc đến khi dừng
                 } catch (e: Exception) {
                     loiCuoi = "loi_doc: ${e.javaClass.simpleName}"
                 } finally {
@@ -123,10 +131,14 @@ class RadarNoiTiep(
         }
     }
 
-    /** Trả true nếu nhận dạng được dữ liệu (rồi đọc tiếp đến khi dừng); false nếu 6 giây không ra kết quả. */
-    private fun docVoi(cong: CongNoiTiep): Boolean {
-        val boDoc = BoDocTuDo(ch.giaoThuc, ch.mauCoHex, ch.mauKhongHex)
-        val lenh = Hex.doc(ch.lenhHoiHex)?.takeIf { it.isNotEmpty() }
+    /**
+     * Trả true nếu nhận dạng được dữ liệu (rồi đọc tiếp đến khi dừng); false nếu 6 giây không ra kết quả.
+     * Cổng chưa chỉ định (đang quét tự dò) thì chỉ nghe, không ghi lệnh hỏi và không nhận dạng dòng chữ,
+     * để không làm phiền hay nhận nhầm thiết bị khác nối cổng serial của bo mạch.
+     */
+    private fun docVoi(cong: CongNoiTiep, chiDinh: Boolean): Boolean {
+        val boDoc = BoDocTuDo(ch.giaoThuc, ch.mauCoHex, ch.mauKhongHex, choDongChu = chiDinh || ch.giaoThuc == "dong_chu")
+        val lenh = Hex.doc(ch.lenhHoiHex)?.takeIf { it.isNotEmpty() && chiDinh }
         val dem = ByteArray(1024)
         val batDau = System.currentTimeMillis()
         var lanHoi = 0L

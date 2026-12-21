@@ -844,7 +844,9 @@ export function NutChuThe({ kieu, id, ten, hienTai, onXong }: {
 }
 
 const BAUD = [9600, 19200, 38400, 57600, 115200, 230400, 256000, 460800];
-const LA_HEX = (s: string) => /^[0-9A-Fa-f ]*$/.test(s) && s.replace(/\s/g, '').length % 2 === 0;
+const LA_HEX = (s: string) => /^ *([0-9A-Fa-f]{2} *)*$/.test(s);
+/** Cổng serial hợp lệ (trùng quy tắc của máy chủ); không nhận cổng gỡ lỗi hệ thống như ttyFIQ. */
+const LA_CONG = (s: string) => /^\/dev\/tty(S|ACM|USB|WCH|GS|HS|AMA|MSM)[0-9]{1,3}$/.test(s);
 
 /** Kết nối radar (kỹ thuật): cổng serial trên bo hoặc USB, tốc độ, giao thức, lệnh hỏi và mẫu trả lời dạng hex. */
 function KetNoiRadar({ nb, doiNb, baoLoi }: {
@@ -853,9 +855,9 @@ function KetNoiRadar({ nb, doiNb, baoLoi }: {
   const cong = nb.cong ?? '';
   const loaiCong = cong === '' ? '' : cong === 'usb' ? 'usb' : 'bo_mach';
   return (
-    <details className="khung-goi-y" open={!!cong || !!nb.lenh_hoi_hex || !!nb.mau_co_hex}>
+    <details className="khung-goi-y" open={!!cong || !!nb.baud || (nb.giao_thuc ?? 'tu_dong') !== 'tu_dong' || !!nb.lenh_hoi_hex || !!nb.mau_co_hex || !!nb.mau_khong_hex || Object.keys(loiKetNoiRadar(nb)).length > 0}>
       <summary>Kết nối radar (kỹ thuật viên)</summary>
-      <p className="goi-y">Để trống thì màn hình tự dò cổng serial trên bo mạch, rồi bộ chuyển USB; tốc độ 9600, 115200, 256000; giao thức LD2410 hoặc dòng chữ. Kỹ thuật viên cũng thử và lưu được ngay trên màn hình (Cài đặt › Thử cổng radar); giá trị đặt ở đây được ưu tiên.</p>
+      <p className="goi-y">Để trống thì màn hình tự dò cổng serial trên bo mạch, rồi bộ chuyển USB; tốc độ 9600, 115200, 256000; giao thức LD2410 hoặc dòng chữ. Kỹ thuật viên cũng thử và lưu được ngay trên màn hình (Cài đặt › Thử cổng radar); ô nào điền ở đây thì ô đó được ưu tiên hơn giá trị lưu trên màn hình.</p>
       <div className="hai-cot">
         <O id="cong" nhan="Cổng">
           <select id="bm-cong" value={loaiCong} onChange={(e) => doiNb({ cong: e.target.value === '' ? '' : e.target.value === 'usb' ? 'usb' : '/dev/ttyS3' })}>
@@ -886,8 +888,8 @@ function KetNoiRadar({ nb, doiNb, baoLoi }: {
         <O id="lenh-hoi" nhan="Lệnh hỏi định kỳ (hex)" goiY="Chỉ điền khi module phải được hỏi mới trả lời, ví dụ F0." baoLoi={baoLoi('lenh-hoi')}>
           <input id="bm-lenh-hoi" value={nb.lenh_hoi_hex ?? ''} maxLength={120} placeholder="F0" onChange={(e) => doiNb({ lenh_hoi_hex: e.target.value.toUpperCase() })} />
         </O>
-        <O id="chu-ky" nhan="Chu kỳ hỏi (ms)">
-          <input id="bm-chu-ky" type="number" min={200} max={10000} step={100} value={nb.chu_ky_hoi_ms ?? 1000} onChange={(e) => doiNb({ chu_ky_hoi_ms: Number(e.target.value) })} />
+        <O id="chu-ky" nhan="Chu kỳ hỏi (ms)" goiY="Từ 200 đến 10.000; để trống là 1.000." baoLoi={baoLoi('chu-ky')}>
+          <input id="bm-chu-ky" type="number" min={200} max={10000} step={100} value={nb.chu_ky_hoi_ms ?? 1000} onChange={(e) => doiNb({ chu_ky_hoi_ms: e.target.value === '' ? 1000 : Number(e.target.value) })} />
         </O>
         <O id="mau-co" nhan="Mẫu trả lời khi CÓ người (hex)" goiY="Nhiều mẫu cách nhau dấu |" baoLoi={baoLoi('mau-co')}>
           <input id="bm-mau-co" value={nb.mau_co_hex ?? ''} maxLength={200} onChange={(e) => doiNb({ mau_co_hex: e.target.value.toUpperCase() })} />
@@ -903,7 +905,9 @@ function KetNoiRadar({ nb, doiNb, baoLoi }: {
 /** Kiểm tra các ô kết nối radar trước khi lưu; trả về lỗi theo id ô. */
 export function loiKetNoiRadar(nb: CauHinhManHinh['nhan_biet']): Record<string, string> {
   const loi: Record<string, string> = {};
-  if (nb.cong && nb.cong !== 'usb' && !/^\/dev\/tty[A-Za-z0-9_]{1,20}$/.test(nb.cong)) loi['duong-cong'] = 'Đường dẫn dạng /dev/ttyS3.';
+  if (nb.cong && nb.cong !== 'usb' && !LA_CONG(nb.cong)) loi['duong-cong'] = 'Đường dẫn dạng /dev/ttyS3 (ttyS, ttyACM, ttyUSB…).';
+  const ck = nb.chu_ky_hoi_ms ?? 1000;
+  if (!Number.isInteger(ck) || ck < 200 || ck > 10000) loi['chu-ky'] = 'Chu kỳ từ 200 đến 10.000 ms.';
   if (nb.lenh_hoi_hex && !LA_HEX(nb.lenh_hoi_hex)) loi['lenh-hoi'] = 'Chỉ gồm cặp chữ số hex, ví dụ F0 hoặc FD FC 01.';
   for (const [k, v] of [['mau-co', nb.mau_co_hex], ['mau-khong', nb.mau_khong_hex]] as const) {
     if (v && !v.split('|').every((m) => LA_HEX(m.trim()))) loi[k] = 'Mỗi mẫu gồm cặp chữ số hex, các mẫu cách nhau dấu |.';
