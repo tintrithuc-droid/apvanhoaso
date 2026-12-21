@@ -1,0 +1,110 @@
+# Ứng dụng màn hình tại ấp (Android)
+
+Ứng dụng chạy trên màn hình cảm ứng đặt tại nhà văn hóa ấp. Ứng dụng là lớp vỏ gọn:
+
+- Toàn bộ giao diện là trang web màn hình `https://<tên miền xã>/man-hinh` (apps/web). Trang này tự đồng bộ, chạy khi mất mạng, phát theo lịch và nhận lệnh từ trang quản trị.
+- Ứng dụng lo những việc trình duyệt không làm được:
+  - chế độ một ứng dụng (kiosk), tự mở khi bật máy;
+  - đọc cảm biến radar qua USB, hoặc camera đo chuyển động;
+  - lưu khóa thiết bị trong kho mã hóa của Android;
+  - tắt/bật màn hình, đặt âm lượng;
+  - tự cập nhật.
+
+| Module | Nội dung | Kiểm thử |
+|---|---|---|
+| `radar/` | Bộ đọc radar bằng Kotlin thuần: khung nhị phân HLK-LD2410 (và các module cùng giao thức), dòng chữ `ON/OFF/khoảng cách`; bộ lọc có người theo khoảng cách, độ nhạy, thời gian giữ | `./gradlew :radar:test` (không cần Android SDK) |
+| `app/` | Ứng dụng Android: `ManHinhActivity` (WebView), `CauNoiJs` (`window.ApvhsAndroid`), `CamBienQuanLy` + `RadarUsb` + `CameraChuyenDong`, `CapNhat`, `QuanTriThietBi` (Device Owner), `CaiDatActivity` | `./gradlew :app:assembleDebug :app:lintDebug` (cần Android SDK) |
+
+Module `app` chỉ được thêm vào bản dựng khi máy có Android SDK (`ANDROID_HOME`, `ANDROID_SDK_ROOT` hoặc `local.properties`). CI trên GitHub có sẵn SDK nên dựng cả hai module.
+
+## Yêu cầu thiết bị
+
+- Android 9 trở lên (khuyến nghị Android 11–14), màn hình cảm ứng 55 inch dọc 1080×1920, RAM từ 3 GB, bộ nhớ trong từ 16 GB.
+- Cổng USB host cho bộ chuyển USB–UART của radar. Các chip được nhận: CH340/CH343, CP210x, FTDI, PL2303, CDC.
+- Mạng Wi-Fi hoặc LAN. Khi mất mạng, màn hình vẫn chạy nội dung đã đồng bộ.
+
+## Dựng bản phát hành
+
+1. Cài JDK 17 và Android SDK (API 36). Tạo `local.properties` với `sdk.dir=...`.
+2. Tạo khóa ký **một lần** và giữ an toàn. Mọi bản cập nhật về sau phải ký bằng đúng khóa này, nếu không Android sẽ từ chối cài.
+   ```
+   keytool -genkeypair -v -keystore ap-van-hoa-so.jks -alias apvhs -keyalg RSA -keysize 4096 -validity 10000
+   ```
+3. Tạo `keystore.properties` (không đưa lên kho mã, đã có trong `.gitignore`):
+   ```
+   storeFile=ap-van-hoa-so.jks
+   storePassword=...
+   keyAlias=apvhs
+   keyPassword=...
+   ```
+4. Tăng `versionCode` và `versionName` trong `app/build.gradle.kts`, rồi chạy `./gradlew :app:assembleRelease`.
+5. Đưa lên máy chủ:
+   ```
+   ./tao-phien-ban.sh app/build/outputs/apk/release/app-release.apk /home/ap-van-hoa-so/data/ung-dung
+   ```
+   Thư mục này được dịch vụ `web` phục vụ tại `https://<tên miền xã>/ung-dung/`. Màn hình tự kiểm tra bản mới lúc 03:30 hằng ngày, hoặc ngay khi trang quản trị gửi lệnh "Cập nhật ứng dụng". Ứng dụng tải tệp, kiểm tra SHA-256 và cài. Máy là Device Owner thì cài không cần hỏi. Bản mới nhất luôn có thêm tên cố định `https://<tên miền xã>/ung-dung/ap-van-hoa-so.apk` để tải khi lắp đặt.
+
+## Cài lên màn hình (chế độ một ứng dụng)
+
+Chế độ Device Owner chỉ đặt được trên máy **vừa khôi phục cài đặt gốc và chưa đăng nhập tài khoản Google nào**.
+
+1. Khôi phục cài đặt gốc. Bỏ qua bước đăng nhập Google. Bật *Tùy chọn nhà phát triển* → *Gỡ lỗi USB*.
+2. Cài ứng dụng: `adb install ap-van-hoa-so.apk` (tải tại `https://<tên miền xã>/ung-dung/ap-van-hoa-so.apk`)
+3. Đặt làm chủ thiết bị:
+   ```
+   adb shell dpm set-device-owner vn.trithuc.apvhs.manhinh/.QuanTriThietBi
+   ```
+4. Mở ứng dụng. Màn hình Cài đặt hiện ra lần đầu:
+   - nhập tên miền của xã (ví dụ `chau-thanh.apvanhoaso.trithucsoft.vn`);
+   - bấm *Kiểm tra kết nối*: phải hiện đúng tên xã;
+   - đặt mã PIN kỹ thuật viên (4–8 chữ số);
+   - bấm *Lưu và mở màn hình*.
+5. Màn hình hiện ô *Mã kích hoạt*. Nhập mã do cán bộ xã tạo trong trang quản trị (mục Màn hình tại ấp).
+6. Cắm radar: lần đầu Android hỏi quyền USB. Tích *Luôn dùng cho thiết bị này* rồi bấm *OK*.
+7. Tắt *Gỡ lỗi USB*.
+
+Từ đây ứng dụng tự mở khi bật máy. Thanh hệ thống và màn hình khóa bị ẩn. Android chỉ tự cập nhật hệ điều hành trong khung 02:00–04:00.
+
+**Cấu hình hàng loạt:** nếu dùng hệ thống quản lý thiết bị (EMM) theo Android Enterprise, có thể đẩy `ten_mien` và `ma_pin` qua *managed configuration*. Giá trị đẩy từ xa được ưu tiên hơn giá trị nhập tại máy.
+
+**Mở cài đặt tại chỗ:**
+- Chạm 7 lần liên tiếp vào góc trên bên trái màn hình (trong vòng 4 giây), rồi nhập mã PIN. Sai 5 lần thì bị khóa 5 phút.
+- Trong Cài đặt có các nút:
+  - kiểm tra kết nối, cảm biến, cập nhật;
+  - *Tạm mở khóa 15 phút* (để vào Cài đặt Android, ví dụ đổi Wi-Fi);
+  - *Xóa kích hoạt*.
+
+**Gỡ chế độ chủ thiết bị** (thu hồi màn hình): khôi phục cài đặt gốc. Chức năng này bị chặn trong giao diện, phải dùng phím cứng của máy.
+
+## Cảm biến người đến
+
+Cảm biến được cấu hình trong trang quản trị, mục Màn hình → Cấu hình, gồm:
+- nguồn: radar, camera hoặc tắt;
+- khoảng cách;
+- độ nhạy;
+- thời gian giữ.
+
+Ứng dụng nhận cấu hình qua `datCamBien` và báo về trang web bằng sự kiện `apvhs:cam-bien`.
+
+- **Radar (mặc định):**
+  - Nối module qua bộ chuyển USB–UART (TX module → RX bộ chuyển, RX → TX, GND chung, nguồn 5 V).
+  - Ứng dụng tự dò: khung LD2410 ở 256000 baud, rồi dòng chữ ở 115200 và 9600 baud.
+  - Chỉ tính người trong phạm vi khoảng cách đã đặt.
+- **Camera (tùy chọn):**
+  - Mỗi khung hình chỉ lấy độ sáng trung bình của lưới 32×24 ô để so với khung trước.
+  - Không lưu, không gửi hình, không nhận dạng khuôn mặt.
+
+## Bảo mật
+
+- Chỉ HTTPS, chỉ tin chứng thư hệ thống.
+- WebView chỉ mở trang thuộc đúng tên miền của xã; liên kết ngoài bị chặn; không truy cập tệp; mọi yêu cầu quyền (camera, micro…) từ trang web đều bị từ chối.
+- Khóa thiết bị được mã hóa AES-GCM bằng khóa trong Android Keystore. Không sao lưu lên đám mây.
+- Mã PIN lưu dạng băm PBKDF2-SHA256 (120.000 vòng, muối ngẫu nhiên).
+- Bản cập nhật chỉ tải từ đúng máy chủ của xã, phải khớp SHA-256 và cùng chữ ký số.
+
+## Việc cần môi trường thật
+
+- Dựng, ký APK trên máy có Android SDK và tạo khóa ký chính thức (CI chỉ dựng bản gỡ lỗi để kiểm tra).
+- Thử trên màn hình thật: Device Owner, lock task, tắt/bật màn hình, âm lượng, cập nhật im lặng.
+- Thử module radar thật (chờ mã module và cáp). Nếu module dùng giao thức khác, thêm một `BoDocRadar` mới trong `radar/` kèm kiểm thử.
+- Đo nhiệt và độ ổn định khi chạy liên tục 7 ngày.

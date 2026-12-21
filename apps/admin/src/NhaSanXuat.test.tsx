@@ -31,3 +31,19 @@ describe('Tên gọi theo đơn vị', () => {
     expect(cb[0]!.ten).toBe('Khu vực của tôi');
   });
 });
+
+describe('Xem nội dung nhiều xã', () => {
+  it('gửi đúng bộ lọc nhiều đơn vị', async () => {
+    const { taoApiNsx } = await import('./api-nsx');
+    const goi: string[] = [];
+    const cu = globalThis.fetch;
+    globalThis.fetch = (async (u: string) => { goi.push(u); return new Response('{"tong":0,"muc":[]}', { status: 200 }); }) as typeof fetch;
+    try {
+      const api = taoApiNsx(async () => 'tk');
+      await api.noiDung({ don_vi: ['chau-thanh', 'vi-thanh'], kieu: 'san_pham', trang_thai: '', q: ' nem ', trang: 2 });
+      expect(goi[0]).toBe('/api/v1/nsx/noi-dung?don_vi=chau-thanh&don_vi=vi-thanh&kieu=san_pham&q=nem&trang=2&so_luong=30');
+      await api.chiTietMuc('vi-thanh', 'diem', 5);
+      expect(goi[1]).toBe('/api/v1/nsx/don-vi/vi-thanh/diem/5');
+    } finally { globalThis.fetch = cu; }
+  });
+});

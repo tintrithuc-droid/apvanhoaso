@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<restrictions xmlns:android="http://schemas.android.com/apk/res/android">
+    <restriction android:key="ten_mien" android:restrictionType="string"
+        android:title="@string/cfg_ten_mien" android:description="@string/cfg_ten_mien_mo_ta" android:defaultValue="" />
+    <restriction android:key="ma_pin" android:restrictionType="string"
+        android:title="@string/cfg_ma_pin" android:description="@string/cfg_ma_pin_mo_ta" android:defaultValue="" />
+</restrictions>

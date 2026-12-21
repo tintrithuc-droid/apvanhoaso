@@ -1,0 +1,52 @@
+package vn.trithuc.apvhs.manhinh
+
+import android.content.Context
+import android.media.AudioManager
+import android.os.Build
+import android.os.StatFs
+import android.provider.Settings
+import android.webkit.JavascriptInterface
+import org.json.JSONObject
+
+/**
+ * Đối tượng window.ApvhsAndroid cho giao diện web màn hình (apps/web/src/man-hinh/cau-noi.ts).
+ * Các hàm chạy trên luồng nền của WebView; thao tác giao diện chuyển sang luồng chính qua [mh].
+ * WebView chỉ điều hướng trong tên miền của xã (ManHinhActivity.shouldOverrideUrlLoading); trang /man-hinh có CSP
+ * default-src 'self' nên không nạp được khung (iframe) của nguồn khác, nhờ đó chỉ mã của xã gọi được cầu nối này.
+ */
+class CauNoiJs(private val mh: ManHinhActivity) {
+    private val ud = mh.application as UngDung
+
+    @JavascriptInterface fun thongTinMay(): String = JSONObject().apply {
+        put("model", "${Build.MANUFACTURER} ${Build.MODEL}".take(100))
+        put("android", Build.VERSION.RELEASE)
+        put("phien_ban_ung_dung", "android-${BuildConfig.VERSION_NAME}")
+        put("ma_may", Settings.Secure.getString(mh.contentResolver, Settings.Secure.ANDROID_ID) ?: "")
+        put("chu_thiet_bi", QuanTriThietBi.laChuThietBi(mh))
+    }.toString()
+
+    @JavascriptInterface fun datManHinh(bat: Boolean) = mh.runOnUiThread { mh.datManHinh(bat) }
+
+    @JavascriptInterface fun khoiDongLai() = mh.runOnUiThread { mh.khoiDongLaiUngDung() }
+
+    @JavascriptInterface fun capNhatUngDung(): String {
+        val tm = ud.caiDat.tenMien ?: return "loi: chua_cai_ten_mien"
+        return CapNhat.batDau(mh, tm)
+    }
+
+    @JavascriptInterface fun datCamBien(cauHinhJson: String) = mh.runOnUiThread { ud.camBien.apDung(cauHinhJson) }
+
+    @JavascriptInterface fun trangThaiCamBien(): String = ud.camBien.trangThaiJson()
+
+    @JavascriptInterface fun dungLuongTrongMb(): Double = StatFs(mh.filesDir.path).availableBytes / 1_048_576.0
+
+    @JavascriptInterface fun datAmLuong(phanTram: Int) {
+        val am = mh.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        am.setStreamVolume(AudioManager.STREAM_MUSIC, (max * phanTram.coerceIn(0, 100) + 50) / 100, 0)
+    }
+
+    @JavascriptInterface fun luuKhoa(khoa: String) = ud.caiDat.luuKhoa(khoa.take(200))
+
+    @JavascriptInterface fun docKhoa(): String = ud.caiDat.docKhoa()
+}

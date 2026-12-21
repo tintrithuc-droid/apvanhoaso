@@ -11,15 +11,26 @@ const duong = (t: Toi) => menuTheoVaiTro(t).flatMap((n) => n.muc.map((m) => m.du
 
 describe('Phân quyền menu hai cấp', () => {
   it('cấp xã có tổng quan, hàng chờ, hồ sơ ấp, nhật ký', () => {
-    expect(duong(xa)).toEqual(['tong-quan', 'hang-cho', 'noi-dung', 'sach', 'diem', 'san-pham', 'ap', 'nhat-ky']);
+    expect(duong(xa)).toEqual(['tong-quan', 'hang-cho', 'de-nghi', 'noi-dung', 'sach', 'diem', 'san-pham', 'tuyen',
+      'man-hinh', 'lich-phat', 'giao-dien', 'thong-ke', 'ap', 'nhat-ky']);
     expect(trangMacDinh(xa)).toBe('tong-quan');
   });
   it('cấp ấp chỉ có trang ấp mình và các mục soạn, không có duyệt hay nhật ký', () => {
-    expect(duong(ap)).toEqual(['ap-cua-toi', 'noi-dung', 'sach', 'diem', 'san-pham']);
+    expect(duong(ap)).toEqual(['ap-cua-toi', 'noi-dung', 'sach', 'diem', 'san-pham', 'man-hinh', 'thong-ke']);
     expect(trangMacDinh(ap)).toBe('ap-cua-toi');
   });
   it('tài khoản chưa phân quyền không có menu', () => {
-    expect(menuTheoVaiTro({ ...ap, vai_tro: ['ky_thuat'] })).toEqual([]);
+    expect(menuTheoVaiTro({ ...ap, vai_tro: [] })).toEqual([]);
+  });
+  it('kỹ thuật quản lý màn hình, lịch phát, thống kê; không có giao diện, không có duyệt', () => {
+    const kt = { ...ap, ap_id: null, vai_tro: ['ky_thuat' as const] };
+    expect(duong(kt)).toEqual(['man-hinh', 'lich-phat', 'thong-ke']);
+    expect(trangMacDinh(kt)).toBe('man-hinh');
+  });
+  it('chủ thể OCOP chỉ có trang cơ sở, sản phẩm của mình', () => {
+    const ct = { ...ap, ap_id: null, vai_tro: ['chu_the_ocop' as const] };
+    expect(duong(ct)).toEqual(['cua-toi']);
+    expect(trangMacDinh(ct)).toBe('cua-toi');
   });
 });
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { TG } from './CauHinhContext';
 import { useUngDung } from './ApContext';
 import { NutBieuMau, O, useBieuMau } from './BieuMau';
+import { ChonAnh } from './ChonAnh';
 import { BieuTuong } from './BieuTuong';
 import { BaoLoi, DangTai, DauTrang, NhanMau, ThongBao } from './ThanhPhan';
 import { laNguoiDuyet, so, type Ap, type HoSoAp } from './kieu';
@@ -68,6 +69,7 @@ function SuaHoSo({ hs, onXong, onHuy }: { hs: HoSoAp; onXong: (h: HoSoAp) => voi
   const [gt, setGt] = useState(hs.gioi_thieu);
   const [soHo, setSoHo] = useState(hs.so_ho?.toString() ?? '');
   const [soDan, setSoDan] = useState(hs.so_dan?.toString() ?? '');
+  const [anhBia, setAnhBia] = useState<string | null>(hs.anh_bia);
   const [dc, setDc] = useState(hs.dia_chi_nvh);
   const [vi, setVi] = useState(hs.vi_do?.toString() ?? '');
   const [kinh, setKinh] = useState(hs.kinh_do?.toString() ?? '');
@@ -81,7 +83,7 @@ function SuaHoSo({ hs, onXong, onHuy }: { hs: HoSoAp; onXong: (h: HoSoAp) => voi
     if (!kiem(l)) return;
     void luu(async () => onXong(await api.suaHoSoAp(hs.id, {
       ten: ten.trim(), thu_tu: hs.thu_tu, gioi_thieu: gt, so_ho: soNguyen(soHo), so_dan: soNguyen(soDan), dia_chi_nvh: dc,
-      vi_do: vi === '' ? null : Number(vi), kinh_do: kinh === '' ? null : Number(kinh), anh_bia: hs.anh_bia,
+      vi_do: vi === '' ? null : Number(vi), kinh_do: kinh === '' ? null : Number(kinh), anh_bia: anhBia,
     })));
   }
   return (
@@ -93,6 +95,7 @@ function SuaHoSo({ hs, onXong, onHuy }: { hs: HoSoAp; onXong: (h: HoSoAp) => voi
         <O id="soHo" nhan="Số hộ" baoLoi={baoLoi('soHo')}><input id="bm-soHo" inputMode="numeric" value={soHo} onChange={(e) => setSoHo(e.target.value)} {...aria('soHo')} /></O>
         <O id="soDan" nhan="Số nhân khẩu" baoLoi={baoLoi('soDan')}><input id="bm-soDan" inputMode="numeric" value={soDan} onChange={(e) => setSoDan(e.target.value)} {...aria('soDan')} /></O>
       </div>
+      <ChonAnh nhan={`Ảnh ${TG.coSo}`} giaTri={anhBia} onDoi={setAnhBia} goiY="Ảnh đẹp nhất của nơi này; hiện lớn trên màn hình và trang điện thoại." />
       <O id="dc" nhan={`Địa chỉ Nhà văn hóa ${TG.coSo}`}><input id="bm-dc" value={dc} onChange={(e) => setDc(e.target.value)} /></O>
       <div className="hai-cot">
         <O id="vi" nhan="Vĩ độ Nhà văn hóa" baoLoi={baoLoi('vi')}><input id="bm-vi" inputMode="decimal" value={vi} onChange={(e) => setVi(e.target.value)} {...aria('vi')} /></O>

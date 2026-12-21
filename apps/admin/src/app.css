@@ -172,6 +172,8 @@ a.the-so:hover { border-color: var(--nhan); box-shadow: 0 2px 10px rgb(11 63 72 
 /* ===== Hàng chờ, chip lọc ===== */
 .nhom-chip { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--vien); background: var(--be-mat); color: var(--chu); font: inherit; cursor: pointer; }
+.chip input[type="radio"], .chip input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; accent-color: var(--nhan); }
+label.chip { white-space: nowrap; }
 .chip[aria-pressed='true'] { background: var(--nhan); border-color: var(--nhan); color: var(--chu-tren-nhan); font-weight: 600; }
 .chip[aria-pressed='true'] .dem-nho { background: rgb(255 255 255 / 25%); color: inherit; }
 .the-ds .the.muc-cho { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: start; }
@@ -266,3 +268,35 @@ a.the-ap:hover { border-color: var(--nhan); }
   .anh-dau-ap { padding: 20px; }
   .anh-dau-ap h1 { font-size: 1.6rem; }
 }
+
+/* Cổng nhà sản xuất: xem nội dung các xã */
+.ds-chip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.nut-lien { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--nhan); text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; min-height: 24px; }
+.nut-lien:hover { text-decoration-thickness: 2px; }
+.van-ban-xem { white-space: pre-wrap; line-height: 1.6; max-height: 50vh; overflow: auto; padding: 12px 16px; border-radius: 12px; background: var(--nen); }
+.ds-trang-sach { padding-left: 20px; display: grid; gap: 6px; }
+
+/* Vận hành: màn hình tại ấp, giao diện, lịch phát, thống kê, tuyến, QR */
+.ma-kich-hoat { font-size: 2.2rem; font-weight: 700; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; text-align: center; padding: 16px; margin: 8px 0; border: 2px dashed var(--nhan); border-radius: var(--bo); background: var(--be-mat); }
+.nhom-o { border: 1px solid var(--vien); border-radius: var(--bo); padding: 12px 16px; margin: 0 0 16px; display: grid; gap: 10px; }
+.nhom-o legend { font-weight: 600; padding: 0 6px; }
+.ds-lenh { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.ds-lenh li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid var(--vien); border-radius: 10px; background: var(--be-mat); }
+.luoi-giao-dien { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.the-giao-dien { position: relative; display: grid; gap: 8px; padding: 12px; border: 2px solid var(--vien); border-radius: var(--bo); background: var(--be-mat); cursor: pointer; }
+.the-giao-dien.chon { border-color: var(--nhan); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nhan) 25%, transparent); }
+.the-giao-dien input { position: absolute; opacity: 0; pointer-events: none; }
+.the-giao-dien:focus-within { outline: 3px solid var(--nhan); outline-offset: 2px; }
+.mau-thu { display: flex; align-items: flex-end; gap: 4px; height: 72px; border-radius: 10px; padding: 8px; }
+.mau-thu > * { flex: 1; height: 60%; border-radius: 6px; }
+.ds-chon { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
+.bieu-do-cot { display: flex; align-items: flex-end; gap: 2px; height: 180px; padding: 8px; border: 1px solid var(--vien); border-radius: var(--bo); background: var(--be-mat); margin-bottom: 16px; }
+.bieu-do-cot .cot { flex: 1; min-height: 2px; background: var(--nhan); border-radius: 3px 3px 0 0; }
+.ds-tuyen { margin: 4px 0 0; padding-left: 22px; }
+.khung-qr { display: grid; justify-items: center; gap: 12px; padding: 16px; }
+.khung-qr > img { width: 240px; height: 240px; background: #fff; padding: 8px; border-radius: 8px; }
+@media print { .dau-trang, .nut, nav { display: none !important; } .khung-qr img { width: 6cm; height: 6cm; } }
+.chon-anh .nhan-o { font-weight: 600; display: block; margin-bottom: 4px; }
+.hang-anh { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.anh-xem-truoc, .anh-trong { width: 160px; height: 100px; border-radius: 10px; object-fit: cover; border: 1px solid var(--vien); background: var(--nen); }
+.anh-trong { display: grid; place-items: center; color: var(--chu-phu); font-size: 0.9rem; }

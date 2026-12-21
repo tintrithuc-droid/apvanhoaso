@@ -24,6 +24,7 @@ export const noiDungCongKhaiSchema = {
     tom_tat: { type: 'string' },
     than_bai: { type: 'string' },
     ap_ma: { type: ['string', 'null'] },
+    ap_ten: { type: ['string', 'null'] },
     ngay_duyet: ngay,
     ngon_ngu: { type: 'string' },
     ai_ho_tro: { type: 'boolean' },
@@ -117,9 +118,11 @@ const diemChung = {
   gio_mo_cua: { type: 'string' }, anh_bia: { type: ['string', 'null'] }, nguon: { type: 'string' }, du_lieu_mau: { type: 'boolean' },
 } as const;
 export const diemCongKhaiSchema = { type: 'object', properties: { ...diemChung, lien_he: { type: ['string', 'null'] } } } as const;
+/** Tài khoản chủ thể OCOP được giao tự đề nghị cập nhật thông tin. */
+const chuSoHuu = { chu_so_huu: { type: ['string', 'null'] }, chu_so_huu_ten: { type: ['string', 'null'] } } as const;
 export const diemQuanTriSchema = {
   type: 'object',
-  properties: { ...diemChung, lien_he: { type: 'string' }, cong_khai_lien_he: { type: 'boolean' }, ...quyTrinh },
+  properties: { ...diemChung, lien_he: { type: 'string' }, cong_khai_lien_he: { type: 'boolean' }, ...chuSoHuu, ...quyTrinh },
 } as const;
 export const diemDauVao = {
   type: 'object', additionalProperties: false, required: ['loai', 'ten', 'vi_do', 'kinh_do'],
@@ -150,7 +153,7 @@ const spChung = {
 export const sanPhamCongKhaiSchema = { type: 'object', properties: { ...spChung, lien_he: { type: ['string', 'null'] } } } as const;
 export const sanPhamQuanTriSchema = {
   type: 'object',
-  properties: { ...spChung, lien_he: { type: 'string' }, cong_khai_lien_he: { type: 'boolean' }, ...quyTrinh },
+  properties: { ...spChung, lien_he: { type: 'string' }, cong_khai_lien_he: { type: 'boolean' }, ...chuSoHuu, ...quyTrinh },
 } as const;
 export const sanPhamDauVao = {
   type: 'object', additionalProperties: false, required: ['ten', 'chu_the'],

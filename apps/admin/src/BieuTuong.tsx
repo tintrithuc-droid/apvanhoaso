@@ -26,6 +26,14 @@ const D: Record<string, string> = {
   sao: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z',
   dong: 'M18 6L6 18M6 6l12 12',
   menu: 'M4 6h16M4 12h16M4 18h16',
+  manHinh: 'M6 2h12a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM10 19h4',
+  lich: 'M4 5h16v16H4zM4 10h16M9 3v4M15 3v4',
+  giaoDien: 'M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1.2-1-1.4-1-2.4 0-.9.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5zM7.5 11a1 1 0 1 0 0-2 1 1 0 0 0 0 2M12 7.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2M16.5 11a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
+  thongKe: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  tuyen: 'M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4M18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4M6 15V9a4 4 0 0 1 4-4h6M18 9v6a4 4 0 0 1-4 4H8',
+  deNghi: 'M4 4h16v12H8l-4 4zM8 9h8M8 12h5',
+  qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2v2h-2zM18 14h2v2h-2z',
+  taiVe: 'M12 4v12M7 11l5 5 5-5M4 20h16',
 };
 export type TenBieuTuong = keyof typeof D;
 export function BieuTuong({ ten, co = 20 }: { ten: TenBieuTuong; co?: number }) {

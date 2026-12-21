@@ -126,6 +126,37 @@ describe('cổng nhà sản xuất (Superadmin)', () => {
     expect(ct1.body.nguon).toEqual([`https://chau-thanh.${TEN_MIEN_GOC}`]);
   });
 
+  it('nhà sản xuất xem cùng lúc nội dung nhiều xã, có lọc, xem chi tiết', async () => {
+    const tao = await goi(VT, 'POST', '/api/v1/quan-tri/noi-dung', tk.vtXa, { loai: 'tin', tieu_de: 'Tin của Vị Thanh', tom_tat: 'Tóm tắt' });
+    expect(tao.status).toBe(201);
+    const ca = await goi(NSX, 'GET', '/api/v1/nsx/noi-dung?don_vi=chau-thanh&don_vi=vi-thanh&so_luong=100', tk.nsxKt);
+    expect(ca.status).toBe(200);
+    const dv = new Set(ca.body.muc.map((m: { don_vi_ma: string }) => m.don_vi_ma));
+    expect([...dv].sort()).toEqual(['chau-thanh', 'vi-thanh']);
+    const vt = await goi(NSX, 'GET', '/api/v1/nsx/noi-dung?don_vi=vi-thanh', tk.nsxKt);
+    expect(vt.body.tong).toBe(1);
+    expect(vt.body.muc[0]).toMatchObject({ kieu: 'noi_dung', tieu_de: 'Tin của Vị Thanh', don_vi_ten: expect.any(String) });
+    const sp = await goi(NSX, 'GET', '/api/v1/nsx/noi-dung?kieu=san_pham&so_luong=100', tk.nsxKt);
+    expect(sp.body.tong).toBeGreaterThan(0);
+    expect(sp.body.muc.every((m: { kieu: string }) => m.kieu === 'san_pham')).toBe(true);
+    const ct = await goi(NSX, 'GET', `/api/v1/nsx/don-vi/vi-thanh/noi_dung/${tao.body.id}`, tk.nsxKt);
+    expect(ct.status).toBe(200);
+    expect(ct.body).toMatchObject({ tieu_de: 'Tin của Vị Thanh', don_vi_ma: 'vi-thanh', trang_thai: 'nhap' });
+    // Đúng id nhưng khác xã: không thấy.
+    expect((await goi(NSX, 'GET', `/api/v1/nsx/don-vi/chau-thanh/noi_dung/${tao.body.id}`, tk.nsxKt)).status).toBe(404);
+    // Xã không gọi được tuyến xem của nhà sản xuất.
+    expect((await goi(CT, 'GET', '/api/v1/nsx/noi-dung', tk.ctXa)).status).toBe(404);
+  });
+
+  it('kết nối nhà sản xuất chỉ đọc được bảng nghiệp vụ, không ghi được', async () => {
+    const { csdlNhaSanXuat } = await import('../src/csdl.js');
+    const db = csdlNhaSanXuat(mt.poolUngDung);
+    expect((await db.query('SELECT count(*)::int AS n FROM noi_dung')).rows[0].n).toBeGreaterThan(0);
+    await expect(db.query(`UPDATE noi_dung SET tieu_de = 'sửa lậu'`)).resolves.toMatchObject({ rowCount: 0 });
+    await expect(db.query(`INSERT INTO ap (ma, ten, don_vi_id) VALUES ('lau', 'Ấp lậu', ${mt.idDonVi['chau-thanh']})`))
+      .rejects.toThrow(/row-level security/);
+  });
+
   it('kỹ thuật nhà sản xuất không tạo, không sửa đơn vị', async () => {
     expect((await goi(NSX, 'POST', '/api/v1/nsx/don-vi', tk.nsxKt,
       { ma: 'tan-phu', ten: 'Xã Tân Phú', quan_tri: { email: 'a@vi-du.vn', ho_ten: 'Nguyễn An' } })).status).toBe(403);

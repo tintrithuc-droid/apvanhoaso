@@ -3,6 +3,7 @@ import { TG } from './CauHinhContext';
 import { useUngDung } from './ApContext';
 import { NutBieuMau, O, sangIso, sangLocal, useBieuMau } from './BieuMau';
 import { BieuTuong } from './BieuTuong';
+import { ChonAnh } from './ChonAnh';
 import {
   TEN_LOAI, TEN_LOAI_DIEM, laNguoiDuyet, type Ap, type Diem, type LoaiDiem, type LoaiNoiDung, type NoiDung, type SanPham,
 } from './kieu';
@@ -40,6 +41,7 @@ export function BieuMauNoiDung(p: { cu: NoiDung | null; laSach?: boolean; onXong
   const [lichGo, setLichGo] = useState(sangLocal(p.cu?.lich_go ?? null));
   const [aiHoTro, setAiHoTro] = useState(p.cu?.ai_ho_tro ?? false);
   const [nguon, setNguon] = useState(p.cu?.nguon ?? '');
+  const [anhBia, setAnhBia] = useState<string | null>(p.cu?.anh_bia ?? null);
 
   function gui(e: React.FormEvent) {
     e.preventDefault();
@@ -52,7 +54,7 @@ export function BieuMauNoiDung(p: { cu: NoiDung | null; laSach?: boolean; onXong
       const b = {
         loai, tieu_de: tieuDe.trim(), tom_tat: tomTat, than_bai: thanBai, ap_id: apId ? Number(apId) : null,
         lich_dang: sangIso(lichDang), lich_go: sangIso(lichGo), ngon_ngu: p.cu?.ngon_ngu ?? 'vi', ai_ho_tro: aiHoTro,
-        anh_bia: p.cu?.anh_bia ?? null, nguon,
+        anh_bia: anhBia, nguon,
       };
       p.onXong(p.cu ? await api.noiDung.sua(p.cu.id, b) : await api.noiDung.tao(b));
     });
@@ -97,6 +99,7 @@ export function BieuMauNoiDung(p: { cu: NoiDung | null; laSach?: boolean; onXong
             <input id="bm-lichGo" type="datetime-local" value={lichGo} onChange={(e) => setLichGo(e.target.value)} {...aria('lichGo')} />
           </O>
         </div>
+        <ChonAnh nhan="Ảnh bìa" giaTri={anhBia} onDoi={setAnhBia} goiY="Ảnh ngang rõ nét; hệ thống tự thu nhỏ trước khi tải lên." />
         <O id="nguon" nhan="Nguồn tư liệu" goiY="Ghi tên báo, văn bản, người cung cấp. Giúp người duyệt kiểm chứng.">
           <input id="bm-nguon" value={nguon} onChange={(e) => setNguon(e.target.value)} maxLength={2000} />
         </O>
@@ -122,6 +125,7 @@ export function BieuMauDiem(p: { cu: Diem | null; onXong: (d: Diem) => void; onH
   const [lienHe, setLienHe] = useState(p.cu?.lien_he ?? '');
   const [dongY, setDongY] = useState(p.cu?.cong_khai_lien_he ?? false);
   const [nguon, setNguon] = useState(p.cu?.nguon ?? '');
+  const [anhBia, setAnhBia] = useState<string | null>(p.cu?.anh_bia ?? null);
   const vi = Number(viDo.replace(',', '.')), kinh = Number(kinhDo.replace(',', '.'));
   const toaDoHopLe = viDo !== '' && kinhDo !== '' && vi >= 8 && vi <= 24 && kinh >= 102 && kinh <= 110;
 
@@ -134,7 +138,7 @@ export function BieuMauDiem(p: { cu: Diem | null; onXong: (d: Diem) => void; onH
     void luu(async () => {
       const b = {
         loai, ten: ten.trim(), mo_ta: moTa, ap_id: apId ? Number(apId) : null, dia_chi: diaChi, vi_do: vi, kinh_do: kinh,
-        gio_mo_cua: gio, lien_he: lienHe, cong_khai_lien_he: dongY, anh_bia: p.cu?.anh_bia ?? null, nguon,
+        gio_mo_cua: gio, lien_he: lienHe, cong_khai_lien_he: dongY, anh_bia: anhBia, nguon,
       };
       p.onXong(p.cu ? await api.diem.sua(p.cu.id, b) : await api.diem.tao(b));
     });
@@ -181,6 +185,7 @@ export function BieuMauDiem(p: { cu: Diem | null; onXong: (d: Diem) => void; onH
           <input id="bm-lienHe" value={lienHe} onChange={(e) => setLienHe(e.target.value)} maxLength={300} />
         </O>
         <label className="o-chon"><input type="checkbox" checked={dongY} onChange={(e) => setDongY(e.target.checked)} /> Chủ cơ sở đã đồng ý công khai thông tin liên hệ</label>
+        <ChonAnh nhan="Ảnh đại diện" giaTri={anhBia} onDoi={setAnhBia} goiY="Ảnh chụp thật tại nơi; hệ thống tự thu nhỏ trước khi tải lên." />
         <O id="nguon" nhan="Nguồn thông tin"><input id="bm-nguon" value={nguon} onChange={(e) => setNguon(e.target.value)} maxLength={2000} /></O>
       </fieldset>
       <NutBieuMau dangLuu={dangLuu} onHuy={p.onHuy} nhan={p.cu ? 'Lưu thay đổi' : 'Lưu bản nháp'} />
@@ -207,6 +212,7 @@ export function BieuMauSanPham(p: { cu: SanPham | null; onXong: (s: SanPham) => 
   const [lienHe, setLienHe] = useState(p.cu?.lien_he ?? '');
   const [dongY, setDongY] = useState(p.cu?.cong_khai_lien_he ?? false);
   const [nguon, setNguon] = useState(p.cu?.nguon ?? '');
+  const [anhBia, setAnhBia] = useState<string | null>(p.cu?.anh_bia ?? null);
 
   function gui(e: React.FormEvent) {
     e.preventDefault();
@@ -220,7 +226,7 @@ export function BieuMauSanPham(p: { cu: SanPham | null; onXong: (s: SanPham) => 
       const b = {
         ten: ten.trim(), chu_the: chuThe.trim(), ap_id: apId ? Number(apId) : null, diem_id: diemId ? Number(diemId) : null,
         hang_sao: ocop ? Number(sao) : null, nam_cong_nhan: ocop ? n : null, mua_vu: muaVu, mo_ta: moTa, gia_tham_khao: gia,
-        lien_he: lienHe, cong_khai_lien_he: dongY, anh_bia: p.cu?.anh_bia ?? null, nguon,
+        lien_he: lienHe, cong_khai_lien_he: dongY, anh_bia: anhBia, nguon,
       };
       p.onXong(p.cu ? await api.sanPham.sua(p.cu.id, b) : await api.sanPham.tao(b));
     });
@@ -267,6 +273,7 @@ export function BieuMauSanPham(p: { cu: SanPham | null; onXong: (s: SanPham) => 
         <O id="moTa" nhan="Mô tả"><textarea id="bm-moTa" rows={4} value={moTa} onChange={(e) => setMoTa(e.target.value)} /></O>
         <O id="lienHe" nhan="Liên hệ đặt mua" goiY="Chỉ công khai khi chủ thể đồng ý."><input id="bm-lienHe" value={lienHe} onChange={(e) => setLienHe(e.target.value)} maxLength={300} /></O>
         <label className="o-chon"><input type="checkbox" checked={dongY} onChange={(e) => setDongY(e.target.checked)} /> Chủ thể đã đồng ý công khai thông tin liên hệ</label>
+        <ChonAnh nhan="Ảnh đại diện" giaTri={anhBia} onDoi={setAnhBia} goiY="Ảnh chụp thật tại nơi; hệ thống tự thu nhỏ trước khi tải lên." />
         <O id="nguon" nhan="Nguồn thông tin"><input id="bm-nguon" value={nguon} onChange={(e) => setNguon(e.target.value)} maxLength={2000} /></O>
       </fieldset>
       <NutBieuMau dangLuu={dangLuu} onHuy={p.onHuy} nhan={p.cu ? 'Lưu thay đổi' : 'Lưu bản nháp'} />

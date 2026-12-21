@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="ManHinh" parent="android:Theme.Material.Light.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/nen</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:colorAccent">@color/nhan</item>
+    </style>
+    <style name="CaiDat" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">@color/nhan</item>
+        <item name="android:colorPrimary">@color/nhan</item>
+    </style>
+    <color name="nen">#EAF7F7</color>
+    <color name="nhan">#0B6E79</color>
+</resources>

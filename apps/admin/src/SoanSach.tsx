@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useUngDung } from './ApContext';
 import { BieuTuong } from './BieuTuong';
+import { ChonAnh } from './ChonAnh';
 import { LatTrang } from './LatTrang';
 import { BaoLoi, DangTai } from './ThanhPhan';
 import { laNguoiDuyet, type NoiDung, type TrangSach } from './kieu';
@@ -49,7 +50,13 @@ export function SoanSach({ sach, onDong }: { sach: NoiDung; onDong: (daLuu: bool
               <input id={`tr-td-${k}`} value={t.tieu_de} onChange={(e) => doi(k, { tieu_de: e.target.value })} maxLength={200} readOnly={!choSua} />
               <label htmlFor={`tr-nd-${k}`}>Nội dung</label>
               <textarea id={`tr-nd-${k}`} rows={3} value={t.noi_dung} onChange={(e) => doi(k, { noi_dung: e.target.value })} maxLength={5000} readOnly={!choSua} />
-              {t.anh && <p className="phu nho-chu">Có ảnh minh họa: {t.chu_thich || 'không chú thích'}</p>}
+              {choSua
+                ? <ChonAnh nhan="Ảnh minh họa của trang" giaTri={t.anh} onDoi={(anh) => doi(k, { anh })} moTaAnh={t.chu_thich || `Ảnh trang ${k + 1}`} />
+                : t.anh && <img src={t.anh} alt={t.chu_thich || `Ảnh trang ${k + 1}`} className="anh-xem-truoc" />}
+              {(choSua || t.chu_thich) && <>
+                <label htmlFor={`tr-ct-${k}`}>Chú thích ảnh</label>
+                <input id={`tr-ct-${k}`} value={t.chu_thich} onChange={(e) => doi(k, { chu_thich: e.target.value })} maxLength={300} readOnly={!choSua} />
+              </>}
             </li>
           ))}
         </ol>

@@ -28,11 +28,13 @@ export interface NoiDungVao {
 export interface Diem extends QuyTrinh {
   loai: LoaiDiem; ten: string; mo_ta: string; dia_chi: string; vi_do: number; kinh_do: number;
   gio_mo_cua: string; lien_he: string; cong_khai_lien_he: boolean;
+  chu_so_huu?: string | null; chu_so_huu_ten?: string | null;
 }
 export type DiemVao = Pick<Diem, 'loai' | 'ten' | 'mo_ta' | 'ap_id' | 'dia_chi' | 'vi_do' | 'kinh_do' | 'gio_mo_cua' | 'lien_he' | 'cong_khai_lien_he' | 'anh_bia' | 'nguon'>;
 export interface SanPham extends QuyTrinh {
   ten: string; chu_the: string; diem_id: number | null; diem_ten: string | null; hang_sao: number | null; nam_cong_nhan: number | null;
   mua_vu: string; mo_ta: string; gia_tham_khao: string; lien_he: string; cong_khai_lien_he: boolean;
+  chu_so_huu?: string | null; chu_so_huu_ten?: string | null;
 }
 export type SanPhamVao = Pick<SanPham, 'ten' | 'chu_the' | 'ap_id' | 'diem_id' | 'hang_sao' | 'nam_cong_nhan' | 'mua_vu' | 'mo_ta' | 'gia_tham_khao' | 'lien_he' | 'cong_khai_lien_he' | 'anh_bia' | 'nguon'>;
 export interface TrangSach { so_trang?: number; tieu_de: string; noi_dung: string; anh: string | null; chu_thich: string }
@@ -89,3 +91,54 @@ export function truoc(iso: string | null, bayGio = Date.now()): string {
   return `${Math.round(phut / 1440)} ngày trước`;
 }
 export const so = (n: number | null | undefined) => (n == null ? '—' : new Intl.NumberFormat('vi-VN').format(n));
+
+// ---- Vận hành ----
+export type LenhManHinh = 'tat_man_hinh' | 'bat_man_hinh' | 'khoi_dong_lai' | 'dong_bo_ngay' | 'cap_nhat_ung_dung' | 'tai_lai_giao_dien';
+export const TEN_LENH: Record<LenhManHinh, string> = {
+  tat_man_hinh: 'Tắt màn hình', bat_man_hinh: 'Bật màn hình', khoi_dong_lai: 'Khởi động lại', dong_bo_ngay: 'Đồng bộ ngay',
+  cap_nhat_ung_dung: 'Cập nhật ứng dụng', tai_lai_giao_dien: 'Tải lại giao diện',
+};
+export interface CauHinhManHinh {
+  nhan_biet: { nguon: 'radar' | 'camera' | 'tat'; khoang_cach_m: number; giu_giay: number; do_nhay: number };
+  cho_sau_giay: number; gio_bat: string; gio_tat: string; am_luong: number; doc_tu_dong: boolean; giao_dien: string | null;
+}
+export interface ManHinh {
+  id: number; ten: string; ap_id: number | null; ap_ten: string | null; trang_thai: 'cho_kich_hoat' | 'hoat_dong' | 'vo_hieu';
+  ket_noi: 'truc_tuyen' | 'mat_ket_noi' | 'cho_kich_hoat' | 'vo_hieu'; cau_hinh: CauHinhManHinh;
+  thiet_bi: { model?: string; android?: string; phien_ban_ung_dung?: string };
+  tinh_trang: { phien_ban_ung_dung?: string; dung_luong_trong_mb?: number; man_hinh_bat?: boolean; cam_bien?: { nguon?: string; ket_noi?: boolean; loi?: string } };
+  lan_bao_cuoi: string | null; lan_dong_bo_cuoi: string | null; han_kich_hoat: string | null;
+}
+export interface DongLenh { id: number; lenh: LenhManHinh; trang_thai: string; ghi_chu: string | null; ngay_tao: string; ngay_xong: string | null; nguoi_tao_ten: string | null }
+export interface LichPhatVao {
+  ten: string; ap_id: number | null; tu_ngay: string | null; den_ngay: string | null; gio_bat_dau: string; gio_ket_thuc: string;
+  ngay_trong_tuan: number[]; noi_dung_ids: number[]; che_do: 'xen_ke' | 'chi_phat'; uu_tien: number; bat: boolean;
+}
+export interface LichPhat extends LichPhatVao { id: number; ap_ten: string | null; noi_dung: { id: number; tieu_de: string; da_dang: boolean }[] }
+export interface ThongKe {
+  tu: string; den: string; ap_id: number | null;
+  tong: { loai: string; nguon: string; so: number }[];
+  theo_ngay: { ngay: string; loai: string; so: number }[];
+  theo_ap: { ap_id: number; ap_ten: string | null; loai: string; so: number }[];
+  xem_nhieu: { loai: string; id: number; so: number; ten: string | null }[];
+}
+export const TEN_LOAI_THONG_KE: Record<string, string> = {
+  co_nguoi_den: 'Lượt có người đến', luot_cham: 'Lượt chạm màn hình', xem_noi_dung: 'Lượt xem bài, sách', xem_diem: 'Lượt xem điểm',
+  xem_san_pham: 'Lượt xem sản phẩm', quet_qr: 'Lượt quét QR', mo_trang: 'Lượt mở trang trên điện thoại', nghe_doc: 'Lượt nghe đọc',
+};
+export interface TuyenVao { ten: string; mo_ta: string; ap_id: number | null; ds_diem: number[]; thoi_luong: string; cong_khai: boolean; thu_tu: number }
+export interface Tuyen extends TuyenVao { id: number; ap_ten: string | null; diem: { id: number; ten: string; da_dang: boolean }[] }
+export interface MucCuaToi {
+  id: number; ten: string; trang_thai: TrangThai; mo_ta: string; lien_he: string; cong_khai_lien_he: boolean; anh_bia: string | null;
+  dia_chi?: string; gio_mo_cua?: string; mua_vu?: string; gia_tham_khao?: string; hang_sao?: number | null; loai?: string;
+  de_nghi_cuoi: { id: number; trang_thai: string; ngay_tao: string; ly_do: string | null } | null;
+}
+export interface DeNghi {
+  id: number; doi_tuong: 'diem' | 'san_pham'; doi_tuong_id: number; ten: string; du_lieu_moi: Record<string, unknown>; ghi_chu: string;
+  trang_thai: 'cho_duyet' | 'da_ap_dung' | 'tu_choi' | 'huy'; ly_do: string | null; ngay_tao: string; ngay_xu_ly: string | null;
+  nguoi_gui_ten: string | null; nguoi_xu_ly_ten: string | null; hien_tai: Record<string, unknown>;
+}
+export const TEN_TRUONG: Record<string, string> = {
+  mo_ta: 'Mô tả', dia_chi: 'Địa chỉ', gio_mo_cua: 'Giờ mở cửa', lien_he: 'Liên hệ', cong_khai_lien_he: 'Công khai liên hệ',
+  anh_bia: 'Ảnh bìa', mua_vu: 'Mùa vụ', gia_tham_khao: 'Giá tham khảo',
+};

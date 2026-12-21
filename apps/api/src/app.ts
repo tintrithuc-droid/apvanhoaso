@@ -11,6 +11,7 @@ import { issuerCua, taoXacThuc, type NguoiDung, type TuyChonXacThuc } from './au
 import { csdlDonVi, csdlHeThong, csdlNhaSanXuat, type Csdl } from './csdl.js';
 import { nhanDien, taoBoNhanDien, type CauHinhDonVi, type DonVi } from './don-vi.js';
 import { laDiaChiNoiBo } from './dia-chi.js';
+import { tuyenMayTram } from './routes/may-tram.js';
 import type { CapPhatRealm } from './keycloak-cap-phat.js';
 import { LoiApi } from './loi.js';
 import { tuyenCongKhai } from './routes/cong-khai.js';
@@ -167,6 +168,7 @@ export async function taoUngDung(tc: TuyChonUngDung): Promise<FastifyInstance> {
     });
     await con.register(tuyenCongKhai);
     await con.register(tuyenQuanTri, { prefix: '/quan-tri' });
+    await con.register(tuyenMayTram, { prefix: '/may-tram' });
   }, { prefix: '/api/v1' });
   await app.register(async (con) => {
     con.addHook('onRequest', async (req) => {

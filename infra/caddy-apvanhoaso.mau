@@ -24,7 +24,13 @@ https:// {
 	handle /quan-tri* {
 		reverse_proxy 127.0.0.1:3102
 	}
+	# Mã QR dán tại điểm, sản phẩm, nhà văn hóa: /d/<mã> chuyển cho API (đếm lượt quét rồi chuyển trang).
+	handle_path /d/* {
+		rewrite * /api/v1/qr{path}
+		reverse_proxy 127.0.0.1:3101
+	}
+	# Trang điện thoại và màn hình tại ấp (/man-hinh/).
 	handle {
-		respond "Ấp văn hóa số – đang xây dựng" 200
+		reverse_proxy 127.0.0.1:3103
 	}
 }

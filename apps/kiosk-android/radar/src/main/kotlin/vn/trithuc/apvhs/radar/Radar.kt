@@ -1,0 +1,153 @@
+package vn.trithuc.apvhs.radar
+
+/**
+ * Đọc cảm biến radar nhận biết người đến (mmWave 24 GHz) qua cổng nối tiếp USB–UART.
+ *
+ * Thư viện thuần Kotlin, không phụ thuộc Android, để kiểm thử được trên máy tính.
+ * Hỗ trợ hai kiểu module phổ biến:
+ *  - [BoDocLd2410]: họ HLK-LD2410 / LD2410B / LD2410C (khung nhị phân F4 F3 F2 F1 … F8 F7 F6 F5, 256 000 baud).
+ *  - [BoDocDongChu]: module xuất từng dòng chữ (ví dụ "ON"/"OFF", "1"/"0", "occupied"/"vacant"), 9 600–115 200 baud.
+ * Mã module thật chưa chốt (chờ cáp thử tại văn phòng); khi có, chỉ cần chọn đúng bộ đọc trong cấu hình.
+ */
+data class KetQuaRadar(
+    /** Có người trong vùng quan sát. */
+    val coNguoi: Boolean,
+    /** Khoảng cách người gần nhất (mét), null nếu module không báo. */
+    val khoangCachM: Double? = null,
+    /** Năng lượng phản xạ 0–100 (độ chắc chắn), null nếu không có. */
+    val nangLuong: Int? = null,
+)
+
+interface BoDocRadar {
+    /** Nạp thêm byte nhận từ cổng nối tiếp; trả các kết quả đọc được trọn vẹn (có thể rỗng). */
+    fun nap(du: ByteArray, soByte: Int = du.size): List<KetQuaRadar>
+}
+
+/** Bộ đọc khung báo cáo của LD2410 (chế độ cơ bản 0x02 và chế độ kỹ thuật 0x01). */
+class BoDocLd2410 : BoDocRadar {
+    private val dem = ArrayList<Byte>(256)
+
+    override fun nap(du: ByteArray, soByte: Int): List<KetQuaRadar> {
+        for (i in 0 until soByte) dem.add(du[i])
+        val kq = mutableListOf<KetQuaRadar>()
+        while (true) {
+            val dau = timDau()
+            if (dau < 0) {
+                // Giữ lại 3 byte cuối phòng đầu khung bị cắt đôi.
+                if (dem.size > 3) repeat(dem.size - 3) { dem.removeAt(0) }
+                break
+            }
+            if (dau > 0) repeat(dau) { dem.removeAt(0) }
+            if (dem.size < 6) break
+            val dai = (dem[4].toInt() and 0xFF) or ((dem[5].toInt() and 0xFF) shl 8)
+            if (dai > 64) { dem.removeAt(0); continue }          // độ dài vô lý: bỏ byte, tìm đầu khung tiếp
+            val tong = 4 + 2 + dai + 4
+            if (dem.size < tong) break
+            val khung = ByteArray(tong) { dem[it] }
+            val duoiDung = khung[tong - 4] == 0xF8.toByte() && khung[tong - 3] == 0xF7.toByte() &&
+                khung[tong - 2] == 0xF6.toByte() && khung[tong - 1] == 0xF5.toByte()
+            if (!duoiDung) { dem.removeAt(0); continue }
+            repeat(tong) { dem.removeAt(0) }
+            docKhung(khung.copyOfRange(6, 6 + dai))?.let { kq.add(it) }
+        }
+        return kq
+    }
+
+    private fun timDau(): Int {
+        for (i in 0..dem.size - 4) {
+            if (dem[i] == 0xF4.toByte() && dem[i + 1] == 0xF3.toByte() && dem[i + 2] == 0xF2.toByte() && dem[i + 3] == 0xF1.toByte()) return i
+        }
+        return -1
+    }
+
+    /** Dữ liệu: [kiểu 0x01|0x02][0xAA][trạng thái][cm động 2B][năng lượng động][cm tĩnh 2B][năng lượng tĩnh][cm phát hiện 2B]…[0x55][0x00]. */
+    private fun docKhung(d: ByteArray): KetQuaRadar? {
+        if (d.size < 13 || (d[0] != 0x01.toByte() && d[0] != 0x02.toByte()) || d[1] != 0xAA.toByte()) return null
+        val u = { i: Int -> d[i].toInt() and 0xFF }
+        val trangThai = u(2)
+        val cmDong = u(3) or (u(4) shl 8)
+        val nlDong = u(5)
+        val cmTinh = u(6) or (u(7) shl 8)
+        val nlTinh = u(8)
+        if (trangThai == 0) return KetQuaRadar(false)
+        val dong = trangThai and 0x01 != 0
+        val tinh = trangThai and 0x02 != 0
+        val cm = when {
+            dong && tinh -> minOf(cmDong, cmTinh)
+            dong -> cmDong
+            else -> cmTinh
+        }
+        val nl = maxOf(if (dong) nlDong else 0, if (tinh) nlTinh else 0)
+        return KetQuaRadar(true, cm / 100.0, nl.coerceIn(0, 100))
+    }
+}
+
+/** Bộ đọc dòng chữ: mỗi dòng một trạng thái; có thể kèm khoảng cách "ON 1.2" (mét) hoặc "ON 120cm". */
+class BoDocDongChu : BoDocRadar {
+    private val sb = StringBuilder()
+    private val co = setOf("on", "1", "occupied", "presence", "present", "true", "co")
+    private val khong = setOf("off", "0", "vacant", "absent", "none", "false", "khong")
+
+    override fun nap(du: ByteArray, soByte: Int): List<KetQuaRadar> {
+        val kq = mutableListOf<KetQuaRadar>()
+        for (i in 0 until soByte) {
+            val c = (du[i].toInt() and 0xFF).toChar()
+            if (c == '\n' || c == '\r') {
+                docDong(sb.toString())?.let { kq.add(it) }
+                sb.setLength(0)
+            } else if (sb.length < 120) sb.append(c)
+        }
+        return kq
+    }
+
+    private fun docDong(dong: String): KetQuaRadar? {
+        val phan = dong.trim().lowercase().split(Regex("[\\s,;:=]+")).filter { it.isNotEmpty() }
+        if (phan.isEmpty()) return null
+        val coNguoi = when (phan[0]) { in co -> true; in khong -> false; else -> return null }
+        val kc = phan.getOrNull(1)?.let { s ->
+            when {
+                s.endsWith("cm") -> s.removeSuffix("cm").toDoubleOrNull()?.div(100)
+                s.endsWith("m") -> s.removeSuffix("m").toDoubleOrNull()
+                else -> s.toDoubleOrNull()
+            }
+        }
+        return KetQuaRadar(coNguoi, if (coNguoi) kc else null)
+    }
+}
+
+/**
+ * Lọc tín hiệu thành sự kiện "có người đến" / "người đã đi" để màn hình không bật tắt liên tục:
+ *  - Chỉ tính người trong [khoangCachM] mét (người đứng trước màn hình, không phải người đi ngang xa).
+ *  - [doNhay] 1–9: số lần đọc liên tiếp cần có người mới báo (9 nhạy nhất = 1 lần, 1 = 9 lần).
+ *  - Người đi khỏi phải vắng liên tục [giuGiay] giây mới báo "đã đi".
+ * Không lưu hình ảnh hay định danh nào; chỉ có/không và khoảng cách.
+ */
+class BoLocCoNguoi(
+    var khoangCachM: Double = 1.5,
+    var giuGiay: Int = 45,
+    var doNhay: Int = 5,
+    private val baoThayDoi: (coNguoi: Boolean) -> Unit,
+) {
+    var coNguoi = false
+        private set
+    private var demCo = 0
+    private var lanCoCuoiMs = 0L
+
+    fun nhan(kq: KetQuaRadar, bayGioMs: Long) {
+        val trongVung = kq.coNguoi && (kq.khoangCachM == null || kq.khoangCachM <= khoangCachM)
+        if (trongVung) {
+            lanCoCuoiMs = bayGioMs
+            demCo++
+            val can = (10 - doNhay.coerceIn(1, 9))
+            if (!coNguoi && demCo >= can) { coNguoi = true; baoThayDoi(true) }
+        } else {
+            demCo = 0
+            kiemHet(bayGioMs)
+        }
+    }
+
+    /** Gọi định kỳ (mỗi giây) để báo "đã đi" cả khi module ngừng gửi dữ liệu. */
+    fun kiemHet(bayGioMs: Long) {
+        if (coNguoi && bayGioMs - lanCoCuoiMs >= giuGiay * 1000L) { coNguoi = false; demCo = 0; baoThayDoi(false) }
+    }
+}

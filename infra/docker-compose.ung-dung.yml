@@ -34,3 +34,22 @@ services:
     tmpfs: [/config, /data]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_KIEU_BAN_DO: ${KIEU_BAN_DO:-}
+    image: apvhs/web:${PHIEN_BAN:-dev}
+    restart: unless-stopped
+    environment:
+      BAN_DO_ORIGIN: ${BAN_DO_ORIGIN:-https://tile.openstreetmap.org}
+    ports: ["127.0.0.1:3103:8080"]
+    volumes:
+      # Tệp cài ứng dụng Android + phien-ban.json để màn hình tự cập nhật (chỉ đọc).
+      - ${THU_MUC_UNG_DUNG:-/home/ap-van-hoa-so/data/ung-dung}:/ung-dung:ro
+    read_only: true
+    tmpfs: [/config, /data]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
