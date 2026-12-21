@@ -253,7 +253,7 @@ describe('cổng nhà sản xuất (Superadmin)', () => {
     const r = await goi(NSX, 'POST', '/api/v1/nsx/don-vi/chau-thanh/man-hinh', tk.nsxKt, { ten: 'Màn hình Nhà văn hóa ấp Ngã Sáu', ap_ma: 'nga-sau' });
     expect(r.status).toBe(201);
     expect(r.body.ma_kich_hoat).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
-    expect((await goi(NSX, 'POST', '/api/v1/nsx/don-vi/vi-thanh/man-hinh', tk.nsx, { ten: 'Sai ấp', ap_ma: 'nga-sau' })).status).toBe(400);
+    expect((await goi(NSX, 'POST', '/api/v1/nsx/don-vi/vi-thanh/man-hinh', tk.nsx, { ten: 'Sai ấp', ap_ma: 'ap-cua-xa-khac' })).status).toBe(400);
     expect((await goi(NSX, 'POST', '/api/v1/nsx/don-vi/khong-co/man-hinh', tk.nsx, { ten: 'X X', ap_ma: null })).status).toBe(404);
     expect((await goi(NSX, 'POST', '/api/v1/nsx/don-vi/chau-thanh/man-hinh', tk.nsxKhongVaiTro, { ten: 'X X', ap_ma: null })).status).toBe(403);
     const ds = await goi(NSX, 'GET', '/api/v1/nsx/man-hinh?don_vi=chau-thanh', tk.nsxKt);

@@ -27,7 +27,11 @@ self.addEventListener('activate', (e) => {
   })());
 });
 
+// Chỉ dọn sau mỗi 50 lần thêm (đọc keys() tốn thời gian trên máy yếu); dọn theo thứ tự thêm vào, cũ nhất trước.
+const demThem = {};
 async function gioiHan(tenKho, toiDa) {
+  demThem[tenKho] = (demThem[tenKho] || 0) + 1;
+  if (demThem[tenKho] % 50 !== 1) return;
   const c = await caches.open(tenKho);
   const ds = await c.keys();
   for (let i = 0; i < ds.length - toiDa; i++) await c.delete(ds[i]);

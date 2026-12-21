@@ -22,7 +22,15 @@ android {
         versionCode = 1
         versionName = "1.0.0"
     }
+    // Khóa ký bản thử nghiệm (CI lấy từ GitHub Secrets): mọi bản gỡ lỗi cùng chữ ký nên màn hình tự cập nhật được.
+    val khoaThuNghiem = System.getenv("APVHS_KHOA_THU_NGHIEM_TEP").orEmpty()
     signingConfigs {
+        if (khoaThuNghiem.isNotEmpty()) create("thuNghiem") {
+            storeFile = file(khoaThuNghiem)
+            storePassword = System.getenv("APVHS_MAT_KHAU_THU_NGHIEM")
+            keyAlias = "thu-nghiem"
+            keyPassword = System.getenv("APVHS_MAT_KHAU_THU_NGHIEM")
+        }
         if (khoaKy.isNotEmpty()) create("phatHanh") {
             storeFile = rootProject.file(khoaKy.getProperty("storeFile"))
             storePassword = khoaKy.getProperty("storePassword")
@@ -31,6 +39,9 @@ android {
         }
     }
     buildTypes {
+        debug {
+            if (khoaThuNghiem.isNotEmpty()) signingConfig = signingConfigs.getByName("thuNghiem")
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

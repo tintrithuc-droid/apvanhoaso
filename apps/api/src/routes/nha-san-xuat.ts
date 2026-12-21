@@ -295,7 +295,9 @@ export const tuyenNhaSanXuat: FastifyPluginAsync<TuyChonNsx> = async (app, tc) =
     }
     const kq = await app.capPhat.taoTaiKhoan(dv.realm, { tenDangNhap: b.ten_dang_nhap, hoTen: b.ho_ten.trim(), email: b.email, vaiTro: b.vai_tro, apMa })
       .catch(doiLoiKc);
-    await ghiRieng(req, 'tao_tai_khoan', dv.id, { ten_dang_nhap: b.ten_dang_nhap, ho_ten: b.ho_ten, vai_tro: b.vai_tro, ap_ma: apMa });
+    // Tài khoản đã tạo: lỗi ghi nhật ký không được làm mất mật khẩu tạm của người dùng.
+    await ghiRieng(req, 'tao_tai_khoan', dv.id, { ten_dang_nhap: b.ten_dang_nhap, ho_ten: b.ho_ten, vai_tro: b.vai_tro, ap_ma: apMa })
+      .catch((e) => req.log.error({ err: e }, 'Không ghi được nhật ký tạo tài khoản'));
     return reply.status(201).send({ id: kq.id, ten_dang_nhap: b.ten_dang_nhap, mat_khau_tam: kq.matKhauTam });
   });
 
@@ -359,9 +361,11 @@ export const tuyenNhaSanXuat: FastifyPluginAsync<TuyChonNsx> = async (app, tc) =
       if (!dv) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy đơn vị');
       // Ghi trong phạm vi đơn vị đó (RLS chỉ cho ghi dòng của đơn vị đang đặt).
       await c.query(`SELECT set_config('app.don_vi', $1, true)`, [String(dv.id)]);
+      // Khóa theo đơn vị để hai yêu cầu cùng lúc không vượt hạn mức.
+      await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`man_hinh:${dv.id}`]);
       let apId: number | null = null;
       if (req.body.ap_ma) {
-        apId = (await c.query<{ id: number }>('SELECT id FROM ap WHERE ma = $1', [req.body.ap_ma])).rows[0]?.id ?? null;
+        apId = (await c.query<{ id: number }>('SELECT id FROM ap WHERE don_vi_id = $1 AND ma = $2', [dv.id, req.body.ap_ma])).rows[0]?.id ?? null;
         if (apId == null) throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Ấp không thuộc đơn vị này');
       }
       const n = Number((await c.query(`SELECT count(*) FROM man_hinh WHERE don_vi_id = $1 AND trang_thai <> 'vo_hieu'`, [dv.id])).rows[0].count);
@@ -386,9 +390,18 @@ export const tuyenNhaSanXuat: FastifyPluginAsync<TuyChonNsx> = async (app, tc) =
     quyenManHinh(req);
     const ma = taoMaKichHoat();
     return giaoDich(req.db, async (c) => {
-      const dv = (await c.query<{ id: number }>('SELECT id FROM don_vi WHERE ma = $1', [req.params.ma])).rows[0];
+      const dv = (await c.query<{ id: number; han_muc: { so_man_hinh?: number } }>('SELECT id, han_muc FROM don_vi WHERE ma = $1', [req.params.ma])).rows[0];
       if (!dv) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy đơn vị');
       await c.query(`SELECT set_config('app.don_vi', $1, true)`, [String(dv.id)]);
+      await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`man_hinh:${dv.id}`]);
+      const cu = (await c.query<{ trang_thai: string }>('SELECT trang_thai FROM man_hinh WHERE id = $1 AND don_vi_id = $2', [req.params.id, dv.id])).rows[0];
+      if (!cu) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy màn hình');
+      if (cu.trang_thai === 'vo_hieu') {
+        // Dùng lại màn hình đã vô hiệu: tính lại vào hạn mức.
+        const n = Number((await c.query(`SELECT count(*) FROM man_hinh WHERE don_vi_id = $1 AND trang_thai <> 'vo_hieu'`, [dv.id])).rows[0].count);
+        const toiDa = Number(dv.han_muc?.so_man_hinh ?? 20);
+        if (n >= toiDa) throw new LoiApi(409, 'vuot_han_muc', `Đơn vị đã dùng hết hạn mức ${toiDa} màn hình; nâng hạn mức trong cấu hình đơn vị.`);
+      }
       const r = (await c.query(
         `UPDATE man_hinh SET ma_kich_hoat_bam = $2, han_kich_hoat = now() + interval '7 days', khoa_bam = NULL, trang_thai = 'cho_kich_hoat'
           WHERE id = $1 AND don_vi_id = $3 RETURNING id, han_kich_hoat`, [req.params.id, bam(ma), dv.id])).rows[0];

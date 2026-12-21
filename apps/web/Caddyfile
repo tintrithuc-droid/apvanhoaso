@@ -30,14 +30,17 @@
 	handle_path /o-ban-do/* {
 		@o path_regexp o ^/(1?[0-9])/[0-9]{1,6}/[0-9]{1,6}\.png$
 		handle @o {
+			# Bỏ chuỗi truy vấn; giữ nguyên Cache-Control của OSM (ô lỗi 429/5xx không bị giữ lâu).
+			rewrite * {path}
 			reverse_proxy https://tile.openstreetmap.org {
 				header_up Host tile.openstreetmap.org
 				header_up User-Agent "ApVanHoaSo/1.0 (+https://apvanhoaso.trithucsoft.vn)"
 				header_up -Cookie
 				header_up -Authorization
+				header_up -Cache-Control
+				header_up -Pragma
 				header_up Referer "https://apvanhoaso.trithucsoft.vn/"
 				header_down -Set-Cookie
-				header_down Cache-Control "public, max-age=604800"
 			}
 		}
 		respond 404

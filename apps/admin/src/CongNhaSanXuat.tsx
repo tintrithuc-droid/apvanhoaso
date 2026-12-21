@@ -83,7 +83,7 @@ export function CongNhaSanXuat() {
   if (goc === 'tao' && quanLy) trang = <TaoDonVi api={api} toi={toi} />;
   else if (goc === 'don-vi' && tham) trang = <ChiTiet key={tham} api={api} toi={toi} ma={tham} />;
   else if (goc === 'nhat-ky') trang = <NhatKyNsx api={api} />;
-  else if (goc === 'man-hinh') trang = <ManHinhCacXa api={api} />;
+  else if (goc === 'man-hinh') trang = <ManHinhCacXa api={api} toi={toi} />;
   else if (goc === 'noi-dung') trang = <NoiDungCacXa key={tham ?? ''} api={api} batDau={tham ? [tham] : []} />;
   else if (!goc) trang = <DanhSach api={api} toi={toi} />;
   else trang = <Rong tieuDe="Không tìm thấy trang này." />;
@@ -669,18 +669,34 @@ function HopMotLan(p: { mo: boolean; tieuDe: string; nhan: string; giaTri: strin
 
 const TEN_DANG_NHAP_RE = /^[a-z0-9][a-z0-9._-]{2,59}$/;
 
+/** Hỏi lại trước thao tác có hệ quả ngay (đặt lại mật khẩu, khóa tài khoản, cấp lại mã màn hình). */
+interface CauHoi { noiDung: string; nut: string; nguyHiem?: boolean; lam: () => Promise<void> }
+function HoiXacNhan({ hoi, dangLam, onKhong }: { hoi: CauHoi | null; dangLam: boolean; onKhong: () => void }) {
+  if (!hoi) return null;
+  return (
+    <div className="khung-goi-y" role="alertdialog" aria-label="Xác nhận">
+      <p>{hoi.noiDung}</p>
+      <div className="hang-nut">
+        <button type="button" className="nut phu-nut nho" onClick={onKhong} disabled={dangLam}>Không</button>
+        <button type="button" className={`nut ${hoi.nguyHiem ? 'nguy-hiem' : 'chinh'} nho`} disabled={dangLam} onClick={() => { void hoi.lam(); }}>{hoi.nut}</button>
+      </div>
+    </div>
+  );
+}
+
 function TaiKhoanCuaDonVi({ api, dv, quanLy, onDoi }: { api: ApiNsx; dv: ChiTietDonVi; quanLy: boolean; onDoi: (tb: string) => void }) {
   const [ds, setDs] = useState<TaiKhoanDv[] | null>(null);
   const [loi, setLoi] = useState('');
   const [them, setThem] = useState(false);
   const [mk, setMk] = useState<{ ten: string; mk: string } | null>(null);
   const [dangLam, setDangLam] = useState('');
+  const [hoi, setHoi] = useState<CauHoi | null>(null);
   const tai = () => { api.taiKhoan(dv.ma).then(setDs).catch((e) => setLoi((e as Error).message)); };
   useEffect(tai, [api, dv.ma]);
   const tenAp = (ma: string | null) => (ma ? dv.ap.find((a) => a.ma === ma)?.ten ?? ma : '');
   async function lam(id: string, viec: () => Promise<void>) {
     setDangLam(id); setLoi('');
-    try { await viec(); } catch (e) { setLoi((e as Error).message); } finally { setDangLam(''); }
+    try { await viec(); } catch (e) { setLoi((e as Error).message); } finally { setDangLam(''); setHoi(null); }
   }
   return (
     <div className="the khung-bang" style={{ marginTop: 16 }}>
@@ -689,6 +705,7 @@ function TaiKhoanCuaDonVi({ api, dv, quanLy, onDoi }: { api: ApiNsx; dv: ChiTiet
         {quanLy && <button type="button" className="nut chinh nho" onClick={() => setThem(true)}><BieuTuong ten="them" /> Tạo tài khoản</button>}
       </div>
       <BaoLoi loi={loi} />
+      <HoiXacNhan hoi={hoi} dangLam={!!dangLam} onKhong={() => setHoi(null)} />
       {!ds && !loi && <DangTai />}
       {ds && ds.length === 0 && <Rong tieuDe="Chưa có tài khoản." moTa="Bấm Tạo tài khoản để cấp tài khoản đầu tiên cho đơn vị." />}
       {ds && ds.length > 0 && (
@@ -708,11 +725,11 @@ function TaiKhoanCuaDonVi({ api, dv, quanLy, onDoi }: { api: ApiNsx; dv: ChiTiet
                 {quanLy && (
                   <td className="hang-nut nho">
                     <button type="button" className="nut phu-nut nho" disabled={dangLam === t.id}
-                      onClick={() => lam(t.id, async () => { const r = await api.datLaiMatKhau(dv.ma, t.id); setMk({ ten: t.ten_dang_nhap, mk: r.mat_khau_tam }); onDoi(`Đã đặt lại mật khẩu cho ${t.ten_dang_nhap}.`); })}>
+                      onClick={() => setHoi({ noiDung: `Đặt mật khẩu tạm mới cho ${t.ten_dang_nhap}? Mật khẩu cũ hết hiệu lực ngay.`, nut: 'Đặt lại', lam: () => lam(t.id, async () => { const r = await api.datLaiMatKhau(dv.ma, t.id); setMk({ ten: t.ten_dang_nhap, mk: r.mat_khau_tam }); onDoi(`Đã đặt lại mật khẩu cho ${t.ten_dang_nhap}.`); }) })}>
                       Đặt lại mật khẩu
                     </button>
                     <button type="button" className={`nut nho ${t.bat ? 'nguy-hiem-vien' : 'phu-nut'}`} disabled={dangLam === t.id}
-                      onClick={() => lam(t.id, async () => { await api.batTatTaiKhoan(dv.ma, t.id, !t.bat); onDoi(t.bat ? `Đã khóa ${t.ten_dang_nhap}.` : `Đã mở ${t.ten_dang_nhap}.`); tai(); })}>
+                      onClick={() => setHoi({ noiDung: t.bat ? `Khóa tài khoản ${t.ten_dang_nhap}? Người này bị đăng xuất và không đăng nhập được cho tới khi mở khóa.` : `Mở khóa tài khoản ${t.ten_dang_nhap}?`, nut: t.bat ? 'Khóa' : 'Mở khóa', nguyHiem: t.bat, lam: () => lam(t.id, async () => { await api.batTatTaiKhoan(dv.ma, t.id, !t.bat); onDoi(t.bat ? `Đã khóa ${t.ten_dang_nhap}.` : `Đã mở ${t.ten_dang_nhap}.`); tai(); }) })}>
                       {t.bat ? 'Khóa' : 'Mở khóa'}
                     </button>
                   </td>
@@ -801,7 +818,7 @@ const TEN_TT_MH: Record<ManHinhNsx['trang_thai'], [string, string]> = {
   mat_ket_noi: ['Mất kết nối', 'tt-tra_lai'], vo_hieu: ['Đã vô hiệu', 'tt-go'],
 };
 
-function ManHinhCacXa({ api }: { api: ApiNsx }) {
+function ManHinhCacXa({ api, toi }: { api: ApiNsx; toi: ToiNsx }) {
   const [ds, setDs] = useState<ManHinhNsx[] | null>(null);
   const [dsDv, setDsDv] = useState<DonVi[]>([]);
   const [loc, setLoc] = useState('');
@@ -813,7 +830,10 @@ function ManHinhCacXa({ api }: { api: ApiNsx }) {
   useEffect(() => { api.dsDonVi().then(setDsDv).catch(() => undefined); }, [api]);
   useEffect(tai, [api, loc]);
   useEffect(() => { const t = window.setInterval(tai, 30_000); return () => window.clearInterval(t); }, [api, loc]);
-  const goc = (maDv: string) => `${maDv}.${window.location.hostname.replace(/^quantri\./, '')}`;
+  const [hoi, setHoi] = useState<CauHoi | null>(null);
+  const [dangLam, setDangLam] = useState(false);
+  // Tên miền của xã: ưu tiên tên miền riêng, nếu không thì <mã>.<tên miền gốc>.
+  const goc = (maDv: string) => dsDv.find((d) => d.ma === maDv)?.ten_mien_rieng?.[0] ?? `${maDv}.${toi.ten_mien_goc}`;
   const dem = (t: ManHinhNsx['trang_thai']) => ds?.filter((m) => m.trang_thai === t).length ?? 0;
   return (
     <section>
@@ -822,6 +842,7 @@ function ManHinhCacXa({ api }: { api: ApiNsx }) {
       </DauTrang>
       <ThongBao tb={tb} />
       <BaoLoi loi={loi} />
+      <HoiXacNhan hoi={hoi} dangLam={dangLam} onKhong={() => setHoi(null)} />
       <div className="luoi-so">
         <TheSo nhan="Đang hoạt động" gia={dem('hoat_dong')} bieuTuong="manHinh" mau="o3" />
         <TheSo nhan="Mất kết nối" gia={dem('mat_ket_noi')} bieuTuong="canhBao" mau="o4" />
@@ -851,10 +872,15 @@ function ManHinhCacXa({ api }: { api: ApiNsx }) {
                   <td className="nho-chu">{m.lan_bao_cuoi ? truoc(m.lan_bao_cuoi) : 'Chưa báo'}</td>
                   <td>
                     {m.trang_thai !== 'vo_hieu' && (
-                      <button type="button" className="nut phu-nut nho" onClick={async () => {
-                        try { const r = await api.capLaiMa(m.don_vi_ma, Number(m.id)); setMa({ ten: m.ten, ma: r.ma_kich_hoat, diaChi: goc(m.don_vi_ma) }); setTb(`Đã cấp lại mã cho ${m.ten}.`); tai(); }
-                        catch (e) { setLoi((e as Error).message); }
-                      }}>Cấp lại mã</button>
+                      <button type="button" className="nut phu-nut nho" disabled={dangLam} onClick={() => setHoi({
+                        noiDung: `Cấp mã mới cho ${m.ten}? Nếu màn hình đang chạy, khóa của máy hết hiệu lực ngay và phải kích hoạt lại.`, nut: 'Cấp mã mới',
+                        lam: async () => {
+                          setDangLam(true); setLoi('');
+                          try { const r = await api.capLaiMa(m.don_vi_ma, Number(m.id)); setMa({ ten: m.ten, ma: r.ma_kich_hoat, diaChi: goc(m.don_vi_ma) }); setTb(`Đã cấp lại mã cho ${m.ten}.`); tai(); }
+                          catch (e) { setLoi((e as Error).message); }
+                          finally { setDangLam(false); setHoi(null); }
+                        },
+                      })}>Cấp lại mã</button>
                     )}
                   </td>
                 </tr>

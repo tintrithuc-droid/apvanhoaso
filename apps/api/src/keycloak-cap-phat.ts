@@ -186,8 +186,13 @@ export function taoCapPhatKeycloak(ch: CauHinhCapPhat): CapPhatRealm {
       const id = res.headers.get('location')?.split('/').pop();
       if (!id) throw new LoiCapPhat('Keycloak không trả về mã tài khoản');
       try {
-        const vaiTro = await Promise.all(yc.vaiTro.map(async (v) => (await goi('GET', `/${r}/roles/${v}`)).json()));
-        await goi('POST', `/${r}/users/${id}/role-mappings/realm`, vaiTro);
+        const vaiTro = await Promise.all(yc.vaiTro.map(async (v) => {
+          const rv = await goi('GET', `/${r}/roles/${encodeURIComponent(v)}`);
+          if (!rv.ok) throw new LoiCapPhat(`Realm ${realm} thiếu vai trò ${v} (${rv.status})`);
+          return rv.json();
+        }));
+        const gan = await goi('POST', `/${r}/users/${id}/role-mappings/realm`, vaiTro);
+        if (!gan.ok) throw new LoiCapPhat(`Keycloak gán vai trò: ${gan.status}`);
       } catch (e) {
         await goi('DELETE', `/${r}/users/${id}`).catch(() => undefined);
         throw e;
@@ -203,8 +208,16 @@ export function taoCapPhatKeycloak(ch: CauHinhCapPhat): CapPhatRealm {
     },
     async batTatTaiKhoan(realm, id, bat) {
       const r = encodeURIComponent(realm);
-      const res = await goi('PUT', `/${r}/users/${encodeURIComponent(id)}`, { enabled: bat });
+      const u = encodeURIComponent(id);
+      // Gửi lại đủ hồ sơ người dùng (Keycloak 24+ kiểm tra hồ sơ khi PUT), chỉ đổi enabled.
+      const hienTai = await goi('GET', `/${r}/users/${u}`);
+      if (hienTai.status === 404) throw new LoiKhongCoTaiKhoan('Không tìm thấy tài khoản');
+      if (!hienTai.ok) throw new LoiCapPhat(`Keycloak GET user: ${hienTai.status}`);
+      const res = await goi('PUT', `/${r}/users/${u}`, { ...(await hienTai.json() as object), enabled: bat });
       if (res.status === 404) throw new LoiKhongCoTaiKhoan('Không tìm thấy tài khoản');
+      if (!res.ok) throw new LoiCapPhat(`Keycloak PUT user: ${res.status}`);
+      // Khóa thì đăng xuất mọi phiên đang mở.
+      if (!bat) await goi('POST', `/${r}/users/${u}/logout`);
     },
   };
 

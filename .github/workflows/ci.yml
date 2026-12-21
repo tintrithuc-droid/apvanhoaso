@@ -48,6 +48,8 @@ jobs:
         working-directory: apps/kiosk-android
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false   # Gradle tải thư viện bên ngoài: không để sẵn token ghi trong .git/config
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -55,7 +57,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Kiểm thử bộ đọc radar
         run: ./gradlew --no-daemon :radar:test
+      - name: Lấy khóa ký bản thử nghiệm (nếu kho đã cấu hình)
+        env:
+          KHOA: ${{ secrets.APVHS_KHOA_THU_NGHIEM }}
+        run: |
+          if [ -n "$KHOA" ]; then
+            echo "$KHOA" | base64 -d > "$RUNNER_TEMP/thu-nghiem.jks"
+            echo "APVHS_KHOA_THU_NGHIEM_TEP=$RUNNER_TEMP/thu-nghiem.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Chưa có khóa ký thử nghiệm: APK dùng khóa gỡ lỗi ngẫu nhiên, màn hình không tự cập nhật đè được."
+          fi
       - name: Dựng ứng dụng (bản gỡ lỗi) và kiểm tra lint
+        env:
+          APVHS_MAT_KHAU_THU_NGHIEM: ${{ secrets.APVHS_MAT_KHAU_THU_NGHIEM }}
         run: ./gradlew --no-daemon :app:assembleDebug :app:lintDebug
       - name: Lưu bản cài gỡ lỗi (để thử trên màn hình thật)
         uses: actions/upload-artifact@v4
@@ -64,12 +78,13 @@ jobs:
           path: apps/kiosk-android/app/build/outputs/apk/debug/*.apk
           retention-days: 30
       - name: Phát hành bản cài thử nghiệm (tải công khai, chỉ khi đẩy lên nhánh)
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && env.APVHS_KHOA_THU_NGHIEM_TEP != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk ap-van-hoa-so-thu-nghiem.apk
-          ghi="Bản gỡ lỗi để thử trên màn hình thật, dựng từ ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. Không dùng cho chạy chính thức (chưa ký bằng khóa phát hành)."
+          ghi="Bản gỡ lỗi để thử trên màn hình thật, dựng từ ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. Ký bằng khóa thử nghiệm cố định; chạy chính thức dùng bản ký khóa phát hành."
           gh release view man-hinh-thu-nghiem >/dev/null 2>&1 || gh release create man-hinh-thu-nghiem --prerelease --title "Màn hình tại ấp – bản thử nghiệm" --notes "$ghi" --target "$GITHUB_SHA"
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/man-hinh-thu-nghiem" -f sha="$GITHUB_SHA" -F force=true >/dev/null
           gh release edit man-hinh-thu-nghiem --notes "$ghi"
           gh release upload man-hinh-thu-nghiem ap-van-hoa-so-thu-nghiem.apk --clobber
