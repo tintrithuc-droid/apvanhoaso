@@ -857,7 +857,7 @@ function KetNoiRadar({ nb, doiNb, baoLoi }: {
   return (
     <details className="khung-goi-y" open={!!cong || !!nb.baud || (nb.giao_thuc ?? 'tu_dong') !== 'tu_dong' || !!nb.lenh_hoi_hex || !!nb.mau_co_hex || !!nb.mau_khong_hex || Object.keys(loiKetNoiRadar(nb)).length > 0}>
       <summary>Kết nối radar (kỹ thuật viên)</summary>
-      <p className="goi-y">Để Tự dò thì màn hình chỉ nghe lần lượt các cổng serial trên bo mạch, rồi bộ chuyển USB, ở tốc độ 9600, 115200, 256000 (nhận LD2410 hoặc mẫu hex đã khai báo); muốn gửi lệnh hỏi (ví dụ F0) thì phải chọn cổng. Kỹ thuật viên cũng thử và lưu được ngay trên màn hình (Cài đặt › Thử cổng radar); ô nào điền ở đây thì ô đó được ưu tiên hơn giá trị lưu trên màn hình.</p>
+      <p className="goi-y">Để Tự dò thì màn hình chỉ nghe lần lượt các cổng serial trên bo mạch, rồi bộ chuyển USB, ở tốc độ 9600, 115200, 256000 (nhận LD2410 hoặc mẫu hex đã khai báo); muốn gửi lệnh hỏi (ví dụ F0) thì phải chọn cổng ở đây hoặc kỹ thuật viên đã lưu cổng trên màn hình. Kỹ thuật viên cũng thử và lưu được ngay trên màn hình (Cài đặt › Thử cổng radar); ô nào điền ở đây thì ô đó được ưu tiên hơn giá trị lưu trên màn hình.</p>
       <div className="hai-cot">
         <O id="cong" nhan="Cổng">
           <select id="bm-cong" value={loaiCong} onChange={(e) => doiNb({ cong: e.target.value === '' ? '' : e.target.value === 'usb' ? 'usb' : '/dev/ttyS3' })}>
@@ -885,7 +885,7 @@ function KetNoiRadar({ nb, doiNb, baoLoi }: {
             <option value="mau_hex">Theo mẫu hex bên dưới</option>
           </select>
         </O>
-        <O id="lenh-hoi" nhan="Lệnh hỏi định kỳ (hex)" goiY="Chỉ điền khi module phải được hỏi mới trả lời, ví dụ F0." baoLoi={baoLoi('lenh-hoi')}>
+        <O id="lenh-hoi" nhan="Lệnh hỏi định kỳ (hex)" goiY={!cong && nb.lenh_hoi_hex?.trim() ? 'Cổng đang để Tự dò: lệnh chỉ được gửi nếu màn hình đã lưu cổng; nên chọn cổng.' : 'Chỉ điền khi module phải được hỏi mới trả lời, ví dụ F0.'} baoLoi={baoLoi('lenh-hoi')}>
           <input id="bm-lenh-hoi" value={nb.lenh_hoi_hex ?? ''} maxLength={120} placeholder="F0" onChange={(e) => doiNb({ lenh_hoi_hex: e.target.value.toUpperCase() })} />
         </O>
         <O id="chu-ky" nhan="Chu kỳ hỏi (ms)" goiY="Từ 200 đến 10.000; để trống là 1.000." baoLoi={baoLoi('chu-ky')}>
@@ -906,8 +906,6 @@ function KetNoiRadar({ nb, doiNb, baoLoi }: {
 export function loiKetNoiRadar(nb: CauHinhManHinh['nhan_biet']): Record<string, string> {
   const loi: Record<string, string> = {};
   if (nb.cong && nb.cong !== 'usb' && !LA_CONG(nb.cong)) loi['duong-cong'] = 'Đường dẫn dạng /dev/ttyS3 (ttyS, ttyACM, ttyUSB…).';
-  if (!nb.cong && nb.lenh_hoi_hex?.trim()) loi['lenh-hoi'] = 'Khi Tự dò cổng, màn hình chỉ nghe, không gửi lệnh: hãy chọn cổng.';
-  if (nb.giao_thuc === 'mau_hex' && !nb.mau_co_hex?.trim() && !nb.mau_khong_hex?.trim()) loi['mau-co'] = 'Giao thức theo mẫu hex cần ít nhất một mẫu trả lời.';
   const ck = nb.chu_ky_hoi_ms ?? 1000;
   if (!Number.isInteger(ck) || ck < 200 || ck > 10000) loi['chu-ky'] = 'Chu kỳ từ 200 đến 10.000 ms.';
   if (nb.lenh_hoi_hex && !LA_HEX(nb.lenh_hoi_hex)) loi['lenh-hoi'] = 'Chỉ gồm cặp chữ số hex, ví dụ F0 hoặc FD FC 01.';
