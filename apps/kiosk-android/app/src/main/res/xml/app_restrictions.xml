@@ -4,4 +4,6 @@
         android:title="@string/cfg_ten_mien" android:description="@string/cfg_ten_mien_mo_ta" android:defaultValue="" />
     <restriction android:key="ma_pin" android:restrictionType="string"
         android:title="@string/cfg_ma_pin" android:description="@string/cfg_ma_pin_mo_ta" android:defaultValue="" />
+    <restriction android:key="goi_ho_tro" android:restrictionType="string"
+        android:title="@string/cfg_goi_ho_tro" android:description="@string/cfg_goi_ho_tro_mo_ta" android:defaultValue="com.anydesk.anydeskandroid" />
 </restrictions>

@@ -35,6 +35,13 @@ class CaiDat(private val ctx: Context) {
 
     val diaChiManHinh: String? get() = tenMien?.let { "https://$it/man-hinh" }
 
+    /**
+     * Ứng dụng hỗ trợ từ xa được phép chạy song song với chế độ một ứng dụng (mặc định AnyDesk).
+     * Đổi từ xa qua cấu hình được quản lý `goi_ho_tro` (tên gói Android, cách nhau dấu phẩy).
+     */
+    val goiHoTro: List<String> get() = (tuXa("goi_ho_tro") ?: GOI_HO_TRO_MAC_DINH)
+        .split(',').map { it.trim() }.filter { MAU_TEN_GOI.matches(it) }.ifEmpty { listOf(GOI_HO_TRO_MAC_DINH) }
+
     /** Bộ đếm sai PIN và mốc khóa lưu bền, để khởi động lại ứng dụng không xóa được lượt khóa. */
     var soLanSaiPin: Int
         get() = sp.getInt("pin_sai", 0)
@@ -97,6 +104,8 @@ class CaiDat(private val ctx: Context) {
 
     companion object {
         private const val BI_DANH = "apvhs_khoa_thiet_bi"
+        const val GOI_HO_TRO_MAC_DINH = "com.anydesk.anydeskandroid"
+        private val MAU_TEN_GOI = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$")
         private val MAU_TEN_MIEN = Regex("^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$")
 
         /** Bỏ https://, dấu / cuối, chữ hoa; trả null nếu không phải tên miền hợp lệ. */

@@ -61,6 +61,7 @@ class CaiDatActivity : Activity() {
             val tm = ud.caiDat.tenMien
             trangThai.text = if (tm == null) "Chưa có tên miền." else "Đang kiểm tra bản cập nhật (${CapNhat.batDau(this, tm)})…"
         }
+        nut("Mở hỗ trợ từ xa (AnyDesk)") { moHoTroTuXa() }
         nut("Tạm mở khóa 15 phút và mở Cài đặt Android") {
             ud.caiDat.tamMoKhoaDen = System.currentTimeMillis() + 15 * 60_000
             runCatching { stopLockTask() }
@@ -79,12 +80,27 @@ class CaiDatActivity : Activity() {
         capNhatTrangThai()
     }
 
+    /** Mở ứng dụng hỗ trợ từ xa đã cài; ứng dụng này nằm trong danh sách được phép của chế độ một ứng dụng. */
+    private fun moHoTroTuXa() {
+        QuanTriThietBi.apDungChinhSach(this) // nạp lại danh sách được phép (nếu cấu hình từ xa vừa đổi)
+        val goi = ud.caiDat.goiHoTro.firstOrNull { packageManager.getLaunchIntentForPackage(it) != null }
+        if (goi == null) {
+            trangThai.text = "Chưa cài ứng dụng hỗ trợ từ xa (${ud.caiDat.goiHoTro.joinToString()}). Xem mục Hỗ trợ từ xa trong hướng dẫn lắp đặt."
+            return
+        }
+        // Không có Device Owner thì màn hình chính không giữ khóa, chỉ cần mở ứng dụng; có thì ứng dụng chạy trong chế độ khóa.
+        if (!QuanTriThietBi.laChuThietBi(this)) ud.caiDat.tamMoKhoaDen = System.currentTimeMillis() + 15 * 60_000
+        startActivity(packageManager.getLaunchIntentForPackage(goi)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     private fun capNhatTrangThai() {
         val ch = JSONObject(ud.camBien.trangThaiJson())
         trangThai.text = buildString {
             appendLine("Phiên bản ứng dụng: ${BuildConfig.VERSION_NAME}")
             appendLine("Chế độ một ứng dụng (Device Owner): ${if (QuanTriThietBi.laChuThietBi(this@CaiDatActivity)) "đã bật" else "CHƯA bật – xem hướng dẫn lắp đặt"}")
             appendLine("Tên miền: ${ud.caiDat.tenMien ?: "chưa đặt"}")
+            val hoTro = ud.caiDat.goiHoTro.firstOrNull { packageManager.getLaunchIntentForPackage(it) != null }
+            appendLine("Hỗ trợ từ xa: ${hoTro ?: "chưa cài (${ud.caiDat.goiHoTro.joinToString()})"}")
             appendLine("Kích hoạt: ${if (ud.caiDat.docKhoa().isNotEmpty()) "đã kích hoạt" else "chưa kích hoạt"}")
             append("Cảm biến: nguồn ${ch.optString("nguon")}, ${if (ch.optBoolean("ket_noi")) "đang nhận dữ liệu" else "chưa nhận dữ liệu"}")
             ch.optString("loi").takeIf { it.isNotEmpty() }?.let { append(" ($it)") }
