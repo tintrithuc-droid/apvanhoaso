@@ -24,9 +24,27 @@ def svg(ten, tieu_de, phu, nen, nhan, hinh):
 <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{nen}"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>
 <rect width="800" height="500" fill="url(#g)"/>{hinh}
 <rect x="0" y="380" width="800" height="120" fill="#0B3F48" opacity=".82"/>
-<text x="40" y="430" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="34" font-weight="700" fill="#fff">{t}</text>
-<text x="40" y="470" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="20" fill="#CDEFF0">{p}</text>
+<text x="400" y="430" text-anchor="middle" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="34" font-weight="700" fill="#fff">{t}</text>
+<text x="400" y="470" text-anchor="middle" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="20" fill="#CDEFF0">{p}</text>
 <text x="760" y="36" text-anchor="end" font-family="Arial, sans-serif" font-size="16" fill="{nhan}" opacity=".9">Ảnh minh họa</text>
+</svg>''', encoding='utf-8')
+    return f'/api/v1/anh-mau/{ten}.svg'
+
+def svg_sach(ten, tieu_de, phu, nen, nhan, hinh):
+    """Bìa sách dọc 600×800 (khung bìa trên màn hình là 3:4): tên sách chia dòng, căn giữa, không bị cắt."""
+    dong, hien = [], ''
+    for tu in tieu_de.split():
+        if len(hien) + len(tu) + 1 > 20 and hien: dong.append(hien); hien = tu
+        else: hien = f'{hien} {tu}'.strip()
+    dong.append(hien)
+    y0 = 545
+    chu = ''.join(f'<text x="300" y="{y0 + i * 52}" text-anchor="middle" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="44" font-weight="800" fill="#fff">{html.escape(d)}</text>' for i, d in enumerate(dong))
+    (ANH / f'{ten}.svg').write_text(f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" role="img" aria-label="{html.escape(tieu_de)}">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{nen}"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>
+<rect width="600" height="800" fill="url(#g)"/><g transform="translate(-100 0)">{hinh}</g>
+<rect x="0" y="470" width="600" height="330" fill="#0B3F48" opacity=".86"/>{chu}
+<text x="300" y="740" text-anchor="middle" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="26" fill="#CDEFF0">{html.escape(phu)}</text>
+<text x="570" y="40" text-anchor="end" font-family="Arial, sans-serif" font-size="20" fill="{nhan}" opacity=".9">Ảnh minh họa</text>
 </svg>''', encoding='utf-8')
     return f'/api/v1/anh-mau/{ten}.svg'
 
@@ -52,9 +70,9 @@ A = {
   'buoi': svg('buoi-nam-roi', 'Bưởi Năm Roi', 'Trái cây sinh học', '#F3FAEF', '#1A7F55', BUOI),
   'chanh': svg('chanh-khong-hat', 'Chanh không hạt', 'Trái cây sinh học', '#F3FAEF', '#1A7F55', CHANH),
   'mit': svg('mit-thai', 'Mít Thái', 'Trái cây sinh học', '#FFF8E0', '#8D7F1C', MIT),
-  'sach1': svg('sach-nga-sau', 'Sách: Ngã Sáu', 'Sách điện tử lật trang', '#EAF7F7', '#0B6E79', SACH),
-  'sach2': svg('sach-nguoi-dan-so', 'Sổ tay người dân số', 'Sách điện tử lật trang', '#E8F0FC', '#2266C4', DIENTHOAI),
-  'sach3': svg('sach-san-pham-dac-trung', 'Sản phẩm đặc trưng', 'Sách điện tử lật trang', '#F3FAEF', '#1A7F55', VUON),
+  'sach1': svg_sach('sach-nga-sau', 'Ngã Sáu – nơi sáu dòng kênh gặp nhau', 'Sách điện tử lật trang', '#EAF7F7', '#0B6E79', SACH),
+  'sach2': svg_sach('sach-nguoi-dan-so', 'Sổ tay người dân số', 'Sách điện tử lật trang', '#E8F0FC', '#2266C4', DIENTHOAI),
+  'sach3': svg_sach('sach-san-pham-dac-trung', 'Sản phẩm đặc trưng xã Châu Thành', 'Sách điện tử lật trang', '#F3FAEF', '#1A7F55', VUON),
   'giadinh': svg('gia-dinh-hanh-phuc', 'Gia đình hạnh phúc', 'Ra mắt mô hình tại ấp Tân Hưng', '#FDEEF3', '#C93A68', NGUOI),
   'congnghiep': svg('xa-chau-thanh-phat-trien', 'Xã Châu Thành', 'Công nghiệp, đô thị, logistics ven sông Hậu', '#E8F0FC', '#2266C4', NHAMAY),
   'hcc': svg('phuc-vu-hanh-chinh-cong', 'Phục vụ hành chính công', 'Nộp, nhận hồ sơ 24/7', '#E8F0FC', '#2266C4', DIENTHOAI),

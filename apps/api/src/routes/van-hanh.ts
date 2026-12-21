@@ -80,6 +80,8 @@ export const tuyenVanHanh: FastifyPluginAsync = async (app) => {
     const dv = donViCua(req);
     const ma = taoMaKichHoat();
     const kq = await giaoDich(req.db, async (c) => {
+      // Cùng khóa với cổng nhà sản xuất: hai bên thêm cùng lúc không vượt hạn mức.
+      await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`man_hinh:${dv.id}`]);
       const n = Number((await c.query(`SELECT count(*) FROM man_hinh WHERE trang_thai <> 'vo_hieu'`)).rows[0].count);
       const toiDa = Number(dv.han_muc?.so_man_hinh ?? 20);
       if (n >= toiDa) throw new LoiApi(409, 'vuot_han_muc', `Đơn vị đã dùng hết hạn mức ${toiDa} màn hình. Liên hệ nhà cung cấp để nâng hạn mức.`);
@@ -120,7 +122,17 @@ export const tuyenVanHanh: FastifyPluginAsync = async (app) => {
     const nd = nguoi(req);
     canVaiTro(nd, 'quan_tri_xa', 'ky_thuat');
     const ma = taoMaKichHoat();
+    const dv = donViCua(req);
     return giaoDich(req.db, async (c) => {
+      await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`man_hinh:${dv.id}`]);
+      const cu = (await c.query<{ trang_thai: string }>('SELECT trang_thai FROM man_hinh WHERE id = $1', [req.params.id])).rows[0];
+      if (!cu) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy màn hình');
+      if (cu.trang_thai === 'vo_hieu') {
+        // Dùng lại màn hình đã vô hiệu: tính lại vào hạn mức.
+        const n = Number((await c.query(`SELECT count(*) FROM man_hinh WHERE trang_thai <> 'vo_hieu'`)).rows[0].count);
+        const toiDa = Number(dv.han_muc?.so_man_hinh ?? 20);
+        if (n >= toiDa) throw new LoiApi(409, 'vuot_han_muc', `Đơn vị đã dùng hết hạn mức ${toiDa} màn hình. Liên hệ nhà cung cấp để nâng hạn mức.`);
+      }
       const r = (await c.query(
         `UPDATE man_hinh SET ma_kich_hoat_bam = $2, han_kich_hoat = now() + interval '7 days', khoa_bam = NULL, trang_thai = 'cho_kich_hoat'
          WHERE id = $1 RETURNING id, han_kich_hoat`, [req.params.id, bam(ma)])).rows[0];

@@ -31,7 +31,7 @@
 		@o path_regexp o ^/(1?[0-9])/[0-9]{1,6}/[0-9]{1,6}\.png$
 		handle @o {
 			# Bỏ chuỗi truy vấn; giữ nguyên Cache-Control của OSM (ô lỗi 429/5xx không bị giữ lâu).
-			rewrite * {path}
+			rewrite * {path}?
 			reverse_proxy https://tile.openstreetmap.org {
 				header_up Host tile.openstreetmap.org
 				header_up User-Agent "ApVanHoaSo/1.0 (+https://apvanhoaso.trithucsoft.vn)"

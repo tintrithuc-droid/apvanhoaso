@@ -2,7 +2,7 @@
 <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EAF7F7"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>
 <rect width="800" height="500" fill="url(#g)"/><line x1="400" y1="230" x2="660" y2="230" stroke="#2E9AA3" stroke-width="22" stroke-linecap="round"/><line x1="400" y1="230" x2="140" y2="230" stroke="#2E9AA3" stroke-width="22" stroke-linecap="round"/><line x1="400" y1="230" x2="530.0" y2="360.5" stroke="#2E9AA3" stroke-width="22" stroke-linecap="round"/><line x1="400" y1="230" x2="270.0" y2="360.5" stroke="#2E9AA3" stroke-width="22" stroke-linecap="round"/><line x1="400" y1="230" x2="530.0" y2="99.5" stroke="#2E9AA3" stroke-width="22" stroke-linecap="round"/><line x1="400" y1="230" x2="270.0" y2="99.5" stroke="#2E9AA3" stroke-width="22" stroke-linecap="round"/><circle cx="400" cy="230" r="34" fill="#0B6E79"/>
 <rect x="0" y="380" width="800" height="120" fill="#0B3F48" opacity=".82"/>
-<text x="40" y="430" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="34" font-weight="700" fill="#fff">Ngã Sáu</text>
-<text x="40" y="470" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="20" fill="#CDEFF0">Nơi sáu dòng kênh gặp nhau</text>
+<text x="400" y="430" text-anchor="middle" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="34" font-weight="700" fill="#fff">Ngã Sáu</text>
+<text x="400" y="470" text-anchor="middle" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="20" fill="#CDEFF0">Nơi sáu dòng kênh gặp nhau</text>
 <text x="760" y="36" text-anchor="end" font-family="Arial, sans-serif" font-size="16" fill="#0B6E79" opacity=".9">Ảnh minh họa</text>
 </svg>

@@ -2,12 +2,12 @@
  * Trình phục vụ ngoại tuyến (service worker) của trang điện thoại và màn hình tại ấp.
  * - Trang (HTML): lấy mạng trước, mất mạng thì dùng bản đã lưu.
  * - Mã, kiểu dáng, phông chữ (/assets/): lưu lâu dài (tên tệp có mã băm nên không bao giờ cũ).
- * - Ảnh (/api/v1/tep, /api/v1/anh-mau): lưu trước, dùng bản đã lưu (tên ảnh tải lên là băm nội dung).
+ * - Ảnh tải lên (/api/v1/tep): lưu trước, dùng bản đã lưu (tên là băm nội dung). Ảnh mẫu (/api/v1/anh-mau): mạng trước (tên cố định, có thể đổi nội dung).
  * - Dữ liệu công khai (GET /api/v1/...): lấy mạng trước, mất mạng thì dùng bản đã lưu.
  * - Ô bản đồ nền (/o-ban-do/, qua máy chủ của hệ thống): lưu trước, tối đa 3000 ô để xem được khi mất mạng.
  * - Không lưu: trang quản trị, API quản trị, API máy trạm.
  */
-const PHIEN_BAN = 'apvhs-v1';
+const PHIEN_BAN = 'apvhs-v2';
 const KHO_TRANG = `${PHIEN_BAN}-trang`;
 const KHO_TAI_NGUYEN = `${PHIEN_BAN}-tai-nguyen`;
 const KHO_ANH = `${PHIEN_BAN}-anh`;
@@ -72,6 +72,7 @@ self.addEventListener('fetch', (e) => {
   }
   if (p.startsWith('/assets/') || p.endsWith('.woff2')) { e.respondWith(khoTruoc(req, KHO_TAI_NGUYEN)); return; }
   if (p.startsWith('/o-ban-do/')) { e.respondWith(khoTruoc(req, KHO_BAN_DO, TOI_DA_O_BAN_DO)); return; }
-  if (p.startsWith('/api/v1/tep/') || p.startsWith('/api/v1/anh-mau/')) { e.respondWith(khoTruoc(req, KHO_ANH, TOI_DA_ANH)); return; }
+  if (p.startsWith('/api/v1/tep/')) { e.respondWith(khoTruoc(req, KHO_ANH, TOI_DA_ANH)); return; }
+  if (p.startsWith('/api/v1/anh-mau/')) { e.respondWith(mangTruoc(req, KHO_ANH)); return; }
   if (p.startsWith('/api/v1/')) { e.respondWith(mangTruoc(req, KHO_DU_LIEU)); return; }
 });

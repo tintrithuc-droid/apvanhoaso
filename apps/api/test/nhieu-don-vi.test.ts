@@ -254,6 +254,9 @@ describe('cổng nhà sản xuất (Superadmin)', () => {
     expect(r.status).toBe(201);
     expect(r.body.ma_kich_hoat).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
     expect((await goi(NSX, 'POST', '/api/v1/nsx/don-vi/vi-thanh/man-hinh', tk.nsx, { ten: 'Sai ấp', ap_ma: 'ap-cua-xa-khac' })).status).toBe(400);
+    // Ấp chỉ có ở Châu Thành: gọi vào Vị Thanh phải bị từ chối (nhà sản xuất đọc được ấp mọi xã, mã phải lọc theo đơn vị).
+    expect((await goi(CT, 'POST', '/api/v1/quan-tri/ap', tk.ctXa, { ma: 'chi-chau-thanh', ten: 'Ấp chỉ Châu Thành', thu_tu: 99 })).status).toBe(201);
+    expect((await goi(NSX, 'POST', '/api/v1/nsx/don-vi/vi-thanh/man-hinh', tk.nsx, { ten: 'Sai ấp', ap_ma: 'chi-chau-thanh' })).status).toBe(400);
     expect((await goi(NSX, 'POST', '/api/v1/nsx/don-vi/khong-co/man-hinh', tk.nsx, { ten: 'X X', ap_ma: null })).status).toBe(404);
     expect((await goi(NSX, 'POST', '/api/v1/nsx/don-vi/chau-thanh/man-hinh', tk.nsxKhongVaiTro, { ten: 'X X', ap_ma: null })).status).toBe(403);
     const ds = await goi(NSX, 'GET', '/api/v1/nsx/man-hinh?don_vi=chau-thanh', tk.nsxKt);

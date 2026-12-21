@@ -2,7 +2,7 @@
 <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3FAEF"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>
 <rect width="800" height="500" fill="url(#g)"/><circle cx="150" cy="200" r="60" fill="#3FA066"/><rect x="144" y="240" width="12" height="60" fill="#8D5B2E"/><circle cx="275" cy="225" r="60" fill="#1A7F55"/><rect x="269" y="265" width="12" height="60" fill="#8D5B2E"/><circle cx="400" cy="200" r="60" fill="#3FA066"/><rect x="394" y="240" width="12" height="60" fill="#8D5B2E"/><circle cx="525" cy="225" r="60" fill="#1A7F55"/><rect x="519" y="265" width="12" height="60" fill="#8D5B2E"/><circle cx="650" cy="200" r="60" fill="#3FA066"/><rect x="644" y="240" width="12" height="60" fill="#8D5B2E"/><path d="M0 300 C200 260 300 340 520 290 S760 270 800 300 L800 380 L0 380Z" fill="#7CC7CC"/><path d="M0 330 C220 300 360 360 560 320 S760 310 800 330" stroke="#fff" stroke-width="4" fill="none" opacity=".7"/>
 <rect x="0" y="380" width="800" height="120" fill="#0B3F48" opacity=".82"/>
-<text x="40" y="430" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="34" font-weight="700" fill="#fff">Vườn trái cây</text>
-<text x="40" y="470" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="20" fill="#CDEFF0">Miệt vườn ven kênh</text>
+<text x="400" y="430" text-anchor="middle" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="34" font-weight="700" fill="#fff">Vườn trái cây</text>
+<text x="400" y="470" text-anchor="middle" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="20" fill="#CDEFF0">Miệt vườn ven kênh</text>
 <text x="760" y="36" text-anchor="end" font-family="Arial, sans-serif" font-size="16" fill="#1A7F55" opacity=".9">Ảnh minh họa</text>
 </svg>
