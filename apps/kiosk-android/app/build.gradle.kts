@@ -19,8 +19,8 @@ android {
         applicationId = "vn.trithuc.apvhs.manhinh"
         minSdk = 28            // Android 9 trở lên (màn hình cảm ứng thương mại phổ biến chạy Android 11–14)
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
     }
     // Khóa ký bản thử nghiệm (CI lấy từ GitHub Secrets): mọi bản gỡ lỗi cùng chữ ký nên màn hình tự cập nhật được.
     val khoaThuNghiem = System.getenv("APVHS_KHOA_THU_NGHIEM_TEP").orEmpty()
