@@ -21,7 +21,9 @@ function kieuNen(): string | StyleSpecification {
     version: 8,
     sources: {
       osm: {
-        type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19,
+        // Ô bản đồ lấy qua chính máy chủ của hệ thống (/o-ban-do/): màn hình tại ấp chỉ cần vào được tên miền của xã,
+        // mạng nơi đặt màn hình không cần phân giải tên máy chủ bản đồ bên ngoài; trình duyệt và máy trạm lưu lại ô đã xem.
+        type: 'raster', tiles: [`${window.location.origin}/o-ban-do/{z}/{x}/{y}.png`], tileSize: 256, maxzoom: 19,
         attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
       },
     },

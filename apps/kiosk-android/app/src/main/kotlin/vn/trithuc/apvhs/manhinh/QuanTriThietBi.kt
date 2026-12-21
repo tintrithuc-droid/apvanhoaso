@@ -31,7 +31,8 @@ class QuanTriThietBi : DeviceAdminReceiver() {
             val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
             val qt = thanhPhan(ctx)
             runCatching {
-                dpm.setLockTaskPackages(qt, arrayOf(ctx.packageName))
+                // Cho phép ứng dụng hỗ trợ từ xa (AnyDesk…) chạy trong chế độ một ứng dụng: kỹ thuật viên mở từ Cài đặt sau khi nhập PIN.
+                dpm.setLockTaskPackages(qt, arrayOf(ctx.packageName) + CaiDat(ctx).goiHoTro)
                 dpm.setLockTaskFeatures(qt, DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
                 dpm.addPersistentPreferredActivity(
                     qt,
@@ -59,6 +60,7 @@ class QuanTriThietBi : DeviceAdminReceiver() {
 class KhoiDongReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
         if (i.action == Intent.ACTION_BOOT_COMPLETED || i.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            QuanTriThietBi.apDungChinhSach(ctx)
             ctx.startActivity(Intent(ctx, ManHinhActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }

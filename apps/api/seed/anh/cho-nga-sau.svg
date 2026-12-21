@@ -2,7 +2,7 @@
 <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF4E0"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>
 <rect width="800" height="500" fill="url(#g)"/><rect x="90" y="180" width="110" height="110" rx="8" fill="#FFC145"/><path d="M80 185 L145 140 L210 185Z" fill="#0B6E79"/><rect x="220" y="180" width="110" height="110" rx="8" fill="#FF8A5B"/><path d="M210 185 L275 140 L340 185Z" fill="#0B6E79"/><rect x="350" y="180" width="110" height="110" rx="8" fill="#7CC7CC"/><path d="M340 185 L405 140 L470 185Z" fill="#0B6E79"/><rect x="480" y="180" width="110" height="110" rx="8" fill="#1A7F55"/><path d="M470 185 L535 140 L600 185Z" fill="#0B6E79"/><rect x="610" y="180" width="110" height="110" rx="8" fill="#2266C4"/><path d="M600 185 L665 140 L730 185Z" fill="#0B6E79"/>
 <rect x="0" y="380" width="800" height="120" fill="#0B3F48" opacity=".82"/>
-<text x="40" y="430" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="34" font-weight="700" fill="#fff">Chợ Ngã Sáu</text>
-<text x="40" y="470" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="20" fill="#CDEFF0">Giao thương nông sản miệt vườn</text>
+<text x="400" y="430" text-anchor="middle" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="34" font-weight="700" fill="#fff">Chợ Ngã Sáu</text>
+<text x="400" y="470" text-anchor="middle" font-family="Be Vietnam Pro, Arial, sans-serif" font-size="20" fill="#CDEFF0">Giao thương nông sản miệt vườn</text>
 <text x="760" y="36" text-anchor="end" font-family="Arial, sans-serif" font-size="16" fill="#8A4B00" opacity=".9">Ảnh minh họa</text>
 </svg>

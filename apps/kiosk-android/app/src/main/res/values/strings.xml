@@ -5,5 +5,7 @@
     <string name="cfg_ten_mien">Tên miền của xã/phường</string>
     <string name="cfg_ten_mien_mo_ta">Ví dụ: chau-thanh.apvanhoaso.trithucsoft.vn</string>
     <string name="cfg_ma_pin">Mã PIN kỹ thuật viên</string>
+    <string name="cfg_goi_ho_tro">Ứng dụng hỗ trợ từ xa</string>
+    <string name="cfg_goi_ho_tro_mo_ta">Tên gói Android được phép chạy cùng chế độ một ứng dụng, cách nhau dấu phẩy. Mặc định AnyDesk.</string>
     <string name="cfg_ma_pin_mo_ta">4–8 chữ số, dùng để mở phần cài đặt trên màn hình.</string>
 </resources>

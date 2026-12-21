@@ -9,6 +9,7 @@ pluginManagement {
         // Kho Google chỉ cần khi dựng app Android.
         if (System.getenv("ANDROID_HOME") != null || System.getenv("ANDROID_SDK_ROOT") != null ||
             file("local.properties").exists()) google()
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") // bản sao Maven Central của Google, tránh lỗi 429
         mavenCentral()
         gradlePluginPortal()
     }
@@ -16,6 +17,7 @@ pluginManagement {
 dependencyResolutionManagement {
     repositories {
         if (coAndroidSdk) google()
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") // bản sao Maven Central của Google, tránh lỗi 429
         mavenCentral()
         maven("https://jitpack.io")
     }

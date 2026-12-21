@@ -44,6 +44,23 @@ Module `app` chỉ được thêm vào bản dựng khi máy có Android SDK (`A
    ```
    Thư mục này được dịch vụ `web` phục vụ tại `https://<tên miền xã>/ung-dung/`. Màn hình tự kiểm tra bản mới lúc 03:30 hằng ngày, hoặc ngay khi trang quản trị gửi lệnh "Cập nhật ứng dụng". Ứng dụng tải tệp, kiểm tra SHA-256 và cài. Máy là Device Owner thì cài không cần hỏi. Bản mới nhất luôn có thêm tên cố định `https://<tên miền xã>/ung-dung/ap-van-hoa-so.apk` để tải khi lắp đặt.
 
+## Hỗ trợ từ xa
+- Ứng dụng cho phép gói hỗ trợ từ xa chạy cùng chế độ một ứng dụng (Lock Task): mặc định AnyDesk
+  (`com.anydesk.anydeskandroid`), đổi bằng cấu hình được quản lý `goi_ho_tro` (tên gói, cách nhau dấu phẩy).
+- Kỹ thuật viên mở bằng nút **Mở hỗ trợ từ xa (AnyDesk)** trong màn hình Cài đặt (sau khi nhập PIN).
+- AnyDesk phải bật truy cập không cần người trực, không tối ưu hóa pin; bản miễn phí tự ngắt phiên và cần người tại chỗ
+  bấm chấp nhận nên không dùng cho hỗ trợ lâu dài (thử trên màn hình thật 21/12/2026).
+
+## Bản thử nghiệm do CI dựng (khóa ký cố định)
+- Mỗi lần đẩy mã, CI dựng bản gỡ lỗi và đăng lên GitHub Releases, thẻ `man-hinh-thu-nghiem`, tệp `ap-van-hoa-so-thu-nghiem.apk`.
+- Để mọi bản cùng chữ ký (màn hình cập nhật đè được, không phải gỡ cài), chủ kho thêm hai bí mật ở
+  **Settings › Secrets and variables › Actions**:
+  - `APVHS_KHOA_THU_NGHIEM`: nội dung tệp khóa `.jks` (PKCS12) mã hóa base64 một dòng (`base64 -w0 thu-nghiem.jks`).
+  - `APVHS_MAT_KHAU_THU_NGHIEM`: mật khẩu, dùng chung cho kho khóa và khóa; bí danh khóa phải là `thu-nghiem`.
+- Chưa có hai bí mật này thì CI vẫn dựng và lưu artifact (khóa gỡ lỗi ngẫu nhiên) nhưng KHÔNG đăng Release.
+- Màn hình đã cài bản ký khóa khác (ví dụ bản đầu tiên ngày 21/12/2026) phải gỡ ứng dụng, cài bản mới một lần,
+  rồi kích hoạt lại bằng mã mới (cổng nhà sản xuất › Màn hình các xã › Cấp lại mã).
+
 ## Cài lên màn hình (chế độ một ứng dụng)
 
 Chế độ Device Owner chỉ đặt được trên máy **vừa khôi phục cài đặt gốc và chưa đăng nhập tài khoản Google nào**.

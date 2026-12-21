@@ -29,6 +29,20 @@ export interface DongNhatKyNsx {
   id: number; thoi_diem: string; nguoi_ten: string; hanh_dong: string; don_vi_ma: string | null; don_vi_ten: string | null;
   truoc: Record<string, unknown> | null; sau: Record<string, unknown> | null;
 }
+export type VaiTroDonVi = 'quan_tri_xa' | 'duyet_noi_dung' | 'can_bo_ap' | 'chu_the_ocop' | 'ky_thuat';
+export const TEN_VAI_TRO_DV: Record<VaiTroDonVi, string> = {
+  quan_tri_xa: 'Quản trị xã', duyet_noi_dung: 'Duyệt nội dung', can_bo_ap: 'Cán bộ ấp', chu_the_ocop: 'Chủ thể OCOP', ky_thuat: 'Kỹ thuật',
+};
+export interface TaiKhoanDv {
+  id: string; ten_dang_nhap: string; ho_ten: string; email: string | null; bat: boolean;
+  vai_tro: VaiTroDonVi[]; ap_ma: string | null; viec_can_lam: string[]; ngay_tao: string | null;
+}
+export interface TaoTaiKhoanDv { ten_dang_nhap: string; ho_ten: string; email?: string; vai_tro: VaiTroDonVi[]; ap_ma?: string | null }
+export interface ManHinhNsx {
+  id: number; ten: string; don_vi_ma: string; don_vi_ten: string; ap_ma: string | null; ap_ten: string | null;
+  trang_thai: 'cho_kich_hoat' | 'hoat_dong' | 'mat_ket_noi' | 'vo_hieu'; han_kich_hoat: string | null; lan_bao_cuoi: string | null;
+  phien_ban: string | null; model: string | null; ngay_tao: string;
+}
 export type KieuMuc = 'noi_dung' | 'diem' | 'san_pham';
 export interface MucNoiDungNsx {
   kieu: KieuMuc; id: number; loai: string; tieu_de: string; tom_tat: string; trang_thai: string; ngay_sua: string;
@@ -74,6 +88,13 @@ export function taoApiNsx(layToken: LayToken, goc = '/api/v1/nsx') {
       return goi<{ tong: number; muc: MucNoiDungNsx[] }>('GET', `/noi-dung?${p}`);
     },
     chiTietMuc: (ma: string, kieu: KieuMuc, id: number) => goi<ChiTietMucNsx>('GET', `/don-vi/${ma}/${kieu}/${id}`),
+    taiKhoan: (ma: string) => goi<TaiKhoanDv[]>('GET', `/don-vi/${ma}/tai-khoan`),
+    taoTaiKhoan: (ma: string, b: TaoTaiKhoanDv) => goi<{ id: string; ten_dang_nhap: string; mat_khau_tam: string }>('POST', `/don-vi/${ma}/tai-khoan`, b),
+    datLaiMatKhau: (ma: string, id: string) => goi<{ mat_khau_tam: string }>('POST', `/don-vi/${ma}/tai-khoan/${id}/dat-lai-mat-khau`),
+    batTatTaiKhoan: (ma: string, id: string, bat: boolean) => goi<{ ok: true }>('POST', `/don-vi/${ma}/tai-khoan/${id}/trang-thai`, { bat }),
+    manHinh: (don_vi?: string) => goi<ManHinhNsx[]>('GET', `/man-hinh${don_vi ? `?don_vi=${don_vi}` : ''}`),
+    themManHinh: (ma: string, ten: string, ap_ma: string | null) => goi<{ id: number; ten: string; ma_kich_hoat: string }>('POST', `/don-vi/${ma}/man-hinh`, { ten, ap_ma }),
+    capLaiMa: (ma: string, id: number) => goi<{ id: number; ma_kich_hoat: string }>('POST', `/don-vi/${ma}/man-hinh/${id}/ma-kich-hoat`),
     nhatKy: (don_vi?: string) => goi<{ tong: number; muc: DongNhatKyNsx[] }>('GET', `/nhat-ky?so_luong=100${don_vi ? `&don_vi=${don_vi}` : ''}`),
   };
 }

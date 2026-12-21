@@ -204,7 +204,10 @@ function ManCho({ du, chao, tenAp, onCham }: { du: DuLieuMay; chao: boolean; ten
       <DauMh du={du} />
       {nd ? (
         <div className="mh-cho-trinh-chieu" key={nd.id}>
-          <Anh src={nd.anh_bia} alt="" className="mh-cho-anh" />
+          {nd.anh_bia ? <Anh src={nd.anh_bia} alt="" className="mh-cho-anh" /> : (
+            // Tin không có ảnh: nền họa tiết theo giao diện, không để khung xám trống.
+            <div className="mh-cho-anh mh-cho-anh-thay" aria-hidden="true"><BieuTuong ten="nha" co={280} /><span>{tenAp ?? du.don_vi.ten}</span></div>
+          )}
           <div className="mh-cho-chu">
             <span className="mh-nhan mh-nhan-cam">{TEN_LOAI[nd.loai]}</span>
             <strong>{nd.tieu_de}</strong>

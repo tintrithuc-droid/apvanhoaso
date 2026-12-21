@@ -2,9 +2,10 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import type { NguoiDungNsx, VaiTroNsx } from '../auth.js';
 import { COT_DON_VI } from '../don-vi.js';
-import { LoiCapPhat } from '../keycloak-cap-phat.js';
+import { LoiCapPhat, LoiKhongCoTaiKhoan, LoiTrungTaiKhoan, VAI_TRO_DON_VI, type VaiTroDonVi } from '../keycloak-cap-phat.js';
 import { LoiApi } from '../loi.js';
 import { giaoDich } from './duyet-chung.js';
+import { bam, taoMaKichHoat } from './may-tram.js';
 
 declare module 'fastify' {
   interface FastifyRequest { nhaSanXuat?: NguoiDungNsx }
@@ -241,6 +242,174 @@ export const tuyenNhaSanXuat: FastifyPluginAsync<TuyChonNsx> = async (app, tc) =
     });
     app.xoaBoNhoDonVi();
     return kq;
+  });
+
+  // ---------------- Tài khoản của xã, phường (tạo, đặt lại mật khẩu, khóa) ----------------
+  const pMa = { type: 'object', required: ['ma'], properties: { ma: maDonVi } } as const;
+  const pMaId = { type: 'object', required: ['ma', 'id'], properties: { ma: maDonVi, id: { type: 'string', pattern: '^[0-9a-f-]{36}$' } } } as const;
+  const layDonVi = async (req: FastifyRequest, ma: string) => {
+    const dv = (await req.db.query<{ id: number; ma: string; realm: string; ten: string }>(
+      'SELECT id, ma, realm, ten FROM don_vi WHERE ma = $1', [ma])).rows[0];
+    if (!dv) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy đơn vị');
+    return dv;
+  };
+  const doiLoiKc = (e: unknown): never => {
+    if (e instanceof LoiTrungTaiKhoan) throw new LoiApi(409, 'trung_tai_khoan', e.message);
+    if (e instanceof LoiKhongCoTaiKhoan) throw new LoiApi(404, 'khong_tim_thay', e.message);
+    if (e instanceof LoiCapPhat) throw new LoiApi(502, 'loi_cap_phat', e.message);
+    throw e;
+  };
+  const ghiRieng = (req: FastifyRequest, hanhDong: string, donViId: number, sau: unknown) =>
+    giaoDich(req.db, (c) => ghi(c, req, hanhDong, donViId, null, sau));
+
+  app.get<{ Params: { ma: string } }>('/don-vi/:ma/tai-khoan', {
+    schema: { ...bao, summary: 'Tài khoản của một đơn vị', params: pMa },
+  }, async (req) => {
+    const dv = await layDonVi(req, req.params.ma);
+    const ds = await app.capPhat.dsTaiKhoan(dv.realm).catch(doiLoiKc);
+    return ds.sort((a, b) => a.ho_ten.localeCompare(b.ho_ten, 'vi'));
+  });
+
+  app.post<{ Params: { ma: string }; Body: { ten_dang_nhap: string; ho_ten: string; email?: string; vai_tro: VaiTroDonVi[]; ap_ma?: string | null } }>('/don-vi/:ma/tai-khoan', {
+    schema: {
+      ...bao, summary: 'Tạo tài khoản cho đơn vị (trả mật khẩu tạm một lần)', params: pMa,
+      body: {
+        type: 'object', additionalProperties: false, required: ['ten_dang_nhap', 'ho_ten', 'vai_tro'],
+        properties: {
+          ten_dang_nhap: { type: 'string', pattern: '^[a-z0-9][a-z0-9._-]{2,59}$' },
+          ho_ten: { type: 'string', minLength: 2, maxLength: 120 },
+          email: { type: 'string', format: 'email', maxLength: 200 },
+          vai_tro: { type: 'array', minItems: 1, maxItems: 5, uniqueItems: true, items: { type: 'string', enum: [...VAI_TRO_DON_VI] } },
+          ap_ma: { type: ['string', 'null'], pattern: '^[a-z0-9-]{2,40}$' },
+        },
+      },
+    },
+  }, async (req, reply) => {
+    can(req, 'quan_ly_cao_nhat');
+    const b = req.body;
+    const dv = await layDonVi(req, req.params.ma);
+    const apMa = b.ap_ma || null;
+    if (b.vai_tro.includes('can_bo_ap') && !apMa) throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Cán bộ ấp phải được gắn với một ấp');
+    if (apMa && !(await req.db.query('SELECT 1 FROM ap WHERE don_vi_id = $1 AND ma = $2', [dv.id, apMa])).rowCount) {
+      throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Ấp không thuộc đơn vị này');
+    }
+    const kq = await app.capPhat.taoTaiKhoan(dv.realm, { tenDangNhap: b.ten_dang_nhap, hoTen: b.ho_ten.trim(), email: b.email, vaiTro: b.vai_tro, apMa })
+      .catch(doiLoiKc);
+    // Tài khoản đã tạo: lỗi ghi nhật ký không được làm mất mật khẩu tạm của người dùng.
+    await ghiRieng(req, 'tao_tai_khoan', dv.id, { ten_dang_nhap: b.ten_dang_nhap, ho_ten: b.ho_ten, vai_tro: b.vai_tro, ap_ma: apMa })
+      .catch((e) => req.log.error({ err: e }, 'Không ghi được nhật ký tạo tài khoản'));
+    return reply.status(201).send({ id: kq.id, ten_dang_nhap: b.ten_dang_nhap, mat_khau_tam: kq.matKhauTam });
+  });
+
+  app.post<{ Params: { ma: string; id: string } }>('/don-vi/:ma/tai-khoan/:id/dat-lai-mat-khau', {
+    schema: { ...bao, summary: 'Đặt lại mật khẩu tạm cho tài khoản của đơn vị', params: pMaId },
+  }, async (req) => {
+    can(req, 'quan_ly_cao_nhat');
+    const dv = await layDonVi(req, req.params.ma);
+    const kq = await app.capPhat.datLaiMatKhau(dv.realm, req.params.id).catch(doiLoiKc);
+    await ghiRieng(req, 'dat_lai_mat_khau', dv.id, { tai_khoan: req.params.id });
+    return { mat_khau_tam: kq.matKhauTam };
+  });
+
+  app.post<{ Params: { ma: string; id: string }; Body: { bat: boolean } }>('/don-vi/:ma/tai-khoan/:id/trang-thai', {
+    schema: {
+      ...bao, summary: 'Khóa hoặc mở lại tài khoản của đơn vị', params: pMaId,
+      body: { type: 'object', additionalProperties: false, required: ['bat'], properties: { bat: { type: 'boolean' } } },
+    },
+  }, async (req) => {
+    can(req, 'quan_ly_cao_nhat');
+    const dv = await layDonVi(req, req.params.ma);
+    await app.capPhat.batTatTaiKhoan(dv.realm, req.params.id, req.body.bat).catch(doiLoiKc);
+    await ghiRieng(req, req.body.bat ? 'mo_tai_khoan' : 'khoa_tai_khoan', dv.id, { tai_khoan: req.params.id });
+    return { ok: true };
+  });
+
+  // ---------------- Màn hình tại ấp của mọi xã, phường ----------------
+  app.get<{ Querystring: { don_vi?: string } }>('/man-hinh', {
+    schema: {
+      ...bao, summary: 'Màn hình của các đơn vị (tình trạng, lần báo gần nhất)',
+      querystring: { type: 'object', additionalProperties: false, properties: { don_vi: maDonVi } },
+    },
+  }, async (req) => (await req.db.query(
+    `SELECT m.id, m.ten, d.ma AS don_vi_ma, d.ten AS don_vi_ten, a.ma AS ap_ma, a.ten AS ap_ten,
+            CASE WHEN m.trang_thai = 'hoat_dong' AND (m.lan_bao_cuoi IS NULL OR m.lan_bao_cuoi < now() - interval '3 minutes')
+                 THEN 'mat_ket_noi' ELSE m.trang_thai END AS trang_thai,
+            m.han_kich_hoat, m.lan_bao_cuoi, m.thiet_bi->>'phien_ban_ung_dung' AS phien_ban, m.thiet_bi->>'model' AS model, m.ngay_tao
+       FROM man_hinh m JOIN don_vi d ON d.id = m.don_vi_id LEFT JOIN ap a ON a.don_vi_id = m.don_vi_id AND a.id = m.ap_id
+      WHERE $1::text IS NULL OR d.ma = $1
+      ORDER BY d.ten, a.thu_tu NULLS FIRST, m.ten`, [req.query.don_vi ?? null])).rows);
+
+  const quyenManHinh = (req: FastifyRequest) => {
+    if (!nsx(req).vaiTro.some((v) => v === 'quan_ly_cao_nhat' || v === 'ky_thuat_nsx')) {
+      throw new LoiApi(403, 'khong_du_quyen', 'Tài khoản không có quyền thực hiện thao tác này');
+    }
+  };
+
+  app.post<{ Params: { ma: string }; Body: { ten: string; ap_ma: string | null } }>('/don-vi/:ma/man-hinh', {
+    schema: {
+      ...bao, summary: 'Thêm màn hình cho một ấp của đơn vị và lấy mã kích hoạt', params: pMa,
+      body: {
+        type: 'object', additionalProperties: false, required: ['ten', 'ap_ma'],
+        properties: { ten: { type: 'string', minLength: 2, maxLength: 120 }, ap_ma: { type: ['string', 'null'], pattern: '^[a-z0-9-]{2,40}$' } },
+      },
+    },
+  }, async (req, reply) => {
+    quyenManHinh(req);
+    const ma = taoMaKichHoat();
+    const kq = await giaoDich(req.db, async (c) => {
+      const dv = (await c.query<{ id: number; han_muc: { so_man_hinh?: number } }>('SELECT id, han_muc FROM don_vi WHERE ma = $1', [req.params.ma])).rows[0];
+      if (!dv) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy đơn vị');
+      // Ghi trong phạm vi đơn vị đó (RLS chỉ cho ghi dòng của đơn vị đang đặt).
+      await c.query(`SELECT set_config('app.don_vi', $1, true)`, [String(dv.id)]);
+      // Khóa theo đơn vị để hai yêu cầu cùng lúc không vượt hạn mức.
+      await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`man_hinh:${dv.id}`]);
+      let apId: number | null = null;
+      if (req.body.ap_ma) {
+        apId = (await c.query<{ id: number }>('SELECT id FROM ap WHERE don_vi_id = $1 AND ma = $2', [dv.id, req.body.ap_ma])).rows[0]?.id ?? null;
+        if (apId == null) throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Ấp không thuộc đơn vị này');
+      }
+      const n = Number((await c.query(`SELECT count(*) FROM man_hinh WHERE don_vi_id = $1 AND trang_thai <> 'vo_hieu'`, [dv.id])).rows[0].count);
+      const toiDa = Number(dv.han_muc?.so_man_hinh ?? 20);
+      if (n >= toiDa) throw new LoiApi(409, 'vuot_han_muc', `Đơn vị đã dùng hết hạn mức ${toiDa} màn hình; nâng hạn mức trong cấu hình đơn vị.`);
+      const r = (await c.query(
+        `INSERT INTO man_hinh (ten, ap_id, ma_kich_hoat_bam, han_kich_hoat) VALUES ($1, $2, $3, now() + interval '7 days')
+         RETURNING id, ten, han_kich_hoat`, [req.body.ten.trim(), apId, bam(ma)])).rows[0];
+      await c.query(`SELECT set_config('app.don_vi', '', true)`);
+      await ghi(c, req, 'them_man_hinh', dv.id, null, { id: r.id, ten: r.ten, ap_ma: req.body.ap_ma });
+      return r;
+    });
+    return reply.status(201).send({ ...kq, ma_kich_hoat: ma });
+  });
+
+  app.post<{ Params: { ma: string; id: number } }>('/don-vi/:ma/man-hinh/:id/ma-kich-hoat', {
+    schema: {
+      ...bao, summary: 'Cấp lại mã kích hoạt cho màn hình (khóa thiết bị cũ hết hiệu lực)',
+      params: { type: 'object', required: ['ma', 'id'], properties: { ma: maDonVi, id: { type: 'integer', minimum: 1 } } },
+    },
+  }, async (req) => {
+    quyenManHinh(req);
+    const ma = taoMaKichHoat();
+    return giaoDich(req.db, async (c) => {
+      const dv = (await c.query<{ id: number; han_muc: { so_man_hinh?: number } }>('SELECT id, han_muc FROM don_vi WHERE ma = $1', [req.params.ma])).rows[0];
+      if (!dv) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy đơn vị');
+      await c.query(`SELECT set_config('app.don_vi', $1, true)`, [String(dv.id)]);
+      await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`man_hinh:${dv.id}`]);
+      const cu = (await c.query<{ trang_thai: string }>('SELECT trang_thai FROM man_hinh WHERE id = $1 AND don_vi_id = $2', [req.params.id, dv.id])).rows[0];
+      if (!cu) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy màn hình');
+      if (cu.trang_thai === 'vo_hieu') {
+        // Dùng lại màn hình đã vô hiệu: tính lại vào hạn mức.
+        const n = Number((await c.query(`SELECT count(*) FROM man_hinh WHERE don_vi_id = $1 AND trang_thai <> 'vo_hieu'`, [dv.id])).rows[0].count);
+        const toiDa = Number(dv.han_muc?.so_man_hinh ?? 20);
+        if (n >= toiDa) throw new LoiApi(409, 'vuot_han_muc', `Đơn vị đã dùng hết hạn mức ${toiDa} màn hình; nâng hạn mức trong cấu hình đơn vị.`);
+      }
+      const r = (await c.query(
+        `UPDATE man_hinh SET ma_kich_hoat_bam = $2, han_kich_hoat = now() + interval '7 days', khoa_bam = NULL, trang_thai = 'cho_kich_hoat'
+          WHERE id = $1 AND don_vi_id = $3 RETURNING id, han_kich_hoat`, [req.params.id, bam(ma), dv.id])).rows[0];
+      if (!r) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy màn hình');
+      await c.query(`SELECT set_config('app.don_vi', '', true)`);
+      await ghi(c, req, 'cap_lai_ma_man_hinh', dv.id, null, { id: r.id });
+      return { ...r, ma_kich_hoat: ma };
+    });
   });
 
   app.get<{ Querystring: { don_vi?: string; trang: number; so_luong: number } }>('/nhat-ky', {

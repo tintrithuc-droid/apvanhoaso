@@ -68,6 +68,11 @@ html:has(.mh-goc) { font-size: calc(100vw / 1080 * 16); overflow: hidden; }
 .mh-cho { position: absolute; inset: 0; border: 0; padding: 3rem 3.5rem; background: var(--nen); display: flex; flex-direction: column; gap: 2rem; text-align: left; }
 .mh-cho-trinh-chieu { position: relative; flex: 1; border-radius: 2.5rem; overflow: hidden; background: var(--o1-nen); animation: hien-dan 1s ease-out; }
 .mh-cho-anh { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: troi 10s ease-out both; }
+.mh-cho-anh-thay { display: grid; place-content: start center; justify-items: center; gap: 1.5rem; padding-top: 12%; color: var(--chu-tren-nhan);
+  background: radial-gradient(circle at 20% 15%, color-mix(in srgb, #fff 22%, transparent) 0 18%, transparent 19%),
+    radial-gradient(circle at 85% 40%, color-mix(in srgb, #fff 14%, transparent) 0 24%, transparent 25%),
+    linear-gradient(160deg, var(--nhan), color-mix(in srgb, var(--nhan) 55%, #0B3F48)); }
+.mh-cho-anh-thay span { font-size: 3.5rem; font-weight: 800; text-align: center; padding: 0 2rem; opacity: .95; }
 .mh-cho-chu { position: absolute; left: 2rem; right: 2rem; bottom: 2rem; background: var(--be-mat); color: var(--chu); border-radius: 2rem; padding: 2.25rem; display: grid; gap: 1rem; }
 .mh-cho-chu .mh-nhan { justify-self: start; }
 .mh-cho-chu strong { font-size: 3rem; font-weight: 800; line-height: 1.2; }

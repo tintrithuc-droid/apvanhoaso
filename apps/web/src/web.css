@@ -196,3 +196,9 @@ button { font: inherit; color: inherit; }
   .luoi-sp { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .anh-lon-khung { height: 420px; }
 }
+
+/* Màn hình lớn (máy tính bảng, màn hình cảm ứng đặt dọc): dùng gần hết bề ngang, chữ lớn hơn một chút. */
+@media (min-width: 900px) {
+  .dt-khung, .dt-dieu-huong, .thanh-hanh-dong { max-width: min(1040px, 96vw); }
+  .dt-khung { font-size: 1.125rem; }
+}
