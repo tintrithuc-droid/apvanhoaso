@@ -74,6 +74,9 @@ async function goiDongBo(req: FastifyRequest, mh: ManHinh, tu: string) {
        to_char(gio_ket_thuc, 'HH24:MI') AS gio_ket_thuc, ngay_trong_tuan, noi_dung_ids, che_do, uu_tien
      FROM lich_phat WHERE bat AND (ap_id IS NULL OR ap_id = $1) AND (den_ngay IS NULL OR den_ngay >= current_date)
      ORDER BY uu_tien DESC, id`, [mh.ap_id])).rows;
+  const ndCongKhai = new Set(noiDung.map((n) => Number(n.id)));
+  // Giả lập: lịch phát chỉ giữ id bài đang công khai (không lộ id bài hẹn giờ).
+  const lichPhatTra = mh.id > 0 ? lichPhat : lichPhat.map((l) => ({ ...l, noi_dung_ids: (l.noi_dung_ids as number[]).filter((x) => ndCongKhai.has(Number(x))) }));
   const ids = async (sql: string, ts: unknown[] = []) => (await req.db.query<{ id: string }>(sql, ts)).rows.map((r) => Number(r.id));
   const conLai = {
     noi_dung: await ids(`SELECT n.id FROM noi_dung n WHERE ${phamViNd}`, [mh.ap_id]),
@@ -89,7 +92,7 @@ async function goiDongBo(req: FastifyRequest, mh: ManHinh, tu: string) {
     man_hinh: { id: mh.id, ten: mh.ten, ap_id: mh.ap_id },
     cau_hinh: hopNhatCauHinh(mh.cau_hinh),
     giao_dien: (mh.cau_hinh as { giao_dien?: string }).giao_dien ?? apCuaMay?.giao_dien ?? dv.giao_dien,
-    ap, noi_dung: noiDung, trang_sach: trangSach, diem, san_pham: sanPham, tuyen, lich_phat: lichPhat, con_lai: conLai,
+    ap, noi_dung: noiDung, trang_sach: trangSach, diem, san_pham: sanPham, tuyen, lich_phat: lichPhatTra, con_lai: conLai,
   };
 }
 

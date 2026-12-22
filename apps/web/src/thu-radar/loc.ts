@@ -71,13 +71,13 @@ export const KICH_BAN: KichBan[] = [
   {
     ma: 'di-ngang-xa', ten: 'Người đi ngang ở xa',
     moTa: 'Một người đi ngang cách màn hình 3 m trong 6 giây.',
-    mongDoi: 'Ngoài khoảng cách kích hoạt nên màn hình không phản ứng, không tính lượt.',
+    mongDoi: 'Với khoảng cách kích hoạt mặc định 1,5 m: ngoài vùng nên màn hình không phản ứng, không tính lượt.',
     buoc: [{ tu: 0, den: 1, dau: null }, { tu: 1, den: 7, dau: 3.2, cuoi: 2.8 }, { tu: 7, den: 9, dau: null }],
   },
   {
     ma: 'luot-qua', ten: 'Lướt qua sát màn hình',
     moTa: 'Một người đi vụt qua ở 0,8 m trong chưa đến nửa giây.',
-    mongDoi: 'Với độ nhạy 5 trở xuống, bộ lọc bỏ qua (chưa đủ số lần đọc liên tiếp); độ nhạy 6 trở lên thì tính là có người.',
+    mongDoi: 'Với độ nhạy 5 trở xuống, bộ lọc bỏ qua (chưa đủ số lần đọc liên tiếp); độ nhạy 7 trở lên thì tính là có người.',
     buoc: [{ tu: 0, den: 1, dau: null }, { tu: 1, den: 1.4, dau: 0.8 }, { tu: 1.4, den: 4, dau: null }],
   },
   {

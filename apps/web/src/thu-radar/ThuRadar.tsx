@@ -70,10 +70,15 @@ export function TrangThuRadar() {
       setTenXa(j.don_vi.ten);
       setCoPhanHe(j.don_vi.phan_he?.nhan_biet_nguoi_den !== false);
       setApId((x) => x ?? j.man_hinh.ap_id);
+      // Thông số mặc định của xã, trừ khi trang quản trị mở kèm thông số của màn hình đang sửa (?kc=&dn=&giu=&cho=).
       const nb = j.cau_hinh.nhan_biet;
-      setCh((c) => ({ ...c, khoang_cach_m: nb.khoang_cach_m, do_nhay: nb.do_nhay, giu_giay: nb.giu_giay, cho_sau_giay: j.cau_hinh.cho_sau_giay, doc_tu_dong: j.cau_hinh.doc_tu_dong }));
+      const lay = (k: string, md: number, a: number, b: number) => { const v = Number(thamSo.get(k)); return thamSo.has(k) && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : md; };
+      setCh((c) => ({
+        ...c, khoang_cach_m: lay('kc', nb.khoang_cach_m, 0.3, 6), do_nhay: Math.round(lay('dn', nb.do_nhay, 1, 9)), giu_giay: Math.round(lay('giu', nb.giu_giay, 5, 600)),
+        cho_sau_giay: Math.round(lay('cho', j.cau_hinh.cho_sau_giay, 15, 1800)), doc_tu_dong: thamSo.has('doc') ? thamSo.get('doc') === '1' : j.cau_hinh.doc_tu_dong,
+      }));
     }).catch((e: Error) => setLoiTai(e.message));
-  }, []);
+  }, [thamSo]);
 
   // Bộ lọc giống ứng dụng màn hình; khi đổi trạng thái thì báo vào màn hình giả lập như ứng dụng Android.
   const loc = useRef(new BoLocCoNguoi());
@@ -88,8 +93,8 @@ export function TrangThuRadar() {
   // Vòng đọc radar giả lập: 10 lần mỗi giây.
   const trongVungTruoc = useRef(false);
   useEffect(() => {
-    const l = loc.current;
     const t = setInterval(() => {
+      const l = loc.current; // đọc mỗi lần: "Làm lại từ đầu" thay bộ lọc mới
       const bay = Date.now();
       let kc = nguoiRef.current;
       if (kichBan) {
@@ -176,6 +181,7 @@ export function TrangThuRadar() {
     setKichBan(null); setNguoi(null); setDem({}); setNhatKy([]);
     loc.current = new BoLocCoNguoi(ch.khoang_cach_m, ch.giu_giay, ch.do_nhay); setCoNguoi(false);
     trongVungTruoc.current = false;
+    setDenBat(true); setChe('cho'); setChao(false); cheRef.current = 'cho'; chaoRef.current = false;
     khung.current?.contentWindow?.location.reload();
   };
   const doi = <K extends keyof CauHinhThu>(k: K, v: CauHinhThu[K]) => setCh((c) => ({ ...c, [k]: v }));

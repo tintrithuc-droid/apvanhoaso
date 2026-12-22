@@ -194,7 +194,7 @@ function ChiTietManHinh(p: { mh: ManHinh; dsAp: Ap[]; onDong: () => void; onDoi:
             </div>
             {nb.nguon === 'radar' && (
               <p className="goi-y">Muốn xem trước màn hình phản ứng thế nào khi có người đến (lời chào, bật tắt, đếm lượt) với các thông số này?{' '}
-                <a href={`/thu-radar${apId ? `?ap_id=${apId}` : ''}`} target="_blank" rel="noopener">Mở môi trường thử radar</a> (giả lập, không cần radar thật).</p>
+                <a href={`/thu-radar?${new URLSearchParams({ ...(apId ? { ap_id: apId } : {}), kc: String(nb.khoang_cach_m), dn: String(nb.do_nhay), giu: String(nb.giu_giay), cho: String(ch.cho_sau_giay), doc: ch.doc_tu_dong ? '1' : '0' })}`} target="_blank" rel="noopener">Mở môi trường thử radar</a> (giả lập, không cần radar thật).</p>
             )}
             {nb.nguon === 'camera' && <p className="goi-y">Camera chỉ xử lý trên máy để biết có người đứng trước màn hình, không lưu và không gửi hình ảnh.</p>}
             {nb.nguon !== 'tat' && (
