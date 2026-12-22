@@ -75,7 +75,7 @@ export const noiDungDauVao = {
 export const idParams = {
   type: 'object',
   required: ['id'],
-  properties: { id: { type: 'integer', minimum: 1 } },
+  properties: { id: { type: 'integer', minimum: 1, maximum: 9007199254740991 } },
 } as const;
 
 export const lyDoDauVao = {

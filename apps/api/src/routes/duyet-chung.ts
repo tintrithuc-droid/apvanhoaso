@@ -63,11 +63,16 @@ export interface TaiNguyen {
 /** Ô một dòng: bỏ khoảng trắng hai đầu. Ô nhiều dòng (thân bài, mô tả) giữ nguyên để không mất định dạng. */
 const MOT_DONG = ['tieu_de', 'ten', 'chu_the', 'tom_tat', 'nguon', 'lien_he', 'dia_chi', 'gio_mo_cua', 'mua_vu', 'gia_tham_khao'];
 const TOI_THIEU: Record<string, number> = { tieu_de: 3, ten: 3, chu_the: 2 };
+/** Ký tự định dạng vô hình (zero-width, dấu hướng chữ…) và khoảng trắng ở hai đầu ô một dòng. */
+const DAU_CUOI_VO_HINH = /^[\s\p{Cf}]+|[\s\p{Cf}]+$/gu;
 function chuanHoa(b: Record<string, unknown>) {
-  for (const k of MOT_DONG) { const v = b[k]; if (typeof v === 'string') b[k] = v.trim(); }
+  // Ký tự NUL không lưu được vào CSDL và không có nghĩa trong văn bản: bỏ ở mọi ô chữ.
+  for (const [k, v] of Object.entries(b)) if (typeof v === 'string' && v.includes('\u0000')) b[k] = v.replaceAll('\u0000', '');
+  for (const k of MOT_DONG) { const v = b[k]; if (typeof v === 'string') b[k] = v.replace(DAU_CUOI_VO_HINH, ''); }
   for (const [k, n] of Object.entries(TOI_THIEU)) {
     const v = b[k];
-    if (typeof v === 'string' && v.length < n) throw new LoiApi(400, 'du_lieu_khong_hop_le', `Tên hoặc tiêu đề cần tối thiểu ${n} ký tự, không tính khoảng trắng`);
+    // Đếm ký tự nhìn thấy được: tiêu đề toàn ký tự vô hình không được nhận.
+    if (typeof v === 'string' && v.replace(/[\s\p{Cf}]/gu, '').length < n) throw new LoiApi(400, 'du_lieu_khong_hop_le', `Tên hoặc tiêu đề cần tối thiểu ${n} ký tự, không tính khoảng trắng`);
   }
 }
 
@@ -235,6 +240,14 @@ export function dangKyTaiNguyen(app: FastifyInstance, t: TaiNguyen) {
         }
         if (cd.hanhDong === 'duyet' && (cu.nguoi_gui === nd.id || cu.nguoi_sua_cuoi === nd.id)) {
           throw new LoiApi(409, 'tu_duyet', 'Người tạo hoặc người sửa sau cùng không tự duyệt dữ liệu này');
+        }
+        // Bốn mắt: người đã tạo hoặc sửa nội dung kể từ lần duyệt trước (kể cả khi người khác sửa thêm sau đó) cũng không tự duyệt.
+        if (cd.hanhDong === 'duyet') {
+          const daSua = await c.query(
+            `SELECT 1 FROM nhat_ky k WHERE k.doi_tuong = $1 AND k.nguoi = $2 AND k.hanh_dong IN ('tao', 'sua', 'sua_trang')
+               AND k.id > COALESCE((SELECT max(d.id) FROM nhat_ky d WHERE d.doi_tuong = $1 AND d.hanh_dong = 'duyet'), 0)
+             LIMIT 1`, [doiTuong(cu.id), nd.id]);
+          if (daSua.rowCount) throw new LoiApi(409, 'tu_duyet', 'Anh/chị đã soạn hoặc sửa dữ liệu này nên không tự duyệt; nhờ người duyệt khác');
         }
         const truoc = await docMot(c, cu.id);
         if (cd.den === 'da_duyet') {

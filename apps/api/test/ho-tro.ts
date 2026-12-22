@@ -87,7 +87,14 @@ export async function dungMoiTruong() {
       .setIssuedAt().setExpirationTime(tc.het ?? '5m')
       .sign(tc.khoaLa ? khac.privateKey : privateKey);
   }
+  /** Token tùy biến trường (azp…) hoặc không có hạn, để thử các ca xác thực đặc biệt. */
+  async function tokenTuy(them: Record<string, unknown>, tc: { khongHan?: boolean } = {}) {
+    let j = new SignJWT({ realm_access: { roles: ['quan_tri_xa'] }, name: 'Người tùy biến', ...them })
+      .setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setSubject('tuy-bien').setIssuer(ISSUER).setAudience(AUD).setIssuedAt();
+    if (!tc.khongHan) j = j.setExpirationTime('5m');
+    return j.sign(privateKey);
+  }
   /** Kết nối trong phạm vi Châu Thành (dùng để nạp dữ liệu mẫu qua RLS). */
   const db = csdlDonVi(poolUngDung, idDonVi['chau-thanh']);
-  return { app, pool, poolUngDung, db, idDonVi, capPhat, token };
+  return { app, pool, poolUngDung, db, idDonVi, capPhat, token, tokenTuy };
 }

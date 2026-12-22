@@ -21,7 +21,8 @@ https:// {
 	handle /api/* {
 		reverse_proxy 127.0.0.1:3101
 	}
-	handle /quan-tri* {
+	redir /quan-tri /quan-tri/ 308
+	handle /quan-tri/* {
 		reverse_proxy 127.0.0.1:3102
 	}
 	# Mã QR dán tại điểm, sản phẩm, nhà văn hóa: /d/<mã> chuyển cho API (đếm lượt quét rồi chuyển trang).

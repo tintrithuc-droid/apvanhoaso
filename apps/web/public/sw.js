@@ -7,7 +7,8 @@
  * - Ô bản đồ nền (/o-ban-do/, qua máy chủ của hệ thống): lưu trước, tối đa 3000 ô để xem được khi mất mạng.
  * - Không lưu: trang quản trị, API quản trị, API máy trạm.
  */
-const PHIEN_BAN = 'apvhs-v2';
+// Đổi phiên bản kho khi cách lưu thay đổi: kho cũ (có thể đã lưu nhầm trang HTML thay tệp mã) bị xóa khi kích hoạt.
+const PHIEN_BAN = 'apvhs-v3';
 const KHO_TRANG = `${PHIEN_BAN}-trang`;
 const KHO_TAI_NGUYEN = `${PHIEN_BAN}-tai-nguyen`;
 const KHO_ANH = `${PHIEN_BAN}-anh`;
@@ -50,12 +51,18 @@ async function mangTruoc(req, tenKho, duPhong) {
   }
 }
 
+function laTrangHtml(r) {
+  return (r.headers.get('content-type') || '').includes('text/html');
+}
+
 async function khoTruoc(req, tenKho, toiDa) {
   const c = await caches.open(tenKho);
   const cu = await c.match(req);
-  if (cu) return cu;
+  if (cu && !laTrangHtml(cu)) return cu;
   const r = await fetch(req);
-  if (r.ok) { await c.put(req, r.clone()); if (toiDa) gioiHan(tenKho, toiDa); }
+  // Chỉ lưu đúng loại tệp: trang HTML trả nhầm cho tệp mã/ảnh/ô bản đồ (tệp cũ đã bị thay khi cài bản mới) không được giữ lại.
+  if (r.ok && !laTrangHtml(r)) { await c.put(req, r.clone()); if (toiDa) gioiHan(tenKho, toiDa); }
+  else if (cu) await c.delete(req);
   return r;
 }
 

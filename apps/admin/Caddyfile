@@ -12,6 +12,14 @@
 	}
 	@assets path /quan-tri/assets/*
 	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@trang not path /quan-tri/assets/*
+	header @trang Cache-Control "no-cache"
+	# Gõ thiếu "/" cuối vẫn vào được trang quản trị.
+	redir /quan-tri /quan-tri/ 308
+	# Tệp đóng gói không tồn tại (bản cũ đã thay): trả 404 thật, không trả index.html kèm bộ nhớ đệm 1 năm.
+	handle /quan-tri/assets/* {
+		file_server
+	}
 	handle /quan-tri/* {
 		try_files {path} /quan-tri/index.html
 		file_server

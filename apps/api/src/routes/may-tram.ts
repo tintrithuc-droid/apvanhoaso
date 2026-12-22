@@ -9,8 +9,9 @@ const CHU_MA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const bam = (s: string) => createHash('sha256').update(s).digest('hex');
 /** Mã kích hoạt 8 ký tự dạng XXXX-XXXX (khoảng 8,5·10^11 khả năng), dùng một lần, có hạn. */
 export function taoMaKichHoat(): string {
-  const b = randomBytes(8);
-  const s = Array.from(b, (x) => CHU_MA[x % CHU_MA.length]).join('');
+  // Lấy mẫu loại bỏ (bỏ byte ≥ 248 = 8·31) để mọi ký tự có xác suất như nhau.
+  let s = '';
+  while (s.length < 8) for (const x of randomBytes(16)) if (x < 248 && s.length < 8) s += CHU_MA[x % CHU_MA.length];
   return `${s.slice(0, 4)}-${s.slice(4)}`;
 }
 export const chuanHoaMa = (ma: string) => ma.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^(.{4})(.{4})$/, '$1-$2');
@@ -96,6 +97,11 @@ async function goiDongBo(req: FastifyRequest, mh: ManHinh, tu: string) {
   };
 }
 
+const GIO = 60 * 60_000;
+/** Số lần nhập sai mã kích hoạt tối đa mỗi giờ của một đơn vị (mọi IP); vượt thì tạm khóa kích hoạt của đơn vị 1 giờ. */
+const SAI_TOI_DA_MOI_GIO = 30;
+const saiKichHoat = new Map<string, { tu: number; lan: number }>();
+
 export const tuyenMayTram: FastifyPluginAsync = async (app) => {
   const tag = { tags: ['Màn hình tại ấp'] };
 
@@ -119,12 +125,23 @@ export const tuyenMayTram: FastifyPluginAsync = async (app) => {
       },
     },
   }, async (req) => {
+    const dvKh = donViCua(req);
+    const sai = saiKichHoat.get(dvKh.ma);
+    if (sai && sai.tu > Date.now() - GIO && sai.lan >= SAI_TOI_DA_MOI_GIO) {
+      throw new LoiApi(429, 'tam_khoa_kich_hoat', 'Kích hoạt của đơn vị tạm khóa do nhập sai quá nhiều lần. Thử lại sau 1 giờ.');
+    }
     const ma = chuanHoaMa(req.body.ma_kich_hoat);
     const khoa = randomBytes(32).toString('base64url');
     const kq = await giaoDich(req.db, async (c) => {
       const mh = (await c.query<ManHinh>(
         `SELECT id, ap_id, ten, cau_hinh FROM man_hinh
          WHERE ma_kich_hoat_bam = $1 AND han_kich_hoat > now() AND trang_thai <> 'vo_hieu' FOR UPDATE`, [bam(ma)])).rows[0];
+      if (!mh) {
+        // Đếm lần sai theo đơn vị (mọi địa chỉ IP cộng lại): chặn dò mã bằng nhiều máy.
+        const cu = saiKichHoat.get(dvKh.ma);
+        saiKichHoat.set(dvKh.ma, cu && cu.tu > Date.now() - GIO ? { tu: cu.tu, lan: cu.lan + 1 } : { tu: Date.now(), lan: 1 });
+        req.log.warn({ don_vi: dvKh.ma }, 'Kích hoạt màn hình sai mã');
+      }
       if (!mh) throw new LoiApi(400, 'ma_khong_hop_le', 'Mã kích hoạt không đúng hoặc đã hết hạn. Đề nghị quản trị cấp mã mới.');
       await c.query(
         `UPDATE man_hinh SET khoa_bam = $2, ma_kich_hoat_bam = NULL, han_kich_hoat = NULL, trang_thai = 'hoat_dong',

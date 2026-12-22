@@ -5,7 +5,7 @@ import { donViCua } from '../don-vi.js';
 import { LoiApi } from '../loi.js';
 import { CAU_HINH_MAC_DINH, bam, hopNhatCauHinh, taoMaKichHoat } from './may-tram.js';
 import { ghiNhatKy, giaoDich, laNguoiDuyet, nguoi } from './duyet-chung.js';
-import { idParams } from './schema.js';
+import { ANH, idParams } from './schema.js';
 
 /**
  * Vận hành trong trang quản trị xã: màn hình tại ấp, lệnh từ xa, lịch phát, giao diện, thống kê,
@@ -490,7 +490,7 @@ export const tuyenVanHanh: FastifyPluginAsync = async (app) => {
               mo_ta: { type: 'string', maxLength: 20000 }, dia_chi: { type: 'string', maxLength: 300 }, gio_mo_cua: { type: 'string', maxLength: 200 },
               mua_vu: { type: 'string', maxLength: 200 }, gia_tham_khao: { type: 'string', maxLength: 100 },
               lien_he: { type: 'string', maxLength: 300 }, cong_khai_lien_he: { type: 'boolean' },
-              anh_bia: { type: ['string', 'null'], maxLength: 500 },
+              anh_bia: { type: ['string', 'null'], maxLength: 300, pattern: ANH },
             },
           },
         },
