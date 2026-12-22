@@ -29,6 +29,13 @@ async function chay() {
     goc.render(<StrictMode><ManHinhTaiAp /></StrictMode>);
     return;
   }
+  if (window.location.pathname.replace(/\/+$/, '') === '/thu-radar') {
+    await import('./thu-radar/thu-radar.css');
+    const { TrangThuRadar } = await import('./thu-radar/ThuRadar');
+    document.title = 'Môi trường thử radar';
+    goc.render(<StrictMode><TrangThuRadar /></StrictMode>);
+    return;
+  }
   const ch = await api.cauHinh();
   if (ch.che_do !== 'don_vi') throw new Error('Địa chỉ này dành cho trang quản trị nhà sản xuất.');
   datTenGoi(ch.don_vi);

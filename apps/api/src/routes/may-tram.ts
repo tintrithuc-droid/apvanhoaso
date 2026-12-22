@@ -45,6 +45,54 @@ const COT_ND = `n.id, n.loai, n.tieu_de, n.tom_tat, n.than_bai, n.ap_id, n.lich_
   n.nguon, n.ngay_duyet, n.ngay_sua`;
 const LIEN_HE = `CASE WHEN x.cong_khai_lien_he THEN x.lien_he ELSE NULL END AS lien_he`;
 
+/** Gói đồng bộ cho một màn hình (id 0 = màn hình giả lập của môi trường thử radar: không ghi gì vào CSDL). */
+async function goiDongBo(req: FastifyRequest, mh: ManHinh, tu: string) {
+  const dv = donViCua(req);
+  // Lùi mốc 2 phút để không lỡ bản ghi của giao dịch chốt muộn; máy ghi đè theo id nên nhận lặp không sao.
+  const moc = (await req.db.query<{ moc: string }>(`SELECT (now() - interval '2 minutes') AS moc`)).rows[0]!.moc;
+  const ap = (await req.db.query(
+    `SELECT id, ma, ten, thu_tu, gioi_thieu, so_ho, so_dan, dia_chi_nvh, vi_do::float8 AS vi_do, kinh_do::float8 AS kinh_do,
+       anh_bia, giao_dien FROM ap ORDER BY thu_tu, ten`)).rows;
+  // Giả lập (công khai) chỉ lấy bài đang trong thời gian đăng, như trang điện thoại; màn hình thật nhận cả bài hẹn giờ để tự hiện đúng lúc.
+  const phamViNd = `n.trang_thai = 'da_duyet' AND (n.ap_id IS NULL OR n.ap_id = $1)`
+    + (mh.id > 0 ? '' : ` AND (n.lich_dang IS NULL OR n.lich_dang <= now()) AND (n.lich_go IS NULL OR n.lich_go > now())`);
+  const noiDung = (await req.db.query(`SELECT ${COT_ND} FROM noi_dung n WHERE ${phamViNd} AND n.ngay_sua > $2`, [mh.ap_id, tu])).rows;
+  const sachIds = noiDung.filter((n) => n.loai === 'sach').map((n) => n.id);
+  const trangSach = sachIds.length
+    ? (await req.db.query('SELECT noi_dung_id, so_trang, tieu_de, noi_dung, anh, chu_thich FROM sach_trang WHERE noi_dung_id = ANY($1) ORDER BY noi_dung_id, so_trang', [sachIds])).rows
+    : [];
+  const diem = (await req.db.query(
+    `SELECT x.id, x.loai, x.ten, x.mo_ta, x.ap_id, x.dia_chi, x.vi_do::float8 AS vi_do, x.kinh_do::float8 AS kinh_do, x.gio_mo_cua,
+       x.anh_bia, x.ngay_sua, ${LIEN_HE} FROM diem x WHERE x.trang_thai = 'da_duyet' AND x.ngay_sua > $1`, [tu])).rows;
+  const sanPham = (await req.db.query(
+    `SELECT x.id, x.ten, x.chu_the, x.ap_id, x.diem_id, x.hang_sao, x.nam_cong_nhan, x.mua_vu, x.mo_ta, x.gia_tham_khao, x.anh_bia,
+       x.ngay_sua, ${LIEN_HE} FROM san_pham x WHERE x.trang_thai = 'da_duyet' AND x.ngay_sua > $1`, [tu])).rows;
+  const tuyen = (await req.db.query(
+    `SELECT id, ten, mo_ta, ap_id, ds_diem, thoi_luong, thu_tu, ngay_sua FROM tuyen WHERE cong_khai AND ngay_sua > $1`, [tu])).rows;
+  const lichPhat = (await req.db.query(
+    `SELECT id, ten, tu_ngay::text AS tu_ngay, den_ngay::text AS den_ngay, to_char(gio_bat_dau, 'HH24:MI') AS gio_bat_dau,
+       to_char(gio_ket_thuc, 'HH24:MI') AS gio_ket_thuc, ngay_trong_tuan, noi_dung_ids, che_do, uu_tien
+     FROM lich_phat WHERE bat AND (ap_id IS NULL OR ap_id = $1) AND (den_ngay IS NULL OR den_ngay >= current_date)
+     ORDER BY uu_tien DESC, id`, [mh.ap_id])).rows;
+  const ids = async (sql: string, ts: unknown[] = []) => (await req.db.query<{ id: string }>(sql, ts)).rows.map((r) => Number(r.id));
+  const conLai = {
+    noi_dung: await ids(`SELECT n.id FROM noi_dung n WHERE ${phamViNd}`, [mh.ap_id]),
+    diem: await ids(`SELECT id FROM diem WHERE trang_thai = 'da_duyet'`),
+    san_pham: await ids(`SELECT id FROM san_pham WHERE trang_thai = 'da_duyet'`),
+    tuyen: await ids('SELECT id FROM tuyen WHERE cong_khai'),
+  };
+  if (mh.id > 0) await req.db.query('UPDATE man_hinh SET lan_dong_bo_cuoi = now() WHERE id = $1', [mh.id]);
+  const apCuaMay = ap.find((a) => a.id === mh.ap_id);
+  return {
+    moc,
+    don_vi: { ma: dv.ma, ten: dv.ten, loai: dv.loai, ten_goi_co_so: dv.ten_goi_co_so, logo: dv.logo, phan_he: dv.phan_he },
+    man_hinh: { id: mh.id, ten: mh.ten, ap_id: mh.ap_id },
+    cau_hinh: hopNhatCauHinh(mh.cau_hinh),
+    giao_dien: (mh.cau_hinh as { giao_dien?: string }).giao_dien ?? apCuaMay?.giao_dien ?? dv.giao_dien,
+    ap, noi_dung: noiDung, trang_sach: trangSach, diem, san_pham: sanPham, tuyen, lich_phat: lichPhat, con_lai: conLai,
+  };
+}
+
 export const tuyenMayTram: FastifyPluginAsync = async (app) => {
   const tag = { tags: ['Màn hình tại ấp'] };
 
@@ -110,50 +158,19 @@ export const tuyenMayTram: FastifyPluginAsync = async (app) => {
       querystring: { type: 'object', additionalProperties: false, properties: { tu: { type: 'string', format: 'date-time' } } },
     },
   }, async (req) => {
-    const mh = mayCua(req);
-    const dv = donViCua(req);
-    const tu = req.query.tu ?? '1970-01-01T00:00:00Z';
-    // Lùi mốc 2 phút để không lỡ bản ghi của giao dịch chốt muộn; máy ghi đè theo id nên nhận lặp không sao.
-    const moc = (await req.db.query<{ moc: string }>(`SELECT (now() - interval '2 minutes') AS moc`)).rows[0]!.moc;
-    const ap = (await req.db.query(
-      `SELECT id, ma, ten, thu_tu, gioi_thieu, so_ho, so_dan, dia_chi_nvh, vi_do::float8 AS vi_do, kinh_do::float8 AS kinh_do,
-         anh_bia, giao_dien FROM ap ORDER BY thu_tu, ten`)).rows;
-    const phamViNd = `n.trang_thai = 'da_duyet' AND (n.ap_id IS NULL OR n.ap_id = $1)`;
-    const noiDung = (await req.db.query(`SELECT ${COT_ND} FROM noi_dung n WHERE ${phamViNd} AND n.ngay_sua > $2`, [mh.ap_id, tu])).rows;
-    const sachIds = noiDung.filter((n) => n.loai === 'sach').map((n) => n.id);
-    const trangSach = sachIds.length
-      ? (await req.db.query('SELECT noi_dung_id, so_trang, tieu_de, noi_dung, anh, chu_thich FROM sach_trang WHERE noi_dung_id = ANY($1) ORDER BY noi_dung_id, so_trang', [sachIds])).rows
-      : [];
-    const diem = (await req.db.query(
-      `SELECT x.id, x.loai, x.ten, x.mo_ta, x.ap_id, x.dia_chi, x.vi_do::float8 AS vi_do, x.kinh_do::float8 AS kinh_do, x.gio_mo_cua,
-         x.anh_bia, x.ngay_sua, ${LIEN_HE} FROM diem x WHERE x.trang_thai = 'da_duyet' AND x.ngay_sua > $1`, [tu])).rows;
-    const sanPham = (await req.db.query(
-      `SELECT x.id, x.ten, x.chu_the, x.ap_id, x.diem_id, x.hang_sao, x.nam_cong_nhan, x.mua_vu, x.mo_ta, x.gia_tham_khao, x.anh_bia,
-         x.ngay_sua, ${LIEN_HE} FROM san_pham x WHERE x.trang_thai = 'da_duyet' AND x.ngay_sua > $1`, [tu])).rows;
-    const tuyen = (await req.db.query(
-      `SELECT id, ten, mo_ta, ap_id, ds_diem, thoi_luong, thu_tu, ngay_sua FROM tuyen WHERE cong_khai AND ngay_sua > $1`, [tu])).rows;
-    const lichPhat = (await req.db.query(
-      `SELECT id, ten, tu_ngay::text AS tu_ngay, den_ngay::text AS den_ngay, to_char(gio_bat_dau, 'HH24:MI') AS gio_bat_dau,
-         to_char(gio_ket_thuc, 'HH24:MI') AS gio_ket_thuc, ngay_trong_tuan, noi_dung_ids, che_do, uu_tien
-       FROM lich_phat WHERE bat AND (ap_id IS NULL OR ap_id = $1) AND (den_ngay IS NULL OR den_ngay >= current_date)
-       ORDER BY uu_tien DESC, id`, [mh.ap_id])).rows;
-    const ids = async (sql: string, ts: unknown[] = []) => (await req.db.query<{ id: string }>(sql, ts)).rows.map((r) => Number(r.id));
-    const conLai = {
-      noi_dung: await ids(`SELECT n.id FROM noi_dung n WHERE ${phamViNd}`, [mh.ap_id]),
-      diem: await ids(`SELECT id FROM diem WHERE trang_thai = 'da_duyet'`),
-      san_pham: await ids(`SELECT id FROM san_pham WHERE trang_thai = 'da_duyet'`),
-      tuyen: await ids('SELECT id FROM tuyen WHERE cong_khai'),
-    };
-    await req.db.query('UPDATE man_hinh SET lan_dong_bo_cuoi = now() WHERE id = $1', [mh.id]);
-    const apCuaMay = ap.find((a) => a.id === mh.ap_id);
-    return {
-      moc,
-      don_vi: { ma: dv.ma, ten: dv.ten, loai: dv.loai, ten_goi_co_so: dv.ten_goi_co_so, logo: dv.logo, phan_he: dv.phan_he },
-      man_hinh: { id: mh.id, ten: mh.ten, ap_id: mh.ap_id },
-      cau_hinh: hopNhatCauHinh(mh.cau_hinh),
-      giao_dien: (mh.cau_hinh as { giao_dien?: string }).giao_dien ?? apCuaMay?.giao_dien ?? dv.giao_dien,
-      ap, noi_dung: noiDung, trang_sach: trangSach, diem, san_pham: sanPham, tuyen, lich_phat: lichPhat, con_lai: conLai,
-    };
+    return goiDongBo(req, mayCua(req), req.query.tu ?? '1970-01-01T00:00:00Z');
+  });
+
+  // Môi trường thử radar: dữ liệu như một màn hình đặt tại ấp, chỉ gồm nội dung đã công khai; không cần mã kích hoạt.
+  app.get<{ Querystring: { ap_id?: number } }>('/gia-lap', {
+    config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+    schema: {
+      ...tag, summary: 'Dữ liệu cho màn hình giả lập (môi trường thử radar)',
+      querystring: { type: 'object', additionalProperties: false, properties: { ap_id: { type: 'integer', minimum: 1 } } },
+    },
+  }, async (req) => {
+    const apId = req.query.ap_id ?? (await req.db.query<{ id: number }>('SELECT id FROM ap ORDER BY thu_tu, ten LIMIT 1')).rows[0]?.id ?? null;
+    return goiDongBo(req, { id: 0, ap_id: apId, ten: 'Màn hình giả lập', cau_hinh: {} }, '1970-01-01T00:00:00Z');
   });
 
   // Báo tình trạng định kỳ (mỗi phút) và nhận lệnh đang chờ.

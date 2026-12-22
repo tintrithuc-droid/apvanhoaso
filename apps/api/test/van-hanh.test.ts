@@ -76,6 +76,24 @@ describe('màn hình tại ấp: kích hoạt, đồng bộ, lệnh từ xa', ()
     expect(sau.body.con_lai.noi_dung.length).toBe(r.body.con_lai.noi_dung.length);
   });
 
+  it('màn hình giả lập (môi trường thử radar): không cần khóa, chỉ nội dung công khai, không ghi gì', async () => {
+    const r = await goi(CT, 'GET', `/api/v1/may-tram/gia-lap?ap_id=${apNgaSau}`);
+    expect(r.status).toBe(200);
+    expect(r.body.man_hinh).toEqual({ id: 0, ten: 'Màn hình giả lập', ap_id: apNgaSau });
+    expect(r.body.noi_dung.length).toBeGreaterThan(0);
+    expect(r.body.noi_dung.every((n: { ap_id: number | null }) => n.ap_id === null || n.ap_id === apNgaSau)).toBe(true);
+    const bay = Date.now();
+    expect(r.body.noi_dung.every((n: { lich_dang: string | null; lich_go: string | null }) =>
+      (!n.lich_dang || Date.parse(n.lich_dang) <= bay) && (!n.lich_go || Date.parse(n.lich_go) > bay))).toBe(true);
+    expect(r.body.cau_hinh.nhan_biet.nguon).toBe('radar');
+    // Không chỉ định ấp: lấy ấp đầu danh sách. Khác xã thì ra dữ liệu xã đó.
+    expect((await goi(CT, 'GET', '/api/v1/may-tram/gia-lap')).body.man_hinh.ap_id).toBeGreaterThan(0);
+    expect((await goi(CT, 'GET', '/api/v1/may-tram/gia-lap?ap_id=abc')).status).toBe(400);
+    const vt = await goi(VT, 'GET', '/api/v1/may-tram/gia-lap');
+    expect(vt.status).toBe(200);
+    expect(vt.body.don_vi.ma).not.toBe(r.body.don_vi.ma);
+  });
+
   it('lệnh từ xa: gửi, màn hình nhận khi báo tình trạng, báo kết quả', async () => {
     const l = await goi(CT, 'POST', `/api/v1/quan-tri/man-hinh/${mhId}/lenh`, tk.kt, { lenh: 'khoi_dong_lai' });
     expect(l.status).toBe(201);

@@ -7,11 +7,16 @@
 :8080 {
 	root * /srv
 	header {
-		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: {$BAN_DO_ORIGIN}; connect-src 'self' {$BAN_DO_ORIGIN}; worker-src 'self' blob:; media-src 'self' https:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
 	}
+	# Màn hình tại ấp được nhúng vào môi trường thử radar (/thu-radar) cùng tên miền: cho phép khung cùng nguồn, vẫn chặn trang ngoài.
+	# (Hai khối loại trừ nhau: Caddy xếp các chỉ thị header theo độ cụ thể của bộ lọc nên không ghi đè được nhau.)
+	@man_hinh path /man-hinh /man-hinh/*
+	@khac not path /man-hinh /man-hinh/*
+	header @khac Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: {$BAN_DO_ORIGIN}; connect-src 'self' {$BAN_DO_ORIGIN}; worker-src 'self' blob:; media-src 'self' https:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+	header @man_hinh Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: {$BAN_DO_ORIGIN}; connect-src 'self' {$BAN_DO_ORIGIN}; worker-src 'self' blob:; media-src 'self' https:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'"
 	@assets path /assets/*
 	header @assets Cache-Control "public, max-age=31536000, immutable"
 	@sw path /sw.js /manifest.webmanifest

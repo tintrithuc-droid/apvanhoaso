@@ -77,6 +77,11 @@ trong chính giao dịch đó rồi bật lại.
 - Bản đồ nền: mặc định dùng ô OpenStreetMap, lấy qua `https://<tên miền xã>/o-ban-do/` (dịch vụ `web` chuyển tiếp,
   nên màn hình tại ấp không cần phân giải tile.openstreetmap.org). Chạy chính thức đặt máy chủ ô bản đồ riêng rồi khai báo
   `KIEU_BAN_DO=<đường dẫn style.json>` (lúc dựng ảnh `web`) và `BAN_DO_ORIGIN=<https://máy chủ ô bản đồ>` (CSP).
+- Môi trường thử radar: `https://<tên miền xã>/thu-radar` giả lập người đến trước màn hình (sơ đồ vùng radar, kịch bản mẫu,
+  cấu hình khoảng cách/độ nhạy/thời gian giữ, nhật ký phản ứng) và nhúng `/man-hinh?gia-lap=1` thu nhỏ. Màn hình giả lập lấy
+  `GET /api/v1/may-tram/gia-lap?ap_id=` (không cần khóa, chỉ nội dung đang công khai), không lưu vào máy, không gửi thống kê hay
+  tình trạng. Bộ lọc `apps/web/src/thu-radar/loc.ts` phải giữ đúng quy tắc của `BoLocCoNguoi` (apps/kiosk-android/radar).
+  Riêng `/man-hinh*` có `frame-ancestors 'self'` để nhúng được cùng tên miền.
 - Bản cài ứng dụng Android: đặt tệp APK và `phien-ban.json` vào `THU_MUC_UNG_DUNG`
   (mặc định `/home/ap-van-hoa-so/data/ung-dung`) bằng `apps/kiosk-android/tao-phien-ban.sh`;
   dịch vụ `web` phục vụ tại `https://<tên miền xã>/ung-dung/` (chỉ đọc). Bản thử nghiệm do CI dựng nằm ở

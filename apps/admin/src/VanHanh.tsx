@@ -192,6 +192,10 @@ function ChiTietManHinh(p: { mh: ManHinh; dsAp: Ap[]; onDong: () => void; onDoi:
                 <label key={n} className="chip"><input type="radio" name="nguon" checked={nb.nguon === n} onChange={() => doiNb({ nguon: n })} /> {n === 'radar' ? 'Radar (mặc định)' : n === 'camera' ? 'Camera' : 'Tắt, chạm để bật'}</label>
               ))}
             </div>
+            {nb.nguon === 'radar' && (
+              <p className="goi-y">Muốn xem trước màn hình phản ứng thế nào khi có người đến (lời chào, bật tắt, đếm lượt) với các thông số này?{' '}
+                <a href={`/thu-radar${apId ? `?ap_id=${apId}` : ''}`} target="_blank" rel="noopener">Mở môi trường thử radar</a> (giả lập, không cần radar thật).</p>
+            )}
             {nb.nguon === 'camera' && <p className="goi-y">Camera chỉ xử lý trên máy để biết có người đứng trước màn hình, không lưu và không gửi hình ảnh.</p>}
             {nb.nguon !== 'tat' && (
               <div className="hai-cot">

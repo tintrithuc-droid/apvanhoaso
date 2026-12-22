@@ -7,7 +7,7 @@ import { docTo, doanVan, dungDoc, coTheDoc, gioVN, ngayVN, timVideo } from '../t
 import { cauNoi, ngheCamBien } from './cau-noi';
 import { kho } from './kho';
 import { dangHien, dsPhatCho, kichHoat, trongGioBat, type DuLieuMay } from './may-tram';
-import { useVanHanh, type TrangThaiVanHanh } from './van-hanh';
+import { baoGiaLap, useVanHanh, useVanHanhGiaLap, type TrangThaiVanHanh } from './van-hanh';
 
 const BanDo = lazy(() => import('../BanDo').then((m) => ({ default: m.BanDo })));
 
@@ -16,6 +16,23 @@ const TEN_LOAI: Record<LoaiNoiDung, string> = { tin: 'Tin tức', lich_su: 'Lị
 
 // ======================= Gốc: kích hoạt hoặc vận hành =======================
 export function ManHinhTaiAp() {
+  // Môi trường thử radar nhúng /man-hinh?gia-lap=1: không kích hoạt, không lưu, không gửi gì lên máy chủ.
+  const giaLap = useMemo(() => new URLSearchParams(window.location.search), []);
+  if (giaLap.has('gia-lap')) return <VanHanhGiaLap apId={Number(giaLap.get('ap_id')) || null} />;
+  return <ManHinhThat />;
+}
+
+function VanHanhGiaLap({ apId }: { apId: number | null }) {
+  const vh = useVanHanhGiaLap(apId);
+  return <ManVanHanh vh={vh} giaLap />;
+}
+
+function VanHanhThat({ khoa, onMatKhoa }: { khoa: string; onMatKhoa: () => void }) {
+  const vh = useVanHanh(khoa, onMatKhoa);
+  return <ManVanHanh vh={vh} />;
+}
+
+function ManHinhThat() {
   const [khoa, setKhoa] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     (async () => setKhoa(cauNoi.docKhoa() ?? (await kho.doc<string>('khoa')) ?? null))();
@@ -26,7 +43,7 @@ export function ManHinhTaiAp() {
   }, []);
   if (khoa === undefined) return <div className="mh-goc mh-giua"><p className="mh-chu-lon">Đang khởi động…</p></div>;
   if (!khoa) return <KichHoat onXong={async (k) => { await kho.ghi('khoa', k); cauNoi.luuKhoa(k); setKhoa(k); }} />;
-  return <VanHanh khoa={khoa} onMatKhoa={matKhoa} />;
+  return <VanHanhThat khoa={khoa} onMatKhoa={matKhoa} />;
 }
 
 function KichHoat({ onXong }: { onXong: (khoa: string) => void }) {
@@ -64,14 +81,15 @@ type Man =
   | { kieu: 'chu' } | { kieu: 'ds'; loai: LoaiNoiDung[]; tieuDe: string } | { kieu: 'nd'; id: number }
   | { kieu: 'ban_do'; diem?: number } | { kieu: 'sp' } | { kieu: 'sp_ct'; id: number } | { kieu: 'diem'; id: number } | { kieu: 'ap' };
 
-function VanHanh({ khoa, onMatKhoa }: { khoa: string; onMatKhoa: () => void }) {
-  const vh = useVanHanh(khoa, onMatKhoa);
+function ManVanHanh({ vh, giaLap = false }: { vh: TrangThaiVanHanh; giaLap?: boolean }) {
   const { du, cauHinh } = vh;
   const [che, setChe] = useState<'cho' | 'dung' | 'tat'>('cho');
   const [chao, setChao] = useState(false);
   const [ngan, setNgan] = useState<Man[]>([{ kieu: 'chu' }]);
   const lanCuoi = useRef(Date.now());
   const coNguoi = useRef(false);
+  const cheRef = useRef(che);
+  cheRef.current = che;
   const ap = du?.ap.find((a) => a.id === du.man_hinh.ap_id);
 
   // Giao diện: cấu hình màn hình → ấp → xã (máy chủ đã tính sẵn).
@@ -93,10 +111,11 @@ function VanHanh({ khoa, onMatKhoa }: { khoa: string; onMatKhoa: () => void }) {
     if (co) lanCuoi.current = Date.now();
     if (co && !truoc) {
       vh.dem('co_nguoi_den');
-      setChe((c) => {
-        if (c === 'tat' && !vh.buocTat && trongGioBat(cauHinh)) { cauNoi.datManHinh(true); return 'cho'; }
-        return c;
-      });
+      // Đang tắt (ngoài giờ hoặc bị tắt từ xa): chỉ đếm lượt, không bật đèn, không chào, không đọc to lúc đêm khuya.
+      if (cheRef.current === 'tat') {
+        if (vh.buocTat || !trongGioBat(cauHinh)) return;
+        cauNoi.datManHinh(true); setChe('cho');
+      }
       setChao(true);
       if (cauHinh.doc_tu_dong) docTo('Xin chào bà con. Mời bà con chạm vào màn hình để xem thông tin.', cauHinh.am_luong / 100);
       setTimeout(() => setChao(false), 8000);
@@ -132,6 +151,8 @@ function VanHanh({ khoa, onMatKhoa }: { khoa: string; onMatKhoa: () => void }) {
   }
   const man = ngan[ngan.length - 1]!;
   return (
+    <>
+    {giaLap && <BaoTrangThai che={che} chao={chao} man={man.kieu} />}
     <div className="mh-goc" onPointerDownCapture={thucDay} onKeyDownCapture={thucDay}>
       {che === 'tat' && <div className="mh-tat" aria-hidden="true" />}
       {che === 'cho' && <ManCho du={du} chao={chao} tenAp={ap?.ten} onCham={thucDay} />}
@@ -155,7 +176,14 @@ function VanHanh({ khoa, onMatKhoa }: { khoa: string; onMatKhoa: () => void }) {
       )}
       <ChanTrangThai vh={vh} onAnChuoi={veCho} />
     </div>
+    </>
   );
+}
+
+/** Màn hình giả lập báo trạng thái hiển thị cho trang thử radar mỗi khi đổi. */
+function BaoTrangThai({ che, chao, man }: { che: 'cho' | 'dung' | 'tat'; chao: boolean; man: string }) {
+  useEffect(() => { baoGiaLap({ loai: 'trang_thai', che, chao, man }); }, [che, chao, man]);
+  return null;
 }
 
 /** Góc dưới: dấu hiệu mất mạng (để cán bộ biết), nhấn giữ 5 giây để về màn hình chờ. */
