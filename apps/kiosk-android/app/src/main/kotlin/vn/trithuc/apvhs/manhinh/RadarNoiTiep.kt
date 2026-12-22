@@ -19,6 +19,9 @@ import kotlin.concurrent.thread
  *  - lenh_hoi_hex + chu_ky_hoi_ms: lệnh gửi định kỳ cho module chỉ trả lời khi được hỏi (ví dụ "F0").
  *  - mau_co_hex / mau_khong_hex: chuỗi byte module trả về khi có / không có người (nhiều mẫu cách nhau "|").
  */
+/** Lệnh hỏi của module radar gắn trên bo RK3576 (theo hãng màn hình: gửi F0, 9600 baud); dùng khi tự dò cổng bo mạch. */
+private const val LENH_HOI_MAC_DINH = "F0"
+
 data class CauHinhCong(
     val cong: String = "",
     val baud: Int = 0,
@@ -119,7 +122,9 @@ class RadarNoiTiep(
                     try { CongBoMach(ten, baud) } catch (e: Exception) { loiCuoi = e.message ?: "khong_mo_duoc_cong"; continue }
                 }
                 try {
-                    if (docVoi(cong, chiDinh = ch.cong.isNotEmpty() || ten == "usb")) break@thu // đã đọc đến khi dừng
+                    if (docVoi(cong, chiDinh = ch.cong.isNotEmpty() || ten == "usb", boMach = ten != "usb")) break@thu // đã đọc đến khi dừng
+                    // Cổng có trả lời lệnh hỏi nhưng chưa nhận dạng được dữ liệu: báo tên cổng để kỹ thuật viên chọn và cấu hình mẫu.
+                    coTraLoi?.let { loiCuoi = "co_tra_loi_chua_nhan_dang: $it"; coTraLoi = null }
                 } catch (e: Exception) {
                     loiCuoi = "loi_doc: ${e.javaClass.simpleName}"
                 } finally {
@@ -133,12 +138,18 @@ class RadarNoiTiep(
 
     /**
      * Trả true nếu nhận dạng được dữ liệu (rồi đọc tiếp đến khi dừng); false nếu 6 giây không ra kết quả.
-     * Cổng chưa chỉ định (đang quét tự dò) thì chỉ nghe, không ghi lệnh hỏi và không nhận dạng dòng chữ,
-     * để không làm phiền hay nhận nhầm thiết bị khác nối cổng serial của bo mạch.
+     * Cổng chưa chỉ định (đang quét tự dò): cổng trên bo mạch được gửi lệnh hỏi (lệnh đã cấu hình, mặc định F0 – lệnh của
+     * module radar gắn bo RK3576) để nhận ra module chỉ trả lời khi được hỏi; không nhận dạng dòng chữ "0"/"1" để tránh
+     * nhận nhầm thiết bị khác. Cổng có trả lời mà chưa nhận dạng được thì ghi vào [coTraLoi].
      */
-    private fun docVoi(cong: CongNoiTiep, chiDinh: Boolean): Boolean {
+    private fun docVoi(cong: CongNoiTiep, chiDinh: Boolean, boMach: Boolean = false): Boolean {
         val boDoc = BoDocTuDo(ch.giaoThuc, ch.mauCoHex, ch.mauKhongHex, choDongChu = chiDinh || ch.giaoThuc == "dong_chu")
-        val lenh = Hex.doc(ch.lenhHoiHex)?.takeIf { it.isNotEmpty() && chiDinh }
+        val lenh = when {
+            chiDinh -> Hex.doc(ch.lenhHoiHex)?.takeIf { it.isNotEmpty() }
+            boMach -> Hex.doc(ch.lenhHoiHex.ifEmpty { LENH_HOI_MAC_DINH })?.takeIf { it.isNotEmpty() }
+            else -> null
+        }
+        var soByteNhan = 0
         val dem = ByteArray(1024)
         val batDau = System.currentTimeMillis()
         var lanHoi = 0L
@@ -150,6 +161,7 @@ class RadarNoiTiep(
             if (lenh != null && bayGio - lanHoi >= ch.chuKyHoiMs) { cong.ghi(lenh); lanHoi = bayGio }
             val n = cong.doc(dem, 200)
             if (n > 0) {
+                soByteNhan += n
                 val kq = boDoc.nap(dem, n)
                 if (kq.isNotEmpty()) {
                     lanNhanCuoi = bayGio
@@ -161,10 +173,16 @@ class RadarNoiTiep(
             if (daNhan && !baoMat && (lenh != null || boDoc.daChot == "ld2410") && bayGio - lanNhanCuoi > 30_000) {
                 baoMat = true; trangThai(false, "mat_du_lieu_30_giay", cong.moTa)
             }
-            if (!daNhan && bayGio - batDau > 6000) return false
+            if (!daNhan && bayGio - batDau > 6000) {
+                if (!chiDinh && lenh != null && soByteNhan > 0) coTraLoi = cong.moTa
+                return false
+            }
         }
         return true
     }
+
+    /** Cổng có trả lời lệnh hỏi trong lần quét gần nhất nhưng chưa nhận dạng được dữ liệu. */
+    @Volatile private var coTraLoi: String? = null
 
     private fun ngu(ms: Long) = try { Thread.sleep(ms) } catch (_: InterruptedException) { }
 }

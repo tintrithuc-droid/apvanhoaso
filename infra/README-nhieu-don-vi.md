@@ -9,6 +9,11 @@ Cổng nhà sản xuất (Superadmin) ở `quantri.apvanhoaso.trithucsoft.vn`, �
 - Dùng khối `https://` trong `caddy-apvanhoaso.mau`: chứng chỉ cấp theo từng tên miền khi có truy cập
   đầu tiên; Caddy hỏi `/api/v1/kiem-ten-mien` nên chỉ cấp cho tên miền thuộc đơn vị có thật.
   Các site khác trên cùng Caddy (QLDA…) khai báo tên cụ thể nên không bị ảnh hưởng.
+- **Máy .22 hiện tại (Caddy dùng chung với QLDA):** Caddy chung đã dùng `on_demand_tls` cho QLDA nên khối
+  `them/apvanhoaso.caddy` khai báo **từng tên miền cụ thể** (không dùng khối `https://` ở trên). Tạo xã mới phải thêm
+  `<mã>.apvanhoaso.trithucsoft.vn` vào khối đó rồi `caddy reload`. Muốn tự động hoàn toàn thì cần một địa chỉ IP/cổng 443
+  riêng cho Caddy của hệ thống, hoặc chứng chỉ wildcard `*.apvanhoaso` cấp qua DNS.
+- Khối site nên có `header Strict-Transport-Security "max-age=31536000; includeSubDomains"` (web và quản trị đã gửi sẵn).
 - API chỉ trả lời `/api/v1/kiem-ten-mien` cho kết nối trực tiếp từ máy này hoặc mạng nội bộ
   (loopback, 10/8, 172.16/12, 192.168/16, fc00::/7; API trong Docker thấy Caddy qua cổng mạng 172.x.0.1),
   không có `X-Forwarded-For`. Từ ngoài, Caddy chặn đường này (`respond 404`).
@@ -44,15 +49,27 @@ ALTER DEFAULT PRIVILEGES FOR ROLE apvhs_chu IN SCHEMA public GRANT USAGE ON SEQU
 ```
 Nếu bảng đã có từ trước (máy .22), chuyển chủ sở hữu bảng sang `apvhs_chu` và cấp quyền cho bảng đã có:
 `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO apvhs_api; GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO apvhs_api;`
+Sau đó thu hồi quyền ghi của API trên hai bảng không có RLS (migration 007 tự thu hồi `schema_migrations`; bảng của PostGIS do
+tài khoản quản trị PostgreSQL cấp nên phải thu hồi bằng tài khoản đó):
+`REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON schema_migrations, spatial_ref_sys FROM apvhs_api;`
+Không công bố cổng API ra mạng Docker dùng chung với dịch vụ khác: API tin địa chỉ IP do proxy nội bộ (Caddy) gửi trong
+`X-Forwarded-For` để giới hạn tần suất. Tài liệu API `/api/v1/openapi.json` mặc định tắt trên máy chủ; đặt `MO_TAI_LIEU_API=1` khi cần.
 
 ## 3. Keycloak
 - Nhập `keycloak/realm-nha-san-xuat.json`; tạo tài khoản cán bộ Tri Thức, gán `quan_ly_cao_nhat` hoặc `ky_thuat_nsx`,
   bật xác thực hai lớp bắt buộc (như realm đơn vị).
 - Tạo client `apvhs-cap-phat` trong realm `master`: confidential, chỉ bật *Service accounts*, gán vai trò
-  `create-realm` của realm master (Keycloak tự cấp quyền quản trị realm mới cho tài khoản đã tạo nó; nếu báo thiếu
-  quyền khi cấu hình realm mới thì gán thêm `admin`). Keycloak 26 trở lên: thêm client scope `kc-admin-api`
+  `create-realm` của realm master (Keycloak tự cấp quyền quản trị realm mới cho tài khoản đã tạo nó). **Không gán vai trò
+  `admin` của realm master** cho client này (tương đương quản trị toàn bộ Keycloak, kể cả realm nhà sản xuất); realm đã có từ
+  trước thì chỉ gán quyền tối thiểu như mục 7, không cấp gì trên realm `nha-san-xuat`. Xoay vòng bí mật client định kỳ. Keycloak 26 trở lên: thêm client scope `kc-admin-api`
   (mặc định) cho client này, nếu không API quản trị trả 401 dù đã có vai trò. Đưa client id/secret vào `.env`
   (`KC_CAP_PHAT_*`). Thiếu hai biến này thì cổng nhà sản xuất vẫn chạy nhưng không tạo được đơn vị mới.
+- Ghi sự kiện: các realm bật ghi sự kiện đăng nhập/quản trị (giữ 90 ngày) và chính sách mật khẩu có chữ hoa, chữ thường,
+  chữ số. Realm đã nhập trước ngày 22/12/2026 cập nhật bằng `kcadm.sh update realms/<realm> -s eventsEnabled=true
+  -s eventsExpiration=7776000 -s adminEventsEnabled=true -s adminEventsDetailsEnabled=true -s 'passwordPolicy=…'`, và bỏ địa chỉ
+  `http://localhost:5173` khỏi client `apvhs-admin`/`apvhs-nsx` (chỉ dùng khi phát triển trên máy cá nhân, tạo realm riêng).
+- Xác thực hai lớp: bắt buộc cài khi đăng nhập lần đầu. Kiểm tra trên Keycloak đang chạy rằng người dùng không tự gỡ được
+  thiết bị OTP ở trang tài khoản; nếu gỡ được, đặt bước "OTP Form" của luồng browser là REQUIRED.
 - Cấu hình máy chủ thư (SMTP) cho realm mẫu để thư mời quản trị xã gửi được; nếu chưa có, cổng báo
   "chưa gửi được thư mời" và gửi lại trong Keycloak.
 
@@ -83,7 +100,9 @@ trong chính giao dịch đó rồi bật lại.
   tình trạng. Bộ lọc `apps/web/src/thu-radar/loc.ts` phải giữ đúng quy tắc của `BoLocCoNguoi` (apps/kiosk-android/radar).
   Riêng `/man-hinh*` có `frame-ancestors 'self'` để nhúng được cùng tên miền.
 - Bản cài ứng dụng Android: đặt tệp APK và `phien-ban.json` vào `THU_MUC_UNG_DUNG`
-  (mặc định `/home/ap-van-hoa-so/data/ung-dung`) bằng `apps/kiosk-android/tao-phien-ban.sh`;
+  (mặc định `/home/ap-van-hoa-so/data/ung-dung`) bằng `apps/kiosk-android/tao-phien-ban.sh` (đọc mã phiên bản từ chính tệp
+  APK khi có `aapt2`; từ chối bản gỡ lỗi trừ khi đặt `CHO_PHEP_BAN_GO_LOI=1` cho đợt thử nghiệm; đặt `VAN_TAY_KHOA_SHA256` để
+  kiểm APK ký đúng khóa phát hành);
   dịch vụ `web` phục vụ tại `https://<tên miền xã>/ung-dung/` (chỉ đọc). Bản thử nghiệm do CI dựng nằm ở
   GitHub Releases, thẻ `man-hinh-thu-nghiem` (tệp `ap-van-hoa-so-thu-nghiem.apk`); bản chính thức phải ký bằng khóa phát hành.
 - Quyền cho tài khoản dịch vụ `apvhs-cap-phat` (realm `master`) để cổng nhà sản xuất quản lý tài khoản của xã:

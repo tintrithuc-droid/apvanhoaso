@@ -63,15 +63,22 @@ object CapNhat {
             if (android.os.Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val id = pi.createSession(tham)
-        pi.openSession(id).use { phien ->
-            tep.inputStream().use { vao -> phien.openWrite("apk", 0, tep.length()).use { ra -> vao.copyTo(ra); phien.fsync(ra) } }
-            val bao = PendingIntent.getBroadcast(
-                ctx, id, Intent(ctx, KetQuaCaiDatReceiver::class.java),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-            )
-            phien.commit(bao.intentSender)
+        try {
+            pi.openSession(id).use { phien ->
+                tep.inputStream().use { vao -> phien.openWrite("apk", 0, tep.length()).use { ra -> vao.copyTo(ra); phien.fsync(ra) } }
+                val bao = PendingIntent.getBroadcast(
+                    ctx, id, Intent(ctx, KetQuaCaiDatReceiver::class.java),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+                )
+                phien.commit(bao.intentSender)
+            }
+        } catch (e: Exception) {
+            // Ghi dở (hết bộ nhớ, tệp hỏng…): hủy phiên cài để không để lại phiên treo chiếm dung lượng.
+            runCatching { pi.abandonSession(id) }
+            throw e
+        } finally {
+            tep.delete()
         }
-        tep.delete()
     }
 
     private fun moKetNoi(url: String) = (URL(url).openConnection() as HttpsURLConnection).apply {

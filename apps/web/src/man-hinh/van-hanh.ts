@@ -103,6 +103,8 @@ export function useVanHanh(khoa: string, onMatKhoa: () => void): TrangThaiVanHan
         ...(camBien ? { cam_bien: { nguon: camBien.nguon, ket_noi: camBien.ket_noi, ...(camBien.loi ? { loi: camBien.loi.slice(0, 200) } : {}), ...(camBien.mo_ta ? { mo_ta: camBien.mo_ta.slice(0, 120) } : {}) } } : {}),
         ...(duRef.current ? { lan_dong_bo: duRef.current.moc.slice(0, 40) } : {}),
         so_muc_ngoai_tuyen: Object.keys(demRef.current).length,
+        ...(cauNoi.thongTinMay().webview ? { webview: String(cauNoi.thongTinMay().webview).slice(0, 100) } : {}),
+        loi_chinh_sach: String(cauNoi.thongTinMay().loi_chinh_sach ?? '').slice(0, 300),
       });
       setLoiKetNoi(null);
       if (duRef.current && JSON.stringify(duRef.current.cau_hinh) !== JSON.stringify(r.cau_hinh)) {

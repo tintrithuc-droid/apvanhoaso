@@ -303,3 +303,4 @@ a.the-ap:hover { border-color: var(--nhan); }
 .hang-anh { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 .anh-xem-truoc, .anh-trong { width: 160px; height: 100px; border-radius: 10px; object-fit: cover; border: 1px solid var(--vien); background: var(--nen); }
 .anh-trong { display: grid; place-items: center; color: var(--chu-phu); font-size: 0.9rem; }
+.chu-loi { color: #b42318; }

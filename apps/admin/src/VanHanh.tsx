@@ -226,6 +226,8 @@ function ChiTietManHinh(p: { mh: ManHinh; dsAp: Ap[]; onDong: () => void; onDoi:
           <dl className="ds-thong-tin">
             <dt>Tình trạng</dt><dd>{NHAN_KET_NOI[p.mh.ket_noi].chu}</dd>
             <dt>Máy</dt><dd>{p.mh.thiet_bi.model ?? '—'}{p.mh.thiet_bi.android ? ` · Android ${p.mh.thiet_bi.android}` : ''}</dd>
+            <dt>Trình duyệt hệ thống</dt><dd>{p.mh.tinh_trang.webview ?? '—'}</dd>
+            {p.mh.tinh_trang.loi_chinh_sach ? <><dt>Chính sách thiết bị lỗi</dt><dd className="chu-loi">{p.mh.tinh_trang.loi_chinh_sach}</dd></> : null}
             <dt>Dung lượng trống</dt><dd>{p.mh.tinh_trang.dung_luong_trong_mb != null ? `${so(p.mh.tinh_trang.dung_luong_trong_mb)} MB` : '—'}</dd>
             <dt>Đồng bộ gần nhất</dt><dd>{p.mh.lan_dong_bo_cuoi ? ngayGio(p.mh.lan_dong_bo_cuoi) : '—'}</dd>
             {p.mh.han_kich_hoat && <><dt>Mã kích hoạt hết hạn</dt><dd>{ngayGio(p.mh.han_kich_hoat)}</dd></>}
