@@ -13,7 +13,8 @@ Cổng nhà sản xuất (Superadmin) ở `quantri.apvanhoaso.trithucsoft.vn`, �
   `them/apvanhoaso.caddy` khai báo **từng tên miền cụ thể** (không dùng khối `https://` ở trên). Tạo xã mới phải thêm
   `<mã>.apvanhoaso.trithucsoft.vn` vào khối đó rồi `caddy reload`. Muốn tự động hoàn toàn thì cần một địa chỉ IP/cổng 443
   riêng cho Caddy của hệ thống, hoặc chứng chỉ wildcard `*.apvanhoaso` cấp qua DNS.
-- Khối site nên có `header Strict-Transport-Security "max-age=31536000; includeSubDomains"` (web và quản trị đã gửi sẵn).
+- Web và quản trị gửi sẵn `Strict-Transport-Security "max-age=31536000"` (không kèm `includeSubDomains`, để tên miền riêng
+  của xã không ép các tên miền con khác của họ); khối site của `*.apvanhoaso` có thể thêm `includeSubDomains`.
 - API chỉ trả lời `/api/v1/kiem-ten-mien` cho kết nối trực tiếp từ máy này hoặc mạng nội bộ
   (loopback, 10/8, 172.16/12, 192.168/16, fc00::/7; API trong Docker thấy Caddy qua cổng mạng 172.x.0.1),
   không có `X-Forwarded-For`. Từ ngoài, Caddy chặn đường này (`respond 404`).

@@ -411,7 +411,7 @@ function ChiTiet({ api, toi, ma }: { api: ApiNsx; toi: ToiNsx; ma: string }) {
         </div>
       )}
       <TaiKhoanCuaDonVi api={api} dv={dv} quanLy={quanLy} onDoi={(t) => { setTb(t); tai(); }} />
-      <div className="the khung-bang" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang được" style={{ marginTop: 16 }}>
+      <div className="the khung-bang" tabIndex={0} role="region" aria-label="Bảng nhật ký của đơn vị, cuộn ngang được" style={{ marginTop: 16 }}>
         <div className="the-dau"><h2>Nhật ký của đơn vị này</h2></div>
         <BangNhatKy ds={nk} coDonVi={false} />
       </div>
@@ -699,7 +699,7 @@ function TaiKhoanCuaDonVi({ api, dv, quanLy, onDoi }: { api: ApiNsx; dv: ChiTiet
     try { await viec(); } catch (e) { setLoi((e as Error).message); } finally { setDangLam(''); setHoi(null); }
   }
   return (
-    <div className="the khung-bang" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang được" style={{ marginTop: 16 }}>
+    <div className="the khung-bang" tabIndex={0} role="region" aria-label="Bảng tài khoản của đơn vị, cuộn ngang được" style={{ marginTop: 16 }}>
       <div className="the-dau">
         <h2>Tài khoản của đơn vị</h2>
         {quanLy && <button type="button" className="nut chinh nho" onClick={() => setThem(true)}><BieuTuong ten="them" /> Tạo tài khoản</button>}

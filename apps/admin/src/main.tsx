@@ -28,7 +28,7 @@ napCauHinh().then((ch) => {
     <main className="giua">
       <div role="alert" className="bao-loi">
         <p>{thongBao}</p>
-        <button type="button" className="nut nut-chinh" onClick={() => window.location.reload()}>Thử lại</button>
+        <button type="button" className="nut chinh" onClick={() => window.location.reload()}>Thử lại</button>
       </div>
     </main>,
   );

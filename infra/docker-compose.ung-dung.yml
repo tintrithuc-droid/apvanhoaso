@@ -16,6 +16,7 @@ services:
       KC_CAP_PHAT_CLIENT_ID: ${KC_CAP_PHAT_CLIENT_ID:-}
       KC_CAP_PHAT_SECRET: ${KC_CAP_PHAT_SECRET:-}
       LOG_LEVEL: info
+      MO_TAI_LIEU_API: ${MO_TAI_LIEU_API:-0}
     ports: ["127.0.0.1:3101:3000"]
     read_only: true
     cap_drop: [ALL]

@@ -187,7 +187,11 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
     if (doiTuong) {
       const sql = loai === 'xem_diem' ? `SELECT 1 FROM diem WHERE id = $1 AND trang_thai = 'da_duyet'`
         : loai === 'xem_san_pham' ? `SELECT 1 FROM san_pham WHERE id = $1 AND trang_thai = 'da_duyet'`
-          : `SELECT 1 FROM noi_dung n WHERE n.id = $1 AND ${DANG_HIEN}`;
+          : loai === 'nghe_doc'
+            // Nút nghe đọc có ở trang bài viết, điểm và sản phẩm: nhận mã của bất kỳ mục công khai nào.
+            ? `SELECT 1 FROM noi_dung n WHERE n.id = $1 AND ${DANG_HIEN} UNION ALL SELECT 1 FROM diem WHERE id = $1 AND trang_thai = 'da_duyet'
+               UNION ALL SELECT 1 FROM san_pham WHERE id = $1 AND trang_thai = 'da_duyet'`
+            : `SELECT 1 FROM noi_dung n WHERE n.id = $1 AND ${DANG_HIEN}`;
       if (!(await req.db.query(sql, [doiTuong])).rowCount) return reply.status(204).send();
     } else if (loai !== 'mo_trang') {
       doiTuong = 0;

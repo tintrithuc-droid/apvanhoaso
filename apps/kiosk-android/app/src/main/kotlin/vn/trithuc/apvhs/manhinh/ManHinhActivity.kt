@@ -78,9 +78,8 @@ class ManHinhActivity : ComponentActivity() {
         setContentView(khung)
         anThanhHeThong()
 
-        if (ud.caiDat.diaChiManHinh == null || !ud.caiDat.coPin) {
-            startActivity(Intent(this, CaiDatActivity::class.java)); return
-        }
+        // Chưa cấu hình: onResume mở màn hình Cài đặt (một lần, không mở chồng hai màn).
+        if (ud.caiDat.diaChiManHinh == null || !ud.caiDat.coPin) return
         taoWebView()
         khung.addView(lopToi, FrameLayout.LayoutParams(-1, -1))
         ud.camBien.baoThayDoi = { co, kc -> guiCamBien(co, kc) }

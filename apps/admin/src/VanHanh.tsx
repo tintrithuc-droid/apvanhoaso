@@ -517,7 +517,7 @@ export function TrangThongKe() {
             <p className="phu nho-chu">{kq.tu} → {kq.den}</p>
           </div>
           <div className="hai-cot-lon">
-            <div className="the khung-bang" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang được">
+            <div className="the khung-bang" tabIndex={0} role="region" aria-label={`Bảng theo ${TG.coSo}, cuộn ngang được`}>
               <div className="the-dau"><h2>Theo {TG.coSo}</h2></div>
               {theoAp.length === 0 ? <p className="phu" style={{ padding: '0 20px 16px' }}>Chưa có số liệu.</p> : (
                 <table className="bang">
@@ -526,7 +526,7 @@ export function TrangThongKe() {
                 </table>
               )}
             </div>
-            <div className="the khung-bang" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang được">
+            <div className="the khung-bang" tabIndex={0} role="region" aria-label="Bảng được xem nhiều, cuộn ngang được">
               <div className="the-dau"><h2>Được xem nhiều</h2></div>
               {kq.xem_nhieu.length === 0 ? <p className="phu" style={{ padding: '0 20px 16px' }}>Chưa có số liệu.</p> : (
                 <table className="bang">

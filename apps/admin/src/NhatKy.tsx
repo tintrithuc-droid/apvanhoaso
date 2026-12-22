@@ -6,9 +6,9 @@ import { ngayGio, type DongNhatKy } from './kieu';
 
 const hanhDong = (): Record<string, string> => ({
   tao: 'Tạo mới', sua: 'Sửa', xoa: 'Xóa bản nháp', gui_duyet: 'Gửi duyệt', duyet: 'Duyệt, đăng', tra_lai: 'Trả lại', go: 'Gỡ',
-  sua_trang: 'Sửa trang sách', them_ap: `Thêm ${TG.coSo}`, sua_ap: `Sửa hồ sơ ${TG.coSo}`, nap_du_lieu_mau: 'Nạp dữ liệu mẫu', xoa_du_lieu_mau: 'Xóa dữ liệu mẫu',
+  sua_trang: 'Sửa trang sách', them_ap: `Thêm ${TG.coSo}`, sua_ap: `Sửa hồ sơ ${TG.coSo}`, nap_du_lieu_mau: 'Nạp dữ liệu mẫu', tai_anh: 'Tải ảnh lên', xoa_du_lieu_mau: 'Xóa dữ liệu mẫu',
 });
-const doiTuong = (): Record<string, string> => ({ noi_dung: 'Nội dung', diem: 'Điểm', san_pham: 'Sản phẩm', ap: TG.CoSo, he_thong: 'Hệ thống' });
+const doiTuong = (): Record<string, string> => ({ noi_dung: 'Nội dung', diem: 'Điểm', san_pham: 'Sản phẩm', ap: TG.CoSo, he_thong: 'Hệ thống', tep: 'Ảnh' });
 
 export function NhatKy() {
   const { api } = useUngDung();

@@ -11,7 +11,7 @@
 		Referrer-Policy strict-origin-when-cross-origin
 		Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
 		# Trình duyệt chỉ vào bằng HTTPS (Caddy ngoài cùng lo chứng chỉ; tiêu đề đi kèm mọi trang).
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		Strict-Transport-Security "max-age=31536000"
 	}
 	# Màn hình tại ấp được nhúng vào môi trường thử radar (/thu-radar) cùng tên miền: cho phép khung cùng nguồn, vẫn chặn trang ngoài.
 	# (Hai khối loại trừ nhau: Caddy xếp các chỉ thị header theo độ cụ thể của bộ lọc nên không ghi đè được nhau.)
