@@ -37,7 +37,8 @@ async function chay() {
     return;
   }
   const ch = await api.cauHinh();
-  if (ch.che_do !== 'don_vi') throw new Error('Địa chỉ này dành cho trang quản trị nhà sản xuất.');
+  // Tên miền của nhà sản xuất (quantri.<gốc>) không có trang công khai: đưa thẳng vào cổng quản trị (đăng nhập Superadmin).
+  if (ch.che_do !== 'don_vi') { window.location.replace('/quan-tri/'); return; }
   datTenGoi(ch.don_vi);
   if (ch.don_vi.giao_dien) document.documentElement.dataset.giaoDien = ch.don_vi.giao_dien;
   document.title = ch.don_vi.ten;
