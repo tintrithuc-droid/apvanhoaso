@@ -152,7 +152,7 @@ export function App() {
           <span className="logo lon" aria-hidden="true"><BieuTuong ten="ap" co={30} /></span>
           <p className="phu">Ấp văn hóa số – không gian tri thức</p>
           <h1>Quản trị nội dung</h1>
-          {loi && <p role="alert" className="bao-loi">{loi}</p>}
+          {loi && <BaoLoiThuLai loi={loi} />}
           <button type="button" className="nut chinh lon" onClick={() => quanLyDangNhap.signinRedirect()}>Đăng nhập</button>
           {tg.donVi && <p><strong>{tg.donVi}</strong></p>}
           <p className="phu nho-chu">Tài khoản do quản trị {tg.capTren} cấp; có xác thực hai lớp.</p>
@@ -160,7 +160,7 @@ export function App() {
       </main>
     );
   }
-  if (!toi) return <main className="giua">{loi ? <p role="alert" className="bao-loi">{loi}</p> : <p className="dang-tai">Đang tải…</p>}</main>;
+  if (!toi) return <main className="giua">{loi ? <BaoLoiThuLai loi={loi} /> : <p className="dang-tai">Đang tải…</p>}</main>;
 
   const menu = menuTheoVaiTro(toi, choDuyet, tg, deNghi);
   const macDinh = trangMacDinh(toi);
@@ -222,5 +222,16 @@ export function App() {
         </main>
       </div>
     </ApiContext.Provider>
+  );
+}
+
+/** Báo lỗi tải trang kèm nút Thử lại (mất mạng ở ấp là chuyện thường gặp). */
+function BaoLoiThuLai({ loi }: { loi: string }) {
+  const thongBao = /failed to fetch|networkerror|load failed/i.test(loi) ? 'Không kết nối được máy chủ. Anh/chị kiểm tra mạng rồi bấm Thử lại.' : loi;
+  return (
+    <div role="alert" className="bao-loi">
+      <p>{thongBao}</p>
+      <button type="button" className="nut nut-chinh" onClick={() => window.location.reload()}>Thử lại</button>
+    </div>
   );
 }

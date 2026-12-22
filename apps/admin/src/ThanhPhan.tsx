@@ -13,7 +13,7 @@ export function NhanMau() {
 }
 export function Sao({ n }: { n: number | null }) {
   if (n == null) return <span className="phu">Chưa xếp hạng</span>;
-  return <span className="sao" aria-label={`OCOP ${n} sao`}>{Array.from({ length: n }, (_, i) => <BieuTuong key={i} ten="sao" co={16} />)} <span aria-hidden="true">{n} sao</span></span>;
+  return <span className="sao" role="img" aria-label={`OCOP ${n} sao`}>{Array.from({ length: n }, (_, i) => <BieuTuong key={i} ten="sao" co={16} />)} <span aria-hidden="true">{n} sao</span></span>;
 }
 export function DauTrang(p: { tieuDe: string; moTa?: string; children?: ReactNode }) {
   return (

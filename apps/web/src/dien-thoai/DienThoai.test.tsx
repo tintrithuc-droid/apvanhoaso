@@ -37,9 +37,9 @@ describe('trang điện thoại', () => {
   });
   it('đổi sang tiếng Anh', async () => {
     render(<KhungDienThoai dv={dv} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Đổi sang tiếng Anh' }));
+    await userEvent.click(screen.getByRole('button', { name: 'EN – Đổi sang tiếng Anh' }));
     expect(screen.getByRole('link', { name: 'Map' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Switch to Vietnamese' }));
+    await userEvent.click(screen.getByRole('button', { name: 'VI – Switch to Vietnamese' }));
   });
   it('đường dẫn lạ báo không tìm thấy', async () => {
     window.history.replaceState(null, '', '/khong-co');

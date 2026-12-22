@@ -144,7 +144,7 @@ function DanhSach({ api, toi }: { api: ApiNsx; toi: ToiNsx }) {
             <TheSo nhan="Chạy thử, đang dựng" gia={dem('chay_thu') + dem('dang_dung')} bieuTuong="hangCho" mau="o2" />
             <TheSo nhan="Tạm dừng" gia={dem('tam_dung')} bieuTuong="go" mau="o4" />
           </div>
-          <div className="the khung-bang">
+          <div className="the khung-bang" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang được">
             <table className="bang">
               <caption className="an">Danh sách xã, phường</caption>
               <thead>
@@ -411,7 +411,7 @@ function ChiTiet({ api, toi, ma }: { api: ApiNsx; toi: ToiNsx; ma: string }) {
         </div>
       )}
       <TaiKhoanCuaDonVi api={api} dv={dv} quanLy={quanLy} onDoi={(t) => { setTb(t); tai(); }} />
-      <div className="the khung-bang" style={{ marginTop: 16 }}>
+      <div className="the khung-bang" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang được" style={{ marginTop: 16 }}>
         <div className="the-dau"><h2>Nhật ký của đơn vị này</h2></div>
         <BangNhatKy ds={nk} coDonVi={false} />
       </div>
@@ -509,7 +509,7 @@ function NhatKyNsx({ api }: { api: ApiNsx }) {
       <DauTrang tieuDe="Nhật ký nhà sản xuất" moTa="100 thao tác gần nhất trên cổng nhà sản xuất. Nhật ký chỉ được ghi thêm." />
       <BaoLoi loi={loi} />
       {!ds && !loi && <DangTai />}
-      {ds && <div className="the khung-bang"><BangNhatKy ds={ds} coDonVi /></div>}
+      {ds && <div className="the khung-bang" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang được"><BangNhatKy ds={ds} coDonVi /></div>}
     </section>
   );
 }
@@ -573,7 +573,7 @@ function NoiDungCacXa({ api, batDau }: { api: ApiNsx; batDau: string[] }) {
       {!kq && !loi && <DangTai />}
       {kq && kq.muc.length === 0 && <Rong tieuDe="Không có mục nào khớp bộ lọc." />}
       {kq && kq.muc.length > 0 && (
-        <div className="the khung-bang">
+        <div className="the khung-bang" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang được">
           <table className="bang">
             <caption className="an">Nội dung các xã, phường: {kq.tong} mục</caption>
             <thead><tr><th scope="col">Tiêu đề</th><th scope="col">Đơn vị</th><th scope="col">Loại</th><th scope="col">Trạng thái</th><th scope="col">Cập nhật</th></tr></thead>
@@ -699,7 +699,7 @@ function TaiKhoanCuaDonVi({ api, dv, quanLy, onDoi }: { api: ApiNsx; dv: ChiTiet
     try { await viec(); } catch (e) { setLoi((e as Error).message); } finally { setDangLam(''); setHoi(null); }
   }
   return (
-    <div className="the khung-bang" style={{ marginTop: 16 }}>
+    <div className="the khung-bang" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang được" style={{ marginTop: 16 }}>
       <div className="the-dau">
         <h2>Tài khoản của đơn vị</h2>
         {quanLy && <button type="button" className="nut chinh nho" onClick={() => setThem(true)}><BieuTuong ten="them" /> Tạo tài khoản</button>}
@@ -848,7 +848,7 @@ function ManHinhCacXa({ api, toi }: { api: ApiNsx; toi: ToiNsx }) {
         <TheSo nhan="Mất kết nối" gia={dem('mat_ket_noi')} bieuTuong="canhBao" mau="o4" />
         <TheSo nhan="Chờ kích hoạt" gia={dem('cho_kich_hoat')} bieuTuong="hangCho" mau="o2" />
       </div>
-      <div className="the khung-bang">
+      <div className="the khung-bang" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang được">
         <div className="the-dau">
           <label htmlFor="loc-dv-mh" className="an">Lọc theo đơn vị</label>
           <select id="loc-dv-mh" value={loc} onChange={(e) => setLoc(e.target.value)}>

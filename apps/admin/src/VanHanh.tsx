@@ -73,7 +73,7 @@ export function TrangManHinh() {
             <TheSo nhan="Mất kết nối" gia={dem('mat_ket_noi')} bieuTuong="canhBao" mau="o2" />
             <TheSo nhan="Chờ kích hoạt" gia={dem('cho_kich_hoat')} bieuTuong="hangCho" mau="o1" />
           </div>
-          <div className="the khung-bang">
+          <div className="the khung-bang" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang được">
             <table className="bang">
               <caption className="an">Danh sách màn hình</caption>
               <thead><tr><th scope="col">Màn hình</th><th scope="col">Tình trạng</th><th scope="col">Cảm biến</th><th scope="col">Phiên bản</th><th scope="col">Báo gần nhất</th><th scope="col"><span className="an">Thao tác</span></th></tr></thead>
@@ -298,7 +298,7 @@ export function TrangGiaoDien() {
         ))}
       </div>
       <h2>Riêng từng {TG.coSo}</h2>
-      <div className="the khung-bang">
+      <div className="the khung-bang" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang được">
         <table className="bang">
           <thead><tr><th scope="col">{TG.CoSo}</th><th scope="col">Giao diện</th></tr></thead>
           <tbody>
@@ -348,7 +348,7 @@ export function TrangLichPhat() {
       {!ds && !loi && <DangTai />}
       {ds && ds.length === 0 && <Rong tieuDe="Chưa có lịch phát nào." />}
       {ds && ds.length > 0 && (
-        <div className="the khung-bang">
+        <div className="the khung-bang" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang được">
           <table className="bang">
             <thead><tr><th scope="col">Lịch</th><th scope="col">Phạm vi</th><th scope="col">Thời gian</th><th scope="col">Nội dung</th><th scope="col">Trạng thái</th><th scope="col"><span className="an">Thao tác</span></th></tr></thead>
             <tbody>
@@ -515,7 +515,7 @@ export function TrangThongKe() {
             <p className="phu nho-chu">{kq.tu} → {kq.den}</p>
           </div>
           <div className="hai-cot-lon">
-            <div className="the khung-bang">
+            <div className="the khung-bang" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang được">
               <div className="the-dau"><h2>Theo {TG.coSo}</h2></div>
               {theoAp.length === 0 ? <p className="phu" style={{ padding: '0 20px 16px' }}>Chưa có số liệu.</p> : (
                 <table className="bang">
@@ -524,7 +524,7 @@ export function TrangThongKe() {
                 </table>
               )}
             </div>
-            <div className="the khung-bang">
+            <div className="the khung-bang" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang được">
               <div className="the-dau"><h2>Được xem nhiều</h2></div>
               {kq.xem_nhieu.length === 0 ? <p className="phu" style={{ padding: '0 20px 16px' }}>Chưa có số liệu.</p> : (
                 <table className="bang">

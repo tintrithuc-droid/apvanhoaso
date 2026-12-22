@@ -100,7 +100,7 @@ export function TrangQuyTrinh<T extends DongQuyTrinh>(p: {
         <Rong tieuDe={tim || loc ? `Không có ${p.tenMuc} phù hợp bộ lọc.` : `Chưa có ${p.tenMuc} nào.`} moTa={`Bấm “${p.nutTao}” để bắt đầu.`} />
       )}
       {!!kq?.muc.length && (
-        <div className="khung-bang">
+        <div className="khung-bang" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang được">
           <table className="bang">
             <caption className="an">{p.tieuDe}: {kq.tong} mục</caption>
             <thead>

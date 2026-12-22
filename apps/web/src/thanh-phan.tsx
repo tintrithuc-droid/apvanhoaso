@@ -63,7 +63,8 @@ export function useTai<T>(ham: () => Promise<T>, phuThuoc: unknown[]) {
   return { ...kq, thuLai };
 }
 
-export function KhungTai<T>({ tai, children }: { tai: { du?: T; loi?: Error; dang: boolean; thuLai: () => void }; children: (du: T) => ReactNode }) {
+/** giuCho: chiều cao (px) giữ sẵn khi đang tải, bằng chiều cao nội dung thường gặp, để trang không dịch bố cục khi dữ liệu về. */
+export function KhungTai<T>({ tai, children, giuCho }: { tai: { du?: T; loi?: Error; dang: boolean; thuLai: () => void }; children: (du: T) => ReactNode; giuCho?: number }) {
   const { t } = useNgonNgu();
   if (tai.loi) {
     return (
@@ -73,6 +74,6 @@ export function KhungTai<T>({ tai, children }: { tai: { du?: T; loi?: Error; dan
       </div>
     );
   }
-  if (tai.du === undefined) return <div className="dang-tai" role="status" aria-live="polite"><span className="vong" aria-hidden="true" />{t('dangTai')}</div>;
+  if (tai.du === undefined) return <div className="dang-tai" role="status" aria-live="polite" style={giuCho ? { minHeight: giuCho } : undefined}><span className="vong" aria-hidden="true" />{t('dangTai')}</div>;
   return <>{children(tai.du)}</>;
 }

@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /quan-tri/
+Disallow: /man-hinh
+Disallow: /thu-radar
+Disallow: /api/

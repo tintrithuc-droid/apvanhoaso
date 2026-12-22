@@ -27,9 +27,9 @@
 .tr-nguoi.trong circle { fill: #c0392b; }
 .tr-nguoi text { font-size: 11px; font-weight: 700; text-anchor: middle; fill: var(--chu); }
 .tr-hang { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
-.tr-truot { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 0.875rem; font-weight: 600; min-width: 220px; }
+.tr-truot { flex: 1 1 260px; display: flex; align-items: center; gap: 8px; font-size: 0.875rem; font-weight: 600; min-width: 260px; white-space: nowrap; }
 .tr-truot input { flex: 1; }
-.tr-truot output { min-width: 7ch; font-variant-numeric: tabular-nums; }
+.tr-truot output { min-width: 11ch; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tr-kich-ban { display: grid; gap: 8px; margin-bottom: 8px; }
 .tr-kb {
   text-align: left; font: inherit; color: var(--chu); background: var(--nen); border: 1px solid var(--vien); border-radius: 12px;

@@ -5,6 +5,7 @@ export class LoiTai extends Error {
 }
 
 const GOC = '/api/v1';
+export const KHONG_KET_NOI = 'Không kết nối được máy chủ. Anh/chị kiểm tra mạng rồi bấm Thử lại.';
 /** Bộ nhớ ngắn hạn trong phiên: quay lại trang trước không phải tải lại. */
 const nho = new Map<string, { luc: number; du: Promise<unknown> }>();
 const GIU_MS = 60_000;
@@ -13,7 +14,13 @@ async function lay<T>(duong: string): Promise<T> {
   const c = nho.get(duong);
   if (c && Date.now() - c.luc < GIU_MS) return c.du as Promise<T>;
   const du = (async () => {
-    const r = await fetch(GOC + duong, { headers: { Accept: 'application/json' } });
+    let r: Response;
+    try {
+      r = await fetch(GOC + duong, { headers: { Accept: 'application/json' } });
+    } catch {
+      // Mất mạng / không tới được máy chủ: trình duyệt chỉ báo "Failed to fetch", thay bằng lời dễ hiểu.
+      throw new LoiTai(0, KHONG_KET_NOI);
+    }
     if (!r.ok) {
       const j = await r.json().catch(() => ({}));
       throw new LoiTai(r.status, j.thong_bao ?? (r.status === 404 ? 'Không tìm thấy' : 'Không tải được dữ liệu'));

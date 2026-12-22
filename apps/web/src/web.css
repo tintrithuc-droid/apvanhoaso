@@ -14,6 +14,8 @@
 body { margin: 0; }
 img { max-width: 100%; }
 a { color: var(--nhan); }
+/* Chữ dài không có dấu cách (đường dẫn dán vào tiêu đề…) tự xuống dòng, không làm trang cuộn ngang. */
+h1, h2, h3, p, strong, li, td, .the-dong-chu, .the-noi-bat-chu { overflow-wrap: anywhere; }
 h1 { font-size: 1.4rem; line-height: 1.3; margin: 0; font-weight: 800; }
 h2 { font-size: 1.12rem; margin: 20px 0 10px; font-weight: 700; }
 p { margin: 0 0 12px; }
@@ -79,7 +81,7 @@ button { font: inherit; color: inherit; }
 .hang-nhan { display: flex; gap: 8px; flex-wrap: wrap; }
 .ds-chip { list-style: none; margin: 0; padding: 0 0 4px; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 .chip {
-  flex: none; min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--vien); background: var(--be-mat);
+  flex: none; min-height: 44px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--vien); background: var(--be-mat);
   display: inline-flex; align-items: center; gap: 6px; font-size: 0.875rem; font-weight: 600; text-decoration: none; color: var(--chu); cursor: pointer; white-space: nowrap;
 }
 .chip-chon { background: var(--nhan); color: var(--chu-tren-nhan); border-color: var(--nhan); }
@@ -91,12 +93,13 @@ button { font: inherit; color: inherit; }
 .the-noi-bat-chu { position: absolute; left: 12px; right: 12px; bottom: 12px; background: var(--be-mat); border-radius: 16px; padding: 12px 14px; display: grid; gap: 6px; }
 .the-noi-bat-chu .nhan { justify-self: start; }
 .the-noi-bat-chu strong { font-size: 1rem; line-height: 1.35; }
+.the-giu-cho { background: color-mix(in srgb, var(--nhan) 12%, var(--be-mat)); }
 .luoi-loi-tat { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .loi-tat { display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; color: var(--chu); font-size: 0.82rem; font-weight: 600; text-align: center; }
 .o-mau { width: 56px; height: 56px; border-radius: 18px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .hang-tieu-de { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .hang-tieu-de h2 { margin: 6px 0 10px; }
-.hang-tieu-de a { font-size: 0.875rem; font-weight: 600; }
+.hang-tieu-de a { font-size: 0.875rem; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; padding: 0 2px; }
 
 /* Cuộn ngang sản phẩm */
 .cuon-ngang { list-style: none; margin: 0 -16px; padding: 0 16px 4px; display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; }
@@ -202,3 +205,4 @@ button { font: inherit; color: inherit; }
   .dt-khung, .dt-dieu-huong, .thanh-hanh-dong { max-width: min(1040px, 96vw); }
   .dt-khung { font-size: 1.125rem; }
 }
+.lien-cham { min-height: 44px; display: inline-flex; align-items: center; }

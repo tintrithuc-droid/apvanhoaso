@@ -23,5 +23,13 @@ napCauHinh().then((ch) => {
   datTenGoi(ch.don_vi);
   goc.render(<StrictMode><App /></StrictMode>);
 }).catch((e: Error) => {
-  goc.render(<main className="giua"><p role="alert" className="bao-loi">{e.message}</p></main>);
+  const thongBao = e instanceof TypeError || /failed to fetch/i.test(e.message) ? 'Không kết nối được máy chủ. Anh/chị kiểm tra mạng rồi bấm Thử lại.' : e.message;
+  goc.render(
+    <main className="giua">
+      <div role="alert" className="bao-loi">
+        <p>{thongBao}</p>
+        <button type="button" className="nut nut-chinh" onClick={() => window.location.reload()}>Thử lại</button>
+      </div>
+    </main>,
+  );
 });

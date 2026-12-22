@@ -49,7 +49,7 @@ const TU = {
   soDan: ['nhân khẩu', 'residents'],
   ketQua: ['kết quả', 'results'],
   khongThay: ['Không tìm thấy kết quả phù hợp.', 'No matching results.'],
-  doiNgonNgu: ['Đổi sang tiếng Anh', 'Switch to Vietnamese'],
+  doiNgonNgu: ['EN – Đổi sang tiếng Anh', 'VI – Switch to Vietnamese'],
   dieuHuongChinh: ['Điều hướng chính', 'Main navigation'],
   duLieuMinhHoa: ['Ảnh minh họa', 'Illustration'],
   lienHe: ['Liên hệ', 'Contact'],

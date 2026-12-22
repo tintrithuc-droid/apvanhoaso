@@ -12,6 +12,9 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 h1 { font-size: 1.6rem; margin: 0; }
+/* Chữ dài không dấu cách (đường dẫn dán vào tiêu đề…) tự xuống dòng, không đẩy nút ra ngoài màn hình. */
+h1, h2, h3, p, strong, li, td, th, dd, .o-tieu-de { overflow-wrap: anywhere; }
+.dau-trang-noi-dung > div, .dau-trang nav { min-width: 0; }
 h2 { font-size: 1.2rem; margin: 0 0 12px; }
 .phu { color: var(--chu-phu); margin: 0; font-size: 0.93rem; }
 .an { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

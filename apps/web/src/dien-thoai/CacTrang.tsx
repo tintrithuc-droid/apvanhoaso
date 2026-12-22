@@ -103,6 +103,8 @@ export function TrangChu({ dv }: { dv: DonVi }) {
         <BieuTuong ten="tim" co={20} />
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('goiYTim')} aria-label={t('timKiem')} enterKeyHint="search" />
       </form>
+      {/* Giữ chỗ cho thẻ tin nổi bật khi đang tải: các khối bên dưới không bị đẩy xuống khi người dân đang đọc/chạm. */}
+      {tin.du === undefined && !tin.loi && <div className="the-noi-bat the-giu-cho" aria-hidden="true" />}
       {noiBat && (
         <Lien href={`/noi-dung/${noiBat.id}`} className="the-noi-bat">
           <Anh src={noiBat.anh_bia} alt="" className="anh-phu-kin" />
@@ -122,7 +124,7 @@ export function TrangChu({ dv }: { dv: DonVi }) {
       </div>
       <section aria-labelledby="h-dac-san">
         <div className="hang-tieu-de"><h2 id="h-dac-san">{t('dacSan')}</h2><Lien href="/san-pham">{t('xemTatCa')}</Lien></div>
-        <KhungTai tai={sp}>{(ds) => ds.length === 0 ? <p className="phu">{t('khongCo')}</p> : (
+        <KhungTai tai={sp} giuCho={196}>{(ds) => ds.length === 0 ? <p className="phu">{t('khongCo')}</p> : (
           <ul className="cuon-ngang">
             {ds.slice(0, 10).map((s) => (
               <li key={s.id}><Lien href={`/san-pham/${s.id}`} className="the-sp-nho">
@@ -141,7 +143,7 @@ export function TrangChu({ dv }: { dv: DonVi }) {
       </Lien>
       <section aria-labelledby="h-tin">
         <div className="hang-tieu-de"><h2 id="h-tin">{t('tinTuc')}</h2><Lien href="/tin">{t('xemTatCa')}</Lien></div>
-        <KhungTai tai={tin}>{(ds) => <DsNoiDung ds={ds.filter((n) => n.id !== noiBat?.id).slice(0, 4)} />}</KhungTai>
+        <KhungTai tai={tin} giuCho={330}>{(ds) => <DsNoiDung ds={ds.filter((n) => n.id !== noiBat?.id).slice(0, 4)} />}</KhungTai>
       </section>
       <section aria-labelledby="h-ap">
         <h2 id="h-ap">{`${TG.CoSo === 'Ấp' ? t('cacAp') : `Các ${TG.coSo}`}`}</h2>
@@ -470,7 +472,7 @@ export function ChiTietDiem({ id }: { id: number }) {
               <div className="hang-nut"><NutNghe vanBan={`${d.ten}. ${d.mo_ta}`} id={d.id} /></div>
               {doanVan(d.mo_ta).map((p, k) => <p key={k}>{p}</p>)}
               {spTai.length > 0 && <section aria-labelledby="h-sp-tai"><h2 id="h-sp-tai">{t('dacSan')}</h2><DsSanPham ds={spTai} /></section>}
-              <p><Lien href={`/ban-do?diem=${d.id}${d.ap_ma ? `&ap=${d.ap_ma}` : ''}`}>{t('xemTrenBanDo')}</Lien></p>
+              <p><Lien className="lien-cham" href={`/ban-do?diem=${d.id}${d.ap_ma ? `&ap=${d.ap_ma}` : ''}`}>{t('xemTrenBanDo')}</Lien></p>
             </div>
             <div className="thanh-hanh-dong">
               {d.lien_he && <a className="nut nut-phu" href={`tel:${d.lien_he.replace(/[^\d+]/g, '')}`}><BieuTuong ten="dienThoai" co={20} /> {t('goiDien')}</a>}

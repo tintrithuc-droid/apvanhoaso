@@ -50,7 +50,7 @@ chay().catch((e: Error) => {
   goc.render(
     <main className="giua">
       <div className="khung-loi" role="alert">
-        <p>{e.message || 'Không tải được trang.'}</p>
+        <p>{e instanceof TypeError || !e.message ? 'Không tải được trang. Anh/chị kiểm tra mạng rồi bấm Thử lại.' : e.message}</p>
         <button type="button" className="nut nut-chinh" onClick={() => window.location.reload()}>Thử lại</button>
       </div>
     </main>,

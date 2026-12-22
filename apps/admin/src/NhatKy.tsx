@@ -21,7 +21,7 @@ export function NhatKy() {
       <BaoLoi loi={loi} />
       {!ds && !loi && <DangTai />}
       {ds && (
-        <div className="the khung-bang">
+        <div className="the khung-bang" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang được">
           <table className="bang">
             <thead><tr><th scope="col">Thời điểm</th><th scope="col">Người thực hiện</th><th scope="col">Thao tác</th><th scope="col">Đối tượng</th></tr></thead>
             <tbody>

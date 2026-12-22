@@ -10,6 +10,8 @@
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
+		# Trình duyệt chỉ vào bằng HTTPS (Caddy ngoài cùng lo chứng chỉ; tiêu đề đi kèm mọi trang).
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	}
 	# Màn hình tại ấp được nhúng vào môi trường thử radar (/thu-radar) cùng tên miền: cho phép khung cùng nguồn, vẫn chặn trang ngoài.
 	# (Hai khối loại trừ nhau: Caddy xếp các chỉ thị header theo độ cụ thể của bộ lọc nên không ghi đè được nhau.)
@@ -17,17 +19,18 @@
 	@khac not path /man-hinh /man-hinh/*
 	header @khac Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: {$BAN_DO_ORIGIN}; connect-src 'self' {$BAN_DO_ORIGIN}; worker-src 'self' blob:; media-src 'self' https:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
 	header @man_hinh Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: {$BAN_DO_ORIGIN}; connect-src 'self' {$BAN_DO_ORIGIN}; worker-src 'self' blob:; media-src 'self' https:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'"
-	@assets path /assets/*
-	header @assets Cache-Control "public, max-age=31536000, immutable"
 	@sw path /sw.js /manifest.webmanifest
 	header @sw Cache-Control "no-cache"
 	# Trang HTML (mọi đường dẫn không phải tệp đóng gói/ô bản đồ/ứng dụng) luôn hỏi lại máy chủ để nhận bản mới sau mỗi lần cài.
-	@trang not path /assets/* /o-ban-do/* /ung-dung/* /sw.js /manifest.webmanifest
+	@trang not path /assets/* /o-ban-do/* /ung-dung/* /sw.js /manifest.webmanifest /api/* /d/*
 	header @trang Cache-Control "no-cache"
 	# Gõ thiếu "/" cuối vào trang quản trị (khi trang quản trị dùng chung tên miền).
 	redir /quan-tri /quan-tri/ 308
 	# Tệp đóng gói không tồn tại: 404 thật (không trả index.html kèm bộ nhớ đệm 1 năm).
+	# Tên tệp có mã băm nên lưu lâu dài được; chỉ gắn khi tệp có thật (404 không được lưu).
 	handle /assets/* {
+		@co file
+		header @co Cache-Control "public, max-age=31536000, immutable"
 		file_server
 	}
 	# Bản cài ứng dụng Android cho màn hình tại ấp (thư mục gắn từ máy chủ, xem apps/kiosk-android/README.md).
@@ -55,6 +58,13 @@
 				header_up -Pragma
 				header_up Referer "https://apvanhoaso.trithucsoft.vn/"
 				header_down -Set-Cookie
+				# Không chuyển tiếp tiêu đề nội bộ của máy chủ OSM.
+				header_down -X-Served-By
+				header_down -X-Tilerender
+				header_down -X-Timer
+				header_down -X-Cache
+				header_down -X-Cache-Hits
+				header_down -Via
 			}
 		}
 		respond 404
