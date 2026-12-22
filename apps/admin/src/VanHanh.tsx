@@ -863,7 +863,7 @@ function KetNoiRadar({ nb, doiNb, baoLoi }: {
   return (
     <details className="khung-goi-y" open={!!cong || !!nb.baud || (nb.giao_thuc ?? 'tu_dong') !== 'tu_dong' || !!nb.lenh_hoi_hex || !!nb.mau_co_hex || !!nb.mau_khong_hex || Object.keys(loiKetNoiRadar(nb)).length > 0}>
       <summary>Kết nối radar (kỹ thuật viên)</summary>
-      <p className="goi-y">Để Tự dò thì màn hình chỉ nghe lần lượt các cổng serial trên bo mạch, rồi bộ chuyển USB, ở tốc độ 9600, 115200, 256000 (nhận LD2410 hoặc mẫu hex đã khai báo); muốn gửi lệnh hỏi (ví dụ F0) thì phải chọn cổng ở đây hoặc kỹ thuật viên đã lưu cổng trên màn hình. Kỹ thuật viên cũng thử và lưu được ngay trên màn hình (Cài đặt › Thử cổng radar); ô nào điền ở đây thì ô đó được ưu tiên hơn giá trị lưu trên màn hình.</p>
+      <p className="goi-y">Để Tự dò thì màn hình thử lần lượt các cổng serial trên bo mạch, rồi bộ chuyển USB, ở tốc độ 9600, 115200, 256000 (nhận LD2410 hoặc mẫu hex đã khai báo). Trên cổng bo mạch, màn hình gửi lệnh hỏi đã khai báo, để trống thì gửi F0; trên USB chỉ gửi khi có khai báo lệnh hỏi. Kỹ thuật viên cũng thử và lưu được ngay trên màn hình (Cài đặt › Thử cổng radar); ô nào điền ở đây thì ô đó được ưu tiên hơn giá trị lưu trên màn hình.</p>
       <div className="hai-cot">
         <O id="cong" nhan="Cổng">
           <select id="bm-cong" value={loaiCong} onChange={(e) => doiNb({ cong: e.target.value === '' ? '' : e.target.value === 'usb' ? 'usb' : '/dev/ttyS3' })}>
