@@ -48,5 +48,6 @@ describe('luồng đăng nhập bắt buộc OTP', () => {
     const doi = Object.fromEntries(ghi.filter((g) => g.m === 'PUT' && g.u.endsWith('/executions')).map((g) => [g.b!.id, g.b!.requirement]));
     expect(doi).toEqual({ cond: 'REQUIRED', dk: 'DISABLED', otp: 'REQUIRED' });
     expect(ghi.some((g) => g.m === 'PUT' && g.u === '/apvhs-x' && g.b?.browserFlow === 'browser-otp-bat-buoc')).toBe(true);
+    expect(ghi.some((g) => g.m === 'PUT' && g.u.endsWith('/required-actions/delete_credential') && g.b?.enabled === false)).toBe(true);
   });
 });

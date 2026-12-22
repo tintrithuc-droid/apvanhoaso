@@ -253,6 +253,9 @@ export function taoCapPhatKeycloak(ch: CauHinhCapPhat): CapPhatRealm {
     }
     await doiMuc(otp, 'REQUIRED');
     await goi('PUT', `/${r}`, { browserFlow: LUONG_OTP });
+    // Tắt việc người dùng tự xóa thông tin đăng nhập (gồm thiết bị OTP) ở trang tài khoản; realm cũ không có mục này thì Keycloak trả 404, bỏ qua.
+    await goi('PUT', `/${r}/authentication/required-actions/delete_credential`,
+      { alias: 'delete_credential', name: 'Delete Credential', providerId: 'delete_credential', enabled: false, defaultAction: false, priority: 100, config: {} });
   }
 
   async function hoanTatRealm(yc: YeuCauTaoRealm): Promise<KetQuaTaoRealm> {

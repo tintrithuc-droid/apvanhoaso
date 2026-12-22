@@ -71,7 +71,7 @@ Không công bố cổng API ra mạng Docker dùng chung với dịch vụ khá
   `http://localhost:5173` khỏi client `apvhs-admin`/`apvhs-nsx` (chỉ dùng khi phát triển trên máy cá nhân, tạo realm riêng).
 - Xác thực hai lớp luôn bắt buộc: realm dùng luồng đăng nhập `browser-otp-bat-buoc` (chép từ `browser`, bước "OTP Form" và
   nhánh chứa nó là REQUIRED, điều kiện "user configured" tắt). Người dùng tự xóa OTP ở trang tài khoản thì lần sau buộc cài
-  lại. Realm do cổng nhà sản xuất tạo được cấu hình tự động; realm `apvhs` và `nha-san-xuat` đã cấu hình tay ngày 22/12/2026.
+  lại; hành động `delete_credential` tắt nên không tự gỡ được. Realm do cổng nhà sản xuất tạo được cấu hình tự động; realm `apvhs` và `nha-san-xuat` đã cấu hình tay ngày 22/12/2026.
   Quay lại cách cũ: đặt Browser flow của realm về `browser`.
 - Cấu hình máy chủ thư (SMTP) cho realm mẫu để thư mời quản trị xã gửi được; nếu chưa có, cổng báo
   "chưa gửi được thư mời" và gửi lại trong Keycloak.
