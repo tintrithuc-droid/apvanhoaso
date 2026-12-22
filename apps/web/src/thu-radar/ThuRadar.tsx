@@ -72,7 +72,7 @@ export function TrangThuRadar() {
       setApId((x) => x ?? j.man_hinh.ap_id);
       // Thông số mặc định của xã, trừ khi trang quản trị mở kèm thông số của màn hình đang sửa (?kc=&dn=&giu=&cho=).
       const nb = j.cau_hinh.nhan_biet;
-      const lay = (k: string, md: number, a: number, b: number) => { const v = Number(thamSo.get(k)); return thamSo.has(k) && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : md; };
+      const lay = (k: string, md: number, a: number, b: number) => { const r = thamSo.get(k)?.trim(); const v = Number(r); return r && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : md; };
       setCh((c) => ({
         ...c, khoang_cach_m: lay('kc', nb.khoang_cach_m, 0.3, 6), do_nhay: Math.round(lay('dn', nb.do_nhay, 1, 9)), giu_giay: Math.round(lay('giu', nb.giu_giay, 5, 600)),
         cho_sau_giay: Math.round(lay('cho', j.cau_hinh.cho_sau_giay, 15, 1800)), doc_tu_dong: thamSo.has('doc') ? thamSo.get('doc') === '1' : j.cau_hinh.doc_tu_dong,

@@ -77,7 +77,7 @@ export const KICH_BAN: KichBan[] = [
   {
     ma: 'luot-qua', ten: 'Lướt qua sát màn hình',
     moTa: 'Một người đi vụt qua ở 0,8 m trong chưa đến nửa giây.',
-    mongDoi: 'Với độ nhạy 5 trở xuống, bộ lọc bỏ qua (chưa đủ số lần đọc liên tiếp); độ nhạy 7 trở lên thì tính là có người.',
+    mongDoi: 'Với độ nhạy 5 trở xuống, bộ lọc bỏ qua (chưa đủ số lần đọc liên tiếp); độ nhạy 6 trở lên thì tính là có người.',
     buoc: [{ tu: 0, den: 1, dau: null }, { tu: 1, den: 1.4, dau: 0.8 }, { tu: 1.4, den: 4, dau: null }],
   },
   {
