@@ -12,6 +12,12 @@ import { baoGiaLap, useVanHanh, useVanHanhGiaLap, type TrangThaiVanHanh } from '
 const BanDo = lazy(() => import('../BanDo').then((m) => ({ default: m.BanDo })));
 
 const goc = () => window.location.origin;
+/** Đường dẫn mã QR: /d/<mã> (đếm lượt quét). Màn hình giả lập (trang thử radar) dẫn thẳng tới trang, không tính lượt quét thật. */
+const TRANG_QR: Record<string, string> = { a: '/ap/', n: '/noi-dung/', s: '/san-pham/', d: '/diem/' };
+function qrUrl(ma: string) {
+  if (new URLSearchParams(window.location.search).has('gia-lap')) return `${goc()}${TRANG_QR[ma[0]!] ?? '/'}${ma.slice(1)}`;
+  return `${goc()}/d/${ma}`;
+}
 const TEN_LOAI: Record<LoaiNoiDung, string> = { tin: 'Tin tức', lich_su: 'Lịch sử, truyền thống', sach: 'Sách điện tử', anh: 'Ảnh và video', video: 'Ảnh và video' };
 
 // ======================= Gốc: kích hoạt hoặc vận hành =======================
@@ -246,7 +252,7 @@ function ManCho({ du, chao, tenAp, onCham }: { du: DuLieuMay; chao: boolean; ten
       <div className={`mh-chao${chao ? ' hien' : ''}`} aria-live="polite">{chao ? 'Xin chào bà con! Mời chạm vào màn hình để xem thông tin.' : ''}</div>
       <div className="mh-cho-chan">
         <span className="mh-cham"><span className="mh-gon" aria-hidden="true" />Chạm vào màn hình để bắt đầu</span>
-        {apMa && <span className="mh-qr-nho"><MaQr url={`${goc()}/d/a${apMa}`} co={150} moTa="Mã QR mở trang của ấp trên điện thoại" /><span>Quét để xem<br />trên điện thoại</span></span>}
+        {apMa && <span className="mh-qr-nho"><MaQr url={qrUrl(`a${apMa}`)} co={150} moTa="Mã QR mở trang của ấp trên điện thoại" /><span>Quét để xem<br />trên điện thoại</span></span>}
       </div>
     </button>
   );
@@ -348,7 +354,7 @@ function NoiDungMh({ du, id, vh }: { du: DuLieuMay; id: number; vh: TrangThaiVan
   const n = du.noi_dung.find((x) => x.id === id);
   useEffect(() => { if (n) vh.dem('xem_noi_dung', id); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!n) return <main className="mh-trang"><p className="mh-chu-vua">Nội dung đã được gỡ.</p></main>;
-  const qr = { url: `${goc()}/d/n${n.id}`, moTa: 'Mã QR mở bài này trên điện thoại' };
+  const qr = { url: qrUrl(`n${n.id}`), moTa: 'Mã QR mở bài này trên điện thoại' };
   if (n.loai === 'sach') {
     const trang = du.trang_sach.filter((t) => t.noi_dung_id === n.id).sort((a, b) => a.so_trang - b.so_trang);
     return <main className="mh-trang mh-doc-sach"><TieuDeMh tieuDe={n.tieu_de} phu="Sách điện tử" qr={qr} /><LatSach ten={n.tieu_de} trang={trang} /></main>;
@@ -374,7 +380,7 @@ function ApMh({ du }: { du: DuLieuMay }) {
   if (chon) {
     return (
       <main className="mh-trang mh-bai">
-        <TieuDeMh tieuDe={chon.tieu_de} phu="Lịch sử, truyền thống" qr={{ url: `${goc()}/d/n${chon.id}`, moTa: 'Mã QR mở bài này trên điện thoại' }} />
+        <TieuDeMh tieuDe={chon.tieu_de} phu="Lịch sử, truyền thống" qr={{ url: qrUrl(`n${chon.id}`), moTa: 'Mã QR mở bài này trên điện thoại' }} />
         {chon.anh_bia && <Anh src={chon.anh_bia} alt="" className="mh-anh-bai" />}
         <div className="mh-van-ban">{doanVan(chon.than_bai).map((p, k) => <p key={k}>{p}</p>)}</div>
         <button type="button" className="mh-nut mh-nut-phu" onClick={() => setChon(null)}>Về giới thiệu {ap?.ten}</button>
@@ -383,7 +389,7 @@ function ApMh({ du }: { du: DuLieuMay }) {
   }
   return (
     <main className="mh-trang mh-bai">
-      <TieuDeMh tieuDe={ap ? ap.ten : du.don_vi.ten} phu="Giới thiệu, lịch sử" qr={ap ? { url: `${goc()}/d/a${ap.ma}`, moTa: 'Mã QR mở trang ấp trên điện thoại' } : undefined} />
+      <TieuDeMh tieuDe={ap ? ap.ten : du.don_vi.ten} phu="Giới thiệu, lịch sử" qr={ap ? { url: qrUrl(`a${ap.ma}`), moTa: 'Mã QR mở trang ấp trên điện thoại' } : undefined} />
       {ap?.anh_bia && <Anh src={ap.anh_bia} alt="" className="mh-anh-bai" />}
       {ap && (ap.so_ho || ap.so_dan) ? <p className="mh-hang-so">{ap.so_ho ? <span><strong>{ap.so_ho.toLocaleString('vi-VN')}</strong> hộ</span> : null}{ap.so_dan ? <span><strong>{ap.so_dan.toLocaleString('vi-VN')}</strong> nhân khẩu</span> : null}</p> : null}
       <div className="mh-van-ban">{doanVan(ap?.gioi_thieu ?? '').map((p, k) => <p key={k}>{p}</p>)}</div>
@@ -429,7 +435,7 @@ function SanPhamCtMh({ du, id, vh, den }: { du: DuLieuMay; id: number; vh: Trang
   const noi = s.diem_id ? du.diem.find((d) => d.id === s.diem_id) : undefined;
   return (
     <main className="mh-trang mh-bai">
-      <TieuDeMh tieuDe={s.ten} phu={s.chu_the} qr={{ url: `${goc()}/d/s${s.id}`, moTa: 'Mã QR mở sản phẩm trên điện thoại' }} />
+      <TieuDeMh tieuDe={s.ten} phu={s.chu_the} qr={{ url: qrUrl(`s${s.id}`), moTa: 'Mã QR mở sản phẩm trên điện thoại' }} />
       <Anh src={s.anh_bia} alt={s.ten} className="mh-anh-bai" />
       <div className="mh-hang-nut"><NhanSao n={s.hang_sao} /><NutDoc vanBan={`${s.ten}. ${s.mo_ta}`} vh={vh} id={s.id} /></div>
       <div className="mh-luoi-tt">
@@ -451,7 +457,7 @@ function DiemMh({ du, id, vh, den }: { du: DuLieuMay; id: number; vh: TrangThaiV
   const sp = du.san_pham.filter((s) => s.diem_id === d.id);
   return (
     <main className="mh-trang mh-bai">
-      <TieuDeMh tieuDe={d.ten} phu={TEN_LOAI_DIEM[d.loai].vi} qr={{ url: `${goc()}/d/d${d.id}`, moTa: 'Mã QR mở điểm này và chỉ đường trên điện thoại' }} />
+      <TieuDeMh tieuDe={d.ten} phu={TEN_LOAI_DIEM[d.loai].vi} qr={{ url: qrUrl(`d${d.id}`), moTa: 'Mã QR mở điểm này và chỉ đường trên điện thoại' }} />
       <Anh src={d.anh_bia} alt={d.ten} className="mh-anh-bai" />
       <div className="mh-hang-nut"><NutDoc vanBan={`${d.ten}. ${d.mo_ta}`} vh={vh} id={d.id} /></div>
       <div className="mh-luoi-tt">
@@ -488,7 +494,7 @@ function BanDoMh({ du, diemChon, den }: { du: DuLieuMay; diemChon?: number; den:
           <Anh src={dang.anh_bia} alt="" className="mh-dong-anh" />
           <div className="mh-dong-chu"><strong>{dang.ten}</strong><span>{TEN_LOAI_DIEM[dang.loai].vi}{dang.dia_chi ? ` · ${dang.dia_chi}` : ''}</span></div>
           <button type="button" className="mh-nut mh-nut-chinh" onClick={() => den({ kieu: 'diem', id: dang.id })}>Xem chi tiết</button>
-          <div className="mh-qr-nho"><MaQr url={`${goc()}/d/d${dang.id}`} co={120} moTa="Mã QR chỉ đường trên điện thoại" /><span>Quét để<br />chỉ đường</span></div>
+          <div className="mh-qr-nho"><MaQr url={qrUrl(`d${dang.id}`)} co={120} moTa="Mã QR chỉ đường trên điện thoại" /><span>Quét để<br />chỉ đường</span></div>
         </div>
       )}
       <ul className="mh-ds mh-ds-diem">
