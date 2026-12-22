@@ -69,8 +69,10 @@ Không công bố cổng API ra mạng Docker dùng chung với dịch vụ khá
   chữ số. Realm đã nhập trước ngày 22/12/2026 cập nhật bằng `kcadm.sh update realms/<realm> -s eventsEnabled=true
   -s eventsExpiration=7776000 -s adminEventsEnabled=true -s adminEventsDetailsEnabled=true -s 'passwordPolicy=…'`, và bỏ địa chỉ
   `http://localhost:5173` khỏi client `apvhs-admin`/`apvhs-nsx` (chỉ dùng khi phát triển trên máy cá nhân, tạo realm riêng).
-- Xác thực hai lớp: bắt buộc cài khi đăng nhập lần đầu. Kiểm tra trên Keycloak đang chạy rằng người dùng không tự gỡ được
-  thiết bị OTP ở trang tài khoản; nếu gỡ được, đặt bước "OTP Form" của luồng browser là REQUIRED.
+- Xác thực hai lớp luôn bắt buộc: realm dùng luồng đăng nhập `browser-otp-bat-buoc` (chép từ `browser`, bước "OTP Form" và
+  nhánh chứa nó là REQUIRED, điều kiện "user configured" tắt). Người dùng tự xóa OTP ở trang tài khoản thì lần sau buộc cài
+  lại. Realm do cổng nhà sản xuất tạo được cấu hình tự động; realm `apvhs` và `nha-san-xuat` đã cấu hình tay ngày 22/12/2026.
+  Quay lại cách cũ: đặt Browser flow của realm về `browser`.
 - Cấu hình máy chủ thư (SMTP) cho realm mẫu để thư mời quản trị xã gửi được; nếu chưa có, cổng báo
   "chưa gửi được thư mời" và gửi lại trong Keycloak.
 
