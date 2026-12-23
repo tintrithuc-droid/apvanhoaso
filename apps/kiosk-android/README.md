@@ -114,6 +114,7 @@ Cảm biến được cấu hình trong trang quản trị, mục Màn hình →
 - **Radar (mặc định):**
   - Nối module qua bộ chuyển USB–UART (TX module → RX bộ chuyển, RX → TX, GND chung, nguồn 5 V).
   - Ứng dụng tự dò: khung LD2410 ở 256000 baud, rồi dòng chữ ở 115200 và 9600 baud.
+  - Module gắn bo màn hình 55" (đo ngày 23/12/2026): cổng `/dev/ttyS1`, 115200 baud, gửi dòng `2,R:228cm,P:35` (trạng thái, khoảng cách, mức tín hiệu) và `have alarm` khoảng 0,1 giây một lần khi có người. Ứng dụng nhận dạng được dạng này cả khi tự dò; hết dòng báo có người quá thời gian giữ thì coi là không còn người.
   - Chỉ tính người trong phạm vi khoảng cách đã đặt.
 - **Camera (tùy chọn):**
   - Mỗi khung hình chỉ lấy độ sáng trung bình của lưới 32×24 ô để so với khung trước.

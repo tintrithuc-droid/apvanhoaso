@@ -111,4 +111,22 @@ class RadarTest {
         assertTrue(bd.nap("ON 120cm\r\n".toByteArray()).isEmpty())
         assertEquals(null, bd.daChot)
     }
+
+    @Test
+    fun `dòng chữ module màn hình 55 inch - R cm P và alarm`() {
+        val bo = BoDocDongChu()
+        val du = "2,R:228cm,P:35\r\nhave alarm\r\n0,R:0cm,P:0\r\nno alarm\r\n".toByteArray()
+        val kq = bo.nap(du)
+        assertEquals(listOf(KetQuaRadar(true, 2.28, 35), KetQuaRadar(true), KetQuaRadar(false), KetQuaRadar(false)), kq)
+    }
+
+    @Test
+    fun `tự dò cổng chưa chỉ định nhận dạng R cm nhưng bỏ dòng 0 1`() {
+        val tuDo = BoDocTuDo(choDongChu = false)
+        assertTrue(tuDo.nap("1\r\n0\r\nON\r\n".toByteArray()).isEmpty())
+        assertEquals(null, tuDo.daChot)
+        val kq = tuDo.nap("2,R:150cm,P:60\r\n".toByteArray())
+        assertEquals(listOf(KetQuaRadar(true, 1.5, 60)), kq)
+        assertEquals("dong_chu", tuDo.daChot)
+    }
 }

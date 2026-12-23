@@ -82,8 +82,13 @@ class BoDocLd2410 : BoDocRadar {
     }
 }
 
-/** Bộ đọc dòng chữ: mỗi dòng một trạng thái; có thể kèm khoảng cách "ON 1.2" (mét) hoặc "ON 120cm". */
-class BoDocDongChu : BoDocRadar {
+/**
+ * Bộ đọc dòng chữ: mỗi dòng một trạng thái; có thể kèm khoảng cách "ON 1.2" (mét) hoặc "ON 120cm".
+ * Nhận cả dạng của module gắn bo màn hình 55" (đo thật 23/12/2026, /dev/ttyS1, 115200 baud):
+ * "2,R:228cm,P:35" (số đầu là trạng thái, 0 = không có người; R = khoảng cách; P = mức tín hiệu) và "have alarm" / "no alarm".
+ * [chiDangManh] = true khi đang tự dò cổng chưa chỉ định: chỉ nhận hai dạng có dấu hiệu rõ đó, bỏ "0"/"1"/"on" dễ nhầm thiết bị khác.
+ */
+class BoDocDongChu(private val chiDangManh: Boolean = false) : BoDocRadar {
     private val sb = StringBuilder()
     private val co = setOf("on", "1", "occupied", "presence", "present", "true", "co")
     private val khong = setOf("off", "0", "vacant", "absent", "none", "false", "khong")
@@ -100,8 +105,19 @@ class BoDocDongChu : BoDocRadar {
         return kq
     }
 
+    private val dangR = Regex("""^(?:(\d+)\s*,\s*)?r\s*:\s*(\d+(?:\.\d+)?)\s*cm(?:\s*,\s*p\s*:\s*(\d+))?$""")
+    private val dangBao = Regex("""^(have|no|not|none)\s+alarm$""")
+
     private fun docDong(dong: String): KetQuaRadar? {
-        val phan = dong.trim().lowercase().split(Regex("[\\s,;:=]+")).filter { it.isNotEmpty() }
+        val t = dong.trim().lowercase()
+        dangR.find(t)?.let { m ->
+            val trangThai = m.groupValues[1].toIntOrNull()
+            if (trangThai == 0) return KetQuaRadar(false)
+            return KetQuaRadar(true, m.groupValues[2].toDouble() / 100, m.groupValues[3].toIntOrNull()?.coerceIn(0, 100))
+        }
+        dangBao.find(t)?.let { m -> return KetQuaRadar(m.groupValues[1] == "have") }
+        if (chiDangManh) return null
+        val phan = t.split(Regex("[\\s,;:=]+")).filter { it.isNotEmpty() }
         if (phan.isEmpty()) return null
         val coNguoi = when (phan[0]) { in co -> true; in khong -> false; else -> return null }
         val kc = phan.getOrNull(1)?.let { s ->
@@ -217,7 +233,7 @@ class BoDocTuDo(
         else -> buildList {
             if (mau.coMau) add("mau_hex" to mau)
             add("ld2410" to BoDocLd2410())
-            if (choDongChu) add("dong_chu" to BoDocDongChu())
+            add("dong_chu" to BoDocDongChu(chiDangManh = !choDongChu))
         }
     }
 
