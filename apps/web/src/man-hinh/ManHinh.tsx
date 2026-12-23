@@ -505,7 +505,7 @@ function DiemMh({ du, id, vh, den }: { du: DuLieuMay; id: number; vh: TrangThaiV
       </div>
       {noiBat.length > 0 && <>
         <h2 className="mh-h2">Điểm nổi bật</h2>
-        <ul className="ds-noi-bat mh-noi-bat">{noiBat.map((x, k) => <li key={k}>{x}</li>)}</ul>
+        <ul className="ds-noi-bat mh-ds-noi-bat">{noiBat.map((x, k) => <li key={k}>{x}</li>)}</ul>
       </>}
       <div className="mh-van-ban">{doanVan(d.mo_ta).map((p, k) => <p key={k}>{p}</p>)}</div>
       {d.duong_vao && <div className="the-duong-vao mh-duong-vao"><h2><BieuTuong ten="co" co={36} /> Đường vào</h2>{doanVan(d.duong_vao).map((p, k) => <p key={k}>{p}</p>)}</div>}

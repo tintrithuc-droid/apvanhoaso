@@ -61,7 +61,7 @@ const TU = {
   viTriLoi: ['Không lấy được vị trí. Ra chỗ thoáng hoặc bật định vị (GPS) rồi thử lại.', 'Could not get your location. Turn on GPS and retry.'],
   viTriKhongHoTro: ['Máy này không hỗ trợ lấy vị trí.', 'This device cannot share location.'],
   ganBanNhat: ['Gần bạn nhất', 'Nearest first'],
-  cachBan: ['cách bạn', 'away'],
+  cachBan: ['Khoảng cách', 'Distance'],
   xeMay: ['Xe máy', 'Motorbike'],
   diBo: ['Đi bộ', 'Walk'],
   kieuDi: ['Cách đi', 'Travel mode'],

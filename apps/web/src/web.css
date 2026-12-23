@@ -202,7 +202,7 @@ button { font: inherit; color: inherit; }
 .the-tom-tat { display: grid; gap: 8px; padding: 14px 16px; border-radius: 18px; background: var(--be-mat); box-shadow: var(--bong); justify-items: start; }
 .tom-tat-so { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .tom-tat-so strong { font-size: 1.6rem; color: #1565C0; line-height: 1.2; }
-.the-duong-vao { padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--o2-nen) 70%, var(--be-mat)); border-left: 4px solid var(--o2-chu); }
+.the-duong-vao { padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--o2-nen) 28%, var(--be-mat)); border-left: 4px solid var(--o2-chu); }
 .the-duong-vao h2 { display: flex; align-items: center; gap: 8px; font-size: 1rem; margin: 0 0 4px; }
 .the-duong-vao p { margin: 4px 0; }
 .ds-buoc { list-style: none; margin: 0; padding: 0; display: grid; background: var(--be-mat); border-radius: 18px; box-shadow: var(--bong); overflow: hidden; }
