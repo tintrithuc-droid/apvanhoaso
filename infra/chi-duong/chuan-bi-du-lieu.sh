@@ -7,7 +7,7 @@
 #
 # Các bước: tải bản đồ Việt Nam của Geofabrik (OpenStreetMap, giấy phép ODbL) → cắt theo khung VUNG bằng osmium →
 # osrm-extract/partition/customize cho xe máy (hồ sơ bicycle: đi được đường nhỏ, đường đất, không vào cao tốc)
-# và đi bộ (hồ sơ foot) → thay dữ liệu đang chạy bằng một lần đổi tên thư mục → khởi động lại hai dịch vụ osrm.
+# và đi bộ (hồ sơ foot) → thay dữ liệu đang chạy bằng cách đổi tên thư mục (xe máy rồi đi bộ) → khởi động lại hai dịch vụ osrm.
 # Bản cũ giữ ở <kiểu>.cu để quay lại nếu cần. Chạy lại hằng tháng để cập nhật đường mới (xem README.md).
 set -euo pipefail
 
