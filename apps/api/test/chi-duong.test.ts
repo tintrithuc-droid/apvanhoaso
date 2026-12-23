@@ -168,6 +168,25 @@ describe('API chỉ đường', () => {
   });
 });
 
+describe('quản trị thử chỉ đường từ nhà văn hóa', () => {
+  it('cán bộ thử với tọa độ đang nhập; cần đăng nhập, đúng vai trò, ấp có tọa độ', async () => {
+    const ap = (await mt.db.query<{ id: number }>(`SELECT id FROM ap WHERE ma = 'nga-sau'`)).rows[0]!.id;
+    const than = { ap_id: ap, vi_do: 9.928, kinh_do: 105.8035 };
+    expect((await goi(CT, 'POST', '/api/v1/quan-tri/thu-chi-duong', than)).status).toBe(401);
+    const ocop = await mt.token('ct-ocop-cd', ['chu_the_ocop']);
+    expect((await goi(CT, 'POST', '/api/v1/quan-tri/thu-chi-duong', than, ocop)).status).toBe(403);
+    const tk = await mt.token('ct-ap-cd', ['can_bo_ap']);
+    const r = await goi(CT, 'POST', '/api/v1/quan-tri/thu-chi-duong', { ...than, kieu: 'di_bo' }, tk);
+    expect(r.status).toBe(200);
+    expect(r.body.nguon).toBe('osrm');
+    expect(r.body.kieu).toBe('di_bo');
+    expect(r.body.den).toMatchObject({ vi_do: 9.928, kinh_do: 105.8035 });
+    const tanHung = (await mt.db.query<{ id: number }>(`SELECT id FROM ap WHERE ma = 'tan-hung'`)).rows[0]!.id;
+    expect((await goi(CT, 'POST', '/api/v1/quan-tri/thu-chi-duong', { ...than, ap_id: tanHung }, tk)).status).toBe(409);
+    expect((await goi(CT, 'POST', '/api/v1/quan-tri/thu-chi-duong', { ...than, vi_do: 21.03, kinh_do: 105.85 }, tk)).body.loi).toBe('qua_xa');
+  });
+});
+
 describe('mã QR mang đường đi theo', () => {
   it('c<id>-<ấp> mở chỉ đường từ nhà văn hóa ấp đó và đếm lượt quét', async () => {
     const id = diemId['Chợ Ngã Sáu'];

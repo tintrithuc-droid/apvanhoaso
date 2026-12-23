@@ -1,6 +1,6 @@
 import type {
   CauHinhManHinh, DeNghi, DongLenh, LenhManHinh, LichPhat, LichPhatVao, ManHinh, MucCuaToi, ThongKe, Tuyen, TuyenVao,
-  Ap, Diem, DiemVao, DongNhatKy, HoSoAp, MucCho, NoiDung, NoiDungVao, SanPham, SanPhamVao, Toi, TongQuan, TrangSach, TrangThai,
+  Ap, Diem, DiemVao, DongNhatKy, HoSoAp, KetQuaThuDuong, MucCho, NoiDung, NoiDungVao, SanPham, SanPhamVao, Toi, TongQuan, TrangSach, TrangThai,
 } from './kieu';
 
 export class LoiGoiApi extends Error {
@@ -62,6 +62,8 @@ export function taoApi(layToken: LayToken, goc = '/api/v1') {
     noiDung: quyTrinh<NoiDung, NoiDungVao>('noi-dung'),
     diem: quyTrinh<Diem, DiemVao>('diem'),
     sanPham: quyTrinh<SanPham, SanPhamVao>('san-pham'),
+    /** Thử đường đi từ nhà văn hóa ấp đến tọa độ đang nhập (chưa cần lưu điểm). */
+    thuChiDuong: (b: { ap_id: number; vi_do: number; kinh_do: number; kieu: 'xe_may' | 'di_bo' }) => goi<KetQuaThuDuong>('POST', '/quan-tri/thu-chi-duong', b),
     trangSach: (id: number) => goi<TrangSach[]>('GET', `/quan-tri/noi-dung/${id}/trang`),
     // ---- Vận hành ----
     manHinh: () => goi<ManHinh[]>('GET', '/quan-tri/man-hinh'),

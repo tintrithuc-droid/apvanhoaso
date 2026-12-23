@@ -1,8 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { api, LoiTai } from '../api';
-import { TEN_LOAI_DIEM, type Diem, type KetQuaChiDuong, type KieuDi, type LoaiBuoc } from '../kieu';
+import { TEN_LOAI_DIEM, type Diem, type KetQuaChiDuong, type KieuDi } from '../kieu';
 import { useNgonNgu } from '../ngon-ngu';
-import { BieuTuong, KhungTai, useTai, type TenBieuTuong } from '../thanh-phan';
+import { BieuTuong, BT_BUOC, KhungTai, useTai } from '../thanh-phan';
 import { chuKhoangCach, chuThoiGian, doanVan, duongChiDuong, khoangCachM, uocTinhGiay } from '../tien-ich';
 import { layNeuDaChoPhep, layViTri, theoDoiViTri, useViTri, type ViTri } from '../vi-tri';
 import { DauTrang, NutChiaSe } from './CacTrang';
@@ -13,10 +13,6 @@ const KHOA_KIEU = 'apvhs.kieu-di';
 export const kieuDaChon = (): KieuDi => { try { return localStorage.getItem(KHOA_KIEU) === 'di_bo' ? 'di_bo' : 'xe_may'; } catch { return 'xe_may'; } };
 const luuKieu = (k: KieuDi) => { try { localStorage.setItem(KHOA_KIEU, k); } catch { /* chế độ riêng tư */ } };
 
-export const BT_BUOC: Record<LoaiBuoc, TenBieuTuong> = {
-  xuat_phat: 'dinhVi', di_thang: 'diThang', re_trai: 'reTrai', re_phai: 'rePhai', cheo_trai: 'reTrai', cheo_phai: 'rePhai',
-  quay_dau: 'quayDau', vong_xuyen: 'vongXuyen', qua_pha: 'la', den_noi: 'co',
-};
 
 /** Khoảng cách và thời gian ước tính (đường chim bay × 1,3) từ vị trí người dùng đến điểm; dùng cho danh sách và thẻ. */
 export function khoangCachToi(v: ViTri, d: Pick<Diem, 'vi_do' | 'kinh_do'>): number | null {

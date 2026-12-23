@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import type { LoaiBuoc } from './kieu';
 import { useNgonNgu } from './ngon-ngu';
 
 /** Biểu tượng nét (theo bản mẫu giao diện). Luôn đi kèm chữ, nên ẩn với trình đọc màn hình. */
@@ -40,6 +41,11 @@ const DUONG: Record<string, string> = {
   xe: 'M3 13l2-6h14l2 6v5H3zM3 13h18M7 18v2M17 18v2M7 15.5h.01M17 15.5h.01',
 };
 export type TenBieuTuong = keyof typeof DUONG;
+/** Biểu tượng cho từng loại bước đi (chỉ đường). */
+export const BT_BUOC: Record<LoaiBuoc, TenBieuTuong> = {
+  xuat_phat: 'dinhVi', di_thang: 'diThang', re_trai: 'reTrai', re_phai: 'rePhai', cheo_trai: 'reTrai', cheo_phai: 'rePhai',
+  quay_dau: 'quayDau', vong_xuyen: 'vongXuyen', qua_pha: 'la', den_noi: 'co',
+};
 export function BieuTuong({ ten, co = 24, mau = 'currentColor', net = 2 }: { ten: TenBieuTuong; co?: number; mau?: string; net?: number }) {
   return (
     <svg width={co} height={co} viewBox="0 0 24 24" fill="none" stroke={mau} strokeWidth={net} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">

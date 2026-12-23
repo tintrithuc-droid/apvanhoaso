@@ -25,12 +25,22 @@ export interface NoiDungVao {
   loai: LoaiNoiDung; tieu_de: string; tom_tat: string; than_bai: string; ap_id: number | null;
   lich_dang: string | null; lich_go: string | null; ngon_ngu: string; ai_ho_tro: boolean; anh_bia: string | null; nguon: string;
 }
+export type LoiXeLan = 'co' | 'mot_phan' | 'khong' | 'chua_ro';
+export interface AnhDiem { anh: string; chu_thich?: string; tac_gia?: string }
 export interface Diem extends QuyTrinh {
   loai: LoaiDiem; ten: string; mo_ta: string; dia_chi: string; vi_do: number; kinh_do: number;
   gio_mo_cua: string; lien_he: string; cong_khai_lien_he: boolean;
   chu_so_huu?: string | null; chu_so_huu_ten?: string | null;
+  /** Giới thiệu thêm (từ bản 1.3). Dữ liệu cũ có thể chưa có. */
+  ds_anh?: AnhDiem[]; noi_bat?: string; phi_tham_quan?: string; gui_xe?: string; loi_xe_lan?: LoiXeLan;
+  gio_theo_ngay?: Record<string, string> | null; duong_vao?: string;
 }
-export type DiemVao = Pick<Diem, 'loai' | 'ten' | 'mo_ta' | 'ap_id' | 'dia_chi' | 'vi_do' | 'kinh_do' | 'gio_mo_cua' | 'lien_he' | 'cong_khai_lien_he' | 'anh_bia' | 'nguon'>;
+export type DiemVao = Pick<Diem, 'loai' | 'ten' | 'mo_ta' | 'ap_id' | 'dia_chi' | 'vi_do' | 'kinh_do' | 'gio_mo_cua' | 'lien_he' | 'cong_khai_lien_he' | 'anh_bia' | 'nguon'>
+  & { ds_anh: AnhDiem[]; noi_bat: string; phi_tham_quan: string; gui_xe: string; loi_xe_lan: LoiXeLan; gio_theo_ngay: Record<string, string> | null; duong_vao: string };
+export interface KetQuaThuDuong {
+  nguon: 'osrm' | 'duong_thang'; kieu: 'xe_may' | 'di_bo'; quang_duong_m: number; thoi_gian_giay: number;
+  buoc: { loai: string; chi_dan: string; quang_duong_m: number }[];
+}
 export interface SanPham extends QuyTrinh {
   ten: string; chu_the: string; diem_id: number | null; diem_ten: string | null; hang_sao: number | null; nam_cong_nhan: number | null;
   mua_vu: string; mo_ta: string; gia_tham_khao: string; lien_he: string; cong_khai_lien_he: boolean;
@@ -134,7 +144,7 @@ export interface TuyenVao { ten: string; mo_ta: string; ap_id: number | null; ds
 export interface Tuyen extends TuyenVao { id: number; ap_ten: string | null; diem: { id: number; ten: string; da_dang: boolean }[] }
 export interface MucCuaToi {
   id: number; ten: string; trang_thai: TrangThai; mo_ta: string; lien_he: string; cong_khai_lien_he: boolean; anh_bia: string | null;
-  dia_chi?: string; gio_mo_cua?: string; mua_vu?: string; gia_tham_khao?: string; hang_sao?: number | null; loai?: string;
+  dia_chi?: string; gio_mo_cua?: string; noi_bat?: string; phi_tham_quan?: string; gui_xe?: string; duong_vao?: string; mua_vu?: string; gia_tham_khao?: string; hang_sao?: number | null; loai?: string;
   de_nghi_cuoi: { id: number; trang_thai: string; ngay_tao: string; ly_do: string | null } | null;
 }
 export interface DeNghi {
@@ -145,4 +155,5 @@ export interface DeNghi {
 export const TEN_TRUONG: Record<string, string> = {
   mo_ta: 'Mô tả', dia_chi: 'Địa chỉ', gio_mo_cua: 'Giờ mở cửa', lien_he: 'Liên hệ', cong_khai_lien_he: 'Công khai liên hệ',
   anh_bia: 'Ảnh bìa', mua_vu: 'Mùa vụ', gia_tham_khao: 'Giá tham khảo',
+  noi_bat: 'Điểm nổi bật', phi_tham_quan: 'Phí tham quan', gui_xe: 'Gửi xe', duong_vao: 'Đường vào',
 };

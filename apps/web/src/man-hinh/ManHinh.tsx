@@ -1,9 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { TEN_LOAI_DIEM, type Diem, type LoaiNoiDung, type NoiDung, type SanPham } from '../kieu';
+import { TEN_LOAI_DIEM, type Diem, type KetQuaChiDuong, type LoaiNoiDung, type NoiDung, type SanPham } from '../kieu';
 import { LatSach } from '../LatSach';
 import { MaQr } from '../MaQr';
-import { Anh, BieuTuong, NhanSao, type TenBieuTuong } from '../thanh-phan';
-import { docTo, doanVan, dungDoc, coTheDoc, gioVN, ngayVN, timVideo } from '../tien-ich';
+import { Anh, BieuTuong, BT_BUOC, NhanSao, type TenBieuTuong } from '../thanh-phan';
+import {
+  bangGio, chuKhoangCach, chuMoCua, chuThoiGian, coTheDoc, docTo, doanVan, dongNoiBat, dsAnhDiem, dungDoc, gioVN, khoangCachM, ngayVN, thuVN, timVideo, trangThaiMoCua,
+} from '../tien-ich';
+import { duongTuNhaVanHoa } from './duong-di';
 import { cauNoi, ngheCamBien } from './cau-noi';
 import { kho } from './kho';
 import { dangHien, dsPhatCho, kichHoat, trongGioBat, type DuLieuMay } from './may-tram';
@@ -13,9 +16,14 @@ const BanDo = lazy(() => import('../BanDo').then((m) => ({ default: m.BanDo })))
 
 const goc = () => window.location.origin;
 /** Đường dẫn mã QR: /d/<mã> (đếm lượt quét). Màn hình giả lập (trang thử radar) dẫn thẳng tới trang, không tính lượt quét thật. */
-const TRANG_QR: Record<string, string> = { a: '/ap/', n: '/noi-dung/', s: '/san-pham/', d: '/diem/' };
+const TRANG_QR: Record<string, string> = { a: '/ap/', n: '/noi-dung/', s: '/san-pham/', d: '/diem/', c: '/chi-duong/' };
 function qrUrl(ma: string) {
-  if (new URLSearchParams(window.location.search).has('gia-lap')) return `${goc()}${TRANG_QR[ma[0]!] ?? '/'}${ma.slice(1)}`;
+  if (new URLSearchParams(window.location.search).has('gia-lap')) {
+    // c<id>-<mã ấp>: đường đi từ nhà văn hóa ấp đến điểm.
+    const [id, ap] = ma.slice(1).split(/-(.+)/);
+    if (ma[0] === 'c') return `${goc()}/chi-duong/${id}${ap ? `?tu=${ap}` : ''}`;
+    return `${goc()}${TRANG_QR[ma[0]!] ?? '/'}${ma.slice(1)}`;
+  }
   return `${goc()}/d/${ma}`;
 }
 const TEN_LOAI: Record<LoaiNoiDung, string> = { tin: 'Tin tức', lich_su: 'Lịch sử, truyền thống', sach: 'Sách điện tử', anh: 'Ảnh và video', video: 'Ảnh và video' };
@@ -450,26 +458,62 @@ function SanPhamCtMh({ du, id, vh, den }: { du: DuLieuMay; id: number; vh: Trang
   );
 }
 
+/** Vị trí nhà văn hóa của ấp đặt màn hình (tọa độ trong hồ sơ ấp): "Bạn đang ở đây" và điểm xuất phát chỉ đường. */
+function nhaVanHoa(du: DuLieuMay): { ma: string; ten: string; toa: [number, number] } | null {
+  const ap = du.ap.find((a) => a.id === du.man_hinh.ap_id);
+  return ap && ap.vi_do != null && ap.kinh_do != null ? { ma: ap.ma, ten: ap.ten, toa: [ap.kinh_do, ap.vi_do] } : null;
+}
+const TEN_XE_LAN_MH = { co: 'Có lối đi cho xe lăn', mot_phan: 'Một phần, cần người hỗ trợ', khong: 'Chưa có lối xe lăn' } as const;
+
 function DiemMh({ du, id, vh, den }: { du: DuLieuMay; id: number; vh: TrangThaiVanHanh; den: (m: Man) => void }) {
   const d: Diem | undefined = du.diem.find((x) => x.id === id);
   useEffect(() => { if (d) vh.dem('xem_diem', id); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return <main className="mh-trang"><p className="mh-chu-vua">Điểm đã được gỡ.</p></main>;
   const sp = du.san_pham.filter((s) => s.diem_id === d.id);
+  const anh = dsAnhDiem(d);
+  const nvh = nhaVanHoa(du);
+  const cach = nvh ? khoangCachM(nvh.toa, [d.kinh_do, d.vi_do]) : null;
+  const tt = trangThaiMoCua(d.gio_theo_ngay);
+  const gioHomNay = bangGio(d.gio_theo_ngay).find((g) => g.thu === thuVN(new Date()))?.gio;
+  const noiBat = dongNoiBat(d.noi_bat);
   return (
     <main className="mh-trang mh-bai">
       <TieuDeMh tieuDe={d.ten} phu={TEN_LOAI_DIEM[d.loai].vi} qr={{ url: qrUrl(`d${d.id}`), moTa: 'Mã QR mở điểm này và chỉ đường trên điện thoại' }} />
-      <Anh src={d.anh_bia} alt={d.ten} className="mh-anh-bai" />
-      <div className="mh-hang-nut"><NutDoc vanBan={`${d.ten}. ${d.mo_ta}`} vh={vh} id={d.id} /></div>
+      {anh.length > 1 ? (
+        <ul className="mh-bo-anh" aria-label={`Ảnh của ${d.ten}`}>
+          {anh.map((a, k) => (
+            <li key={a.anh}><figure>
+              <Anh src={a.anh} alt={a.chu_thich || `${d.ten} – ảnh ${k + 1}`} className="mh-anh-bai" />
+              <figcaption><b>{k + 1}/{anh.length}</b>{a.chu_thich ? ` ${a.chu_thich}` : ''}{a.tac_gia ? ` · ${a.tac_gia}` : ''}</figcaption>
+            </figure></li>
+          ))}
+        </ul>
+      ) : <Anh src={anh[0]?.anh ?? null} alt={d.ten} className="mh-anh-bai" />}
+      <div className="mh-hang-nut">
+        {tt && <span className={`mo-cua mo-cua-${chuMoCua(tt).mau} mh-mo-cua`}>{chuMoCua(tt).chu}</span>}
+        <NutDoc vanBan={[d.ten, noiBat.join('. '), d.mo_ta].filter(Boolean).join('. ')} vh={vh} id={d.id} />
+        <button type="button" className="mh-nut mh-nut-chinh" onClick={() => den({ kieu: 'ban_do', diem: d.id })}><BieuTuong ten="dieuHuong" co={36} /> Chỉ đường từ đây</button>
+      </div>
       <div className="mh-luoi-tt">
+        <ThongTinO nhan="Cách nhà văn hóa" giaTri={cach != null ? chuKhoangCach(cach) : ''} />
+        <ThongTinO nhan="Mở cửa hôm nay" giaTri={gioHomNay ?? d.gio_mo_cua} />
+        <ThongTinO nhan="Phí tham quan" giaTri={d.phi_tham_quan} />
+        <ThongTinO nhan="Gửi xe" giaTri={d.gui_xe} />
+        <ThongTinO nhan="Lối xe lăn" giaTri={d.loi_xe_lan && d.loi_xe_lan !== 'chua_ro' ? TEN_XE_LAN_MH[d.loi_xe_lan] : ''} />
         <ThongTinO nhan="Địa chỉ" giaTri={d.dia_chi} />
-        <ThongTinO nhan="Mở cửa" giaTri={d.gio_mo_cua} />
         <ThongTinO nhan="Liên hệ" giaTri={d.lien_he} />
       </div>
+      {noiBat.length > 0 && <>
+        <h2 className="mh-h2">Điểm nổi bật</h2>
+        <ul className="ds-noi-bat mh-noi-bat">{noiBat.map((x, k) => <li key={k}>{x}</li>)}</ul>
+      </>}
       <div className="mh-van-ban">{doanVan(d.mo_ta).map((p, k) => <p key={k}>{p}</p>)}</div>
+      {d.duong_vao && <div className="the-duong-vao mh-duong-vao"><h2><BieuTuong ten="co" co={36} /> Đường vào</h2>{doanVan(d.duong_vao).map((p, k) => <p key={k}>{p}</p>)}</div>}
       {sp.length > 0 && <>
         <h2 className="mh-h2">Sản phẩm tại đây</h2>
         <ul className="mh-ds">{sp.map((s) => <li key={s.id}><button type="button" className="mh-dong" onClick={() => den({ kieu: 'sp_ct', id: s.id })}><Anh src={s.anh_bia} alt="" className="mh-dong-anh" /><span className="mh-dong-chu"><strong>{s.ten}</strong><NhanSao n={s.hang_sao} /></span></button></li>)}</ul>
       </>}
+      {(d.nguon || d.ngay_cap_nhat) && <p className="mh-nguon">{d.nguon ? `Nguồn: ${d.nguon}` : ''}{d.nguon && d.ngay_cap_nhat ? ' · ' : ''}{d.ngay_cap_nhat ? `Cập nhật ${ngayVN(d.ngay_cap_nhat)}` : ''}</p>}
     </main>
   );
 }
@@ -477,8 +521,21 @@ function DiemMh({ du, id, vh, den }: { du: DuLieuMay; id: number; vh: TrangThaiV
 function BanDoMh({ du, diemChon, den }: { du: DuLieuMay; diemChon?: number; den: (m: Man) => void }) {
   const [chon, setChon] = useState<number | null>(diemChon ?? null);
   const [chiAp, setChiAp] = useState(true);
-  const ds = du.diem.filter((d) => !chiAp || d.ap_id === du.man_hinh.ap_id || d.ap_id == null);
+  const nvh = useMemo(() => nhaVanHoa(du), [du]);
+  const cach = useMemo(() => new Map(nvh ? du.diem.map((d) => [d.id, khoangCachM(nvh.toa, [d.kinh_do, d.vi_do])] as const) : []), [du.diem, nvh]);
+  const ds = useMemo(() => {
+    const loc = du.diem.filter((d) => !chiAp || d.ap_id === du.man_hinh.ap_id || d.ap_id == null);
+    return cach.size ? [...loc].sort((a, b) => cach.get(a.id)! - cach.get(b.id)!) : loc;
+  }, [du.diem, du.man_hinh.ap_id, chiAp, cach]);
   const dang = ds.find((d) => d.id === chon) ?? du.diem.find((d) => d.id === chon);
+  const [duong, setDuong] = useState<{ id: number; kq: KetQuaChiDuong } | null>(null);
+  useEffect(() => {
+    if (!dang || !nvh) { setDuong(null); return; }
+    let huy = false;
+    void duongTuNhaVanHoa(nvh.ma, nvh.toa, dang).then((kq) => { if (!huy) setDuong({ id: dang.id, kq }); });
+    return () => { huy = true; };
+  }, [dang, nvh]);
+  const kq = duong && dang && duong.id === dang.id ? duong.kq : null;
   return (
     <main className="mh-trang mh-trang-ban-do">
       <TieuDeMh tieuDe="Bản đồ số" phu={du.don_vi.ten} />
@@ -487,21 +544,46 @@ function BanDoMh({ du, diemChon, den }: { du: DuLieuMay; diemChon?: number; den:
         <button type="button" className={`mh-chip${!chiAp ? ' chon' : ''}`} aria-pressed={!chiAp} onClick={() => setChiAp(false)}>Cả {du.don_vi.loai === 'phuong' ? 'phường' : 'xã'}</button>
       </div>
       <Suspense fallback={<div className="ban-do-khung mh-ban-do"><p className="mh-chu-vua">Đang tải bản đồ…</p></div>}>
-        <div className="mh-ban-do"><BanDo diem={ds} chon={chon} onChon={setChon} coLon nhan="Bản đồ số" /></div>
+        <div className="mh-ban-do"><BanDo diem={ds} chon={chon} onChon={setChon} coLon nhan="Bản đồ số"
+          viTri={nvh?.toa ?? null} nhanViTri="Bạn đang ở đây" duongDi={kq?.toa_do ?? null} duongThang={kq?.nguon === 'duong_thang'} /></div>
       </Suspense>
       {dang && (
-        <div className="mh-the-diem">
-          <Anh src={dang.anh_bia} alt="" className="mh-dong-anh" />
-          <div className="mh-dong-chu"><strong>{dang.ten}</strong><span>{TEN_LOAI_DIEM[dang.loai].vi}{dang.dia_chi ? ` · ${dang.dia_chi}` : ''}</span></div>
-          <button type="button" className="mh-nut mh-nut-chinh" onClick={() => den({ kieu: 'diem', id: dang.id })}>Xem chi tiết</button>
-          <div className="mh-qr-nho"><MaQr url={qrUrl(`d${dang.id}`)} co={120} moTa="Mã QR chỉ đường trên điện thoại" /><span>Quét để<br />chỉ đường</span></div>
-        </div>
+        <section className="mh-the-duong" aria-label={`Đường đến ${dang.ten}`}>
+          <div className="mh-the-diem">
+            <Anh src={dang.anh_bia} alt="" className="mh-dong-anh" />
+            <div className="mh-dong-chu">
+              <strong>{dang.ten}</strong>
+              <span>{TEN_LOAI_DIEM[dang.loai].vi}{dang.dia_chi ? ` · ${dang.dia_chi}` : ''}</span>
+              {kq && <span className="mh-tom-tat-duong"><b>≈ {chuThoiGian(kq.thoi_gian_giay)}</b> xe máy · {chuKhoangCach(kq.quang_duong_m)}</span>}
+            </div>
+            <button type="button" className="mh-nut mh-nut-chinh" onClick={() => den({ kieu: 'diem', id: dang.id })}>Xem chi tiết</button>
+          </div>
+          <div className="mh-duong-than">
+            <div className="mh-duong-chu">
+              {kq?.nguon === 'duong_thang' && <p className="bao bao-vang mh-bao">Hướng đi theo đường chim bay. Quét mã để xem đường chi tiết trên điện thoại.</p>}
+              {kq && kq.buoc.length > 0 && (
+                <ol className="ds-buoc mh-ds-buoc">
+                  {kq.buoc.slice(0, 6).map((b, k) => (
+                    <li key={k}><span className="buoc-bt" aria-hidden="true"><BieuTuong ten={BT_BUOC[b.loai] ?? 'diThang'} co={32} /></span>
+                      <span className="buoc-chu">{b.chi_dan}</span>{b.quang_duong_m > 0 && b.loai !== 'den_noi' && <span className="buoc-m">{chuKhoangCach(b.quang_duong_m)}</span>}</li>
+                  ))}
+                  {kq.buoc.length > 6 && <li className="mh-buoc-them">Còn {kq.buoc.length - 6} bước, quét mã để xem tiếp trên điện thoại</li>}
+                </ol>
+              )}
+              {dang.duong_vao && <div className="the-duong-vao mh-duong-vao"><h2><BieuTuong ten="co" co={32} /> Đường vào</h2>{doanVan(dang.duong_vao).map((p, k) => <p key={k}>{p}</p>)}</div>}
+            </div>
+            <div className="mh-qr-duong">
+              <MaQr url={qrUrl(nvh ? `c${dang.id}-${nvh.ma}` : `c${dang.id}`)} co={220} moTa="Mã QR mang đường đi theo trên điện thoại" />
+              <span>Quét để mang<br />đường đi theo</span>
+            </div>
+          </div>
+        </section>
       )}
       <ul className="mh-ds mh-ds-diem">
         {ds.map((d) => (
           <li key={d.id}><button type="button" className={`mh-dong${chon === d.id ? ' chon' : ''}`} aria-pressed={chon === d.id} onClick={() => setChon(d.id)}>
             <span className="mh-cham-mau" style={{ background: TEN_LOAI_DIEM[d.loai].mau }} aria-hidden="true" />
-            <span className="mh-dong-chu"><strong>{d.ten}</strong><span>{TEN_LOAI_DIEM[d.loai].vi}</span></span>
+            <span className="mh-dong-chu"><strong>{d.ten}</strong><span>{TEN_LOAI_DIEM[d.loai].vi}{cach.has(d.id) ? ` · ${chuKhoangCach(cach.get(d.id)!)}` : ''}</span></span>
           </button></li>
         ))}
       </ul>

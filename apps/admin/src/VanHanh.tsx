@@ -746,7 +746,8 @@ export function TrangCuaToi() {
 function BieuMauDeNghi(p: { kieu: 'diem' | 'san_pham'; muc: MucCuaToi; onDong: () => void; onXong: () => void }) {
   const { api } = useUngDung();
   const bm = useBieuMau();
-  const truong = p.kieu === 'diem' ? ['dia_chi', 'gio_mo_cua', 'lien_he', 'mo_ta'] : ['gia_tham_khao', 'mua_vu', 'lien_he', 'mo_ta'];
+  const truong = p.kieu === 'diem'
+    ? ['dia_chi', 'gio_mo_cua', 'phi_tham_quan', 'gui_xe', 'lien_he', 'mo_ta', 'noi_bat', 'duong_vao'] : ['gia_tham_khao', 'mua_vu', 'lien_he', 'mo_ta'];
   const [b, setB] = useState<Record<string, string | boolean | null>>(() => Object.fromEntries([...truong, 'cong_khai_lien_he', 'anh_bia'].map((t) => [t, (p.muc as unknown as Record<string, string | boolean | null>)[t] ?? (t === 'anh_bia' ? null : '')])));
   const [ghiChu, setGhiChu] = useState('');
   async function gui(e: FormEvent) {
@@ -761,7 +762,7 @@ function BieuMauDeNghi(p: { kieu: 'diem' | 'san_pham'; muc: MucCuaToi; onDong: (
         {bm.baoLoi('chung')}
         {truong.map((t) => (
           <O key={t} id={t} nhan={TEN_TRUONG[t]!}>
-            {t === 'mo_ta' ? <textarea id={`bm-${t}`} rows={4} value={String(b[t] ?? '')} onChange={(e) => setB({ ...b, [t]: e.target.value })} />
+            {t === 'mo_ta' || t === 'noi_bat' || t === 'duong_vao' ? <textarea id={`bm-${t}`} rows={t === 'mo_ta' ? 4 : 3} value={String(b[t] ?? '')} onChange={(e) => setB({ ...b, [t]: e.target.value })} />
               : <input id={`bm-${t}`} value={String(b[t] ?? '')} onChange={(e) => setB({ ...b, [t]: e.target.value })} />}
           </O>
         ))}

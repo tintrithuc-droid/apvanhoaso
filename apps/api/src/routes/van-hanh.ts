@@ -467,6 +467,7 @@ export const tuyenVanHanh: FastifyPluginAsync = async (app) => {
     canVaiTro(nd, 'chu_the_ocop');
     const diem = (await req.db.query(
       `SELECT x.id, x.ten, x.loai, x.mo_ta, x.dia_chi, x.gio_mo_cua, x.lien_he, x.cong_khai_lien_he, x.anh_bia, x.trang_thai,
+         x.noi_bat, x.phi_tham_quan, x.gui_xe, x.duong_vao,
          (SELECT row_to_json(d) FROM (SELECT id, trang_thai, ngay_tao, ly_do FROM de_nghi_cap_nhat WHERE diem_id = x.id ORDER BY id DESC LIMIT 1) d) AS de_nghi_cuoi
        FROM diem x WHERE x.chu_so_huu = $1 ORDER BY x.ten`, [nd.id])).rows;
     const sanPham = (await req.db.query(
