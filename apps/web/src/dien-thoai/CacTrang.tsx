@@ -7,7 +7,7 @@ import { useNgonNgu } from '../ngon-ngu';
 import { TG } from '../ten-goi';
 import { Anh, BieuTuong, KhungTai, NhanSao, useTai, type TenBieuTuong } from '../thanh-phan';
 import {
-  bangGio, chuKhoangCach, chuMoCua, coTheDoc, docTo, doanVan, dongNoiBat, dsAnhDiem, dungDoc, khoangCachM, ngayVN, thuVN, timVideo, trangThaiMoCua,
+  bangGio, chuChimBay, chuMoCua, coTheDoc, docTo, doanVan, dongNoiBat, dsAnhDiem, dungDoc, khoangCachM, ngayVN, thuVN, timVideo, trangThaiMoCua,
 } from '../tien-ich';
 import { useViTri } from '../vi-tri';
 import { BaoViTri, ChuCach, khoangCachToi, NutViTri } from './ChiDuong';
@@ -584,7 +584,7 @@ export function ChiTietDiem({ id }: { id: number }) {
                   <ul className="ds-the">{ganDay.map(({ x, m }) => (
                     <li key={x.id}><Lien href={`/diem/${x.id}`} className="the-dong">
                       <Anh src={x.anh_bia} alt="" className="anh-dong" />
-                      <span className="the-dong-chu"><strong>{x.ten}</strong><span className="phu">{chuKhoangCach(m, n)} · {TEN_LOAI_DIEM[x.loai][n]}</span></span>
+                      <span className="the-dong-chu"><strong>{x.ten}</strong><span className="phu">{chuChimBay(m, n)} · {TEN_LOAI_DIEM[x.loai][n]}</span></span>
                     </Lien></li>
                   ))}</ul>
                 </section>

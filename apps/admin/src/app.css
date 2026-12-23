@@ -315,3 +315,8 @@ a.the-ap:hover { border-color: var(--nhan); }
 .thu-duong { display: grid; gap: 8px; }
 .thu-duong .khung-goi-y p { margin: 0 0 6px; }
 .thu-duong ol { margin: 0 0 6px; padding-left: 20px; }
+
+/* Cảnh báo hồ sơ ấp (tọa độ Nhà văn hóa lệch điểm trên bản đồ) */
+.the.canh-bao { background: #FFF7EB; border: 1px solid #F5C98B; margin-bottom: 16px; }
+.the.canh-bao p { margin: 0 0 10px; color: #5C3200; }
+.the.canh-bao p:last-child { margin-bottom: 0; }

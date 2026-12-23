@@ -3,7 +3,7 @@ import { api, LoiTai } from '../api';
 import { TEN_LOAI_DIEM, type Diem, type KetQuaChiDuong, type KieuDi } from '../kieu';
 import { useNgonNgu } from '../ngon-ngu';
 import { BieuTuong, BT_BUOC, KhungTai, useTai } from '../thanh-phan';
-import { chuKhoangCach, chuThoiGian, doanVan, duongChiDuong, khoangCachM, uocTinhGiay } from '../tien-ich';
+import { chuChimBay, chuKhoangCach, chuThoiGian, doanVan, duongChiDuong, khoangCachM, uocTinhGiay } from '../tien-ich';
 import { layViTri, theoDoiViTri, useViTri, type ViTri } from '../vi-tri';
 import { DauTrang, NutChiaSe } from './CacTrang';
 
@@ -20,7 +20,7 @@ export function khoangCachToi(v: ViTri, d: Pick<Diem, 'vi_do' | 'kinh_do'>): num
 }
 export function ChuCach({ m, n }: { m: number; n: 'vi' | 'en' }) {
   const kieu = kieuDaChon();
-  return <>{chuKhoangCach(m, n)} · ~{chuThoiGian(uocTinhGiay(m, kieu), n)} {kieu === 'di_bo' ? (n === 'vi' ? 'đi bộ' : 'walk') : (n === 'vi' ? 'xe máy' : 'by bike')}</>;
+  return <>{chuChimBay(m, n)} · ~{chuThoiGian(uocTinhGiay(m, kieu), n)} {kieu === 'di_bo' ? (n === 'vi' ? 'đi bộ' : 'walk') : (n === 'vi' ? 'xe máy' : 'by bike')}</>;
 }
 
 /** Nút "Vị trí của tôi": chỉ hỏi quyền vị trí khi người dùng bấm. */

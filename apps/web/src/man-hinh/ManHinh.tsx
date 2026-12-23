@@ -1,10 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { TEN_LOAI_DIEM, type Diem, type KetQuaChiDuong, type LoaiNoiDung, type NoiDung, type SanPham } from '../kieu';
+import { TEN_LOAI_DIEM, type Diem, type KetQuaChiDuong, type KieuDi, type LoaiNoiDung, type NoiDung, type SanPham } from '../kieu';
 import { LatSach } from '../LatSach';
 import { MaQr } from '../MaQr';
 import { Anh, BieuTuong, BT_BUOC, NhanSao, type TenBieuTuong } from '../thanh-phan';
 import {
-  bangGio, chuKhoangCach, chuMoCua, chuThoiGian, coTheDoc, docTo, doanVan, dongNoiBat, dsAnhDiem, dungDoc, gioVN, khoangCachM, ngayVN, thuVN, timVideo, trangThaiMoCua,
+  bangGio, chuChimBay, chuKhoangCach, chuMoCua, chuThoiGian, coTheDoc, docTo, doanVan, dongNoiBat, dsAnhDiem, dungDoc, gioVN, khoangCachM, ngayVN, thuVN, timVideo, trangThaiMoCua,
 } from '../tien-ich';
 import { duongTuNhaVanHoa } from './duong-di';
 import { cauNoi, ngheCamBien } from './cau-noi';
@@ -495,7 +495,7 @@ function DiemMh({ du, id, vh, den }: { du: DuLieuMay; id: number; vh: TrangThaiV
         <button type="button" className="mh-nut mh-nut-chinh" onClick={() => den({ kieu: 'ban_do', diem: d.id })}><BieuTuong ten="dieuHuong" co={36} /> Chỉ đường từ đây</button>
       </div>
       <div className="mh-luoi-tt">
-        <ThongTinO nhan="Cách nhà văn hóa" giaTri={cach != null ? chuKhoangCach(cach) : ''} />
+        <ThongTinO nhan="Cách nhà văn hóa" giaTri={cach != null ? chuChimBay(cach) : ''} />
         <ThongTinO nhan="Mở cửa hôm nay" giaTri={gioHomNay ?? d.gio_mo_cua} />
         <ThongTinO nhan="Phí tham quan" giaTri={d.phi_tham_quan} />
         <ThongTinO nhan="Gửi xe" giaTri={d.gui_xe} />
@@ -528,14 +528,15 @@ function BanDoMh({ du, diemChon, den }: { du: DuLieuMay; diemChon?: number; den:
     return cach.size ? [...loc].sort((a, b) => cach.get(a.id)! - cach.get(b.id)!) : loc;
   }, [du.diem, du.man_hinh.ap_id, chiAp, cach]);
   const dang = ds.find((d) => d.id === chon) ?? du.diem.find((d) => d.id === chon);
-  const [duong, setDuong] = useState<{ id: number; kq: KetQuaChiDuong } | null>(null);
+  const [kieu, setKieu] = useState<KieuDi>('xe_may');
+  const [duong, setDuong] = useState<{ id: number; kieu: KieuDi; kq: KetQuaChiDuong } | null>(null);
   useEffect(() => {
     if (!dang || !nvh) { setDuong(null); return; }
     let huy = false;
-    void duongTuNhaVanHoa(nvh.ma, nvh.toa, dang).then((kq) => { if (!huy) setDuong({ id: dang.id, kq }); });
+    void duongTuNhaVanHoa(nvh.ma, nvh.toa, dang, kieu).then((kq) => { if (!huy) setDuong({ id: dang.id, kieu, kq }); });
     return () => { huy = true; };
-  }, [dang, nvh]);
-  const kq = duong && dang && duong.id === dang.id ? duong.kq : null;
+  }, [dang, nvh, kieu]);
+  const kq = duong && dang && duong.id === dang.id && duong.kieu === kieu ? duong.kq : null;
   return (
     <main className="mh-trang mh-trang-ban-do">
       <TieuDeMh tieuDe="Bản đồ số" phu={du.don_vi.ten} />
@@ -554,7 +555,14 @@ function BanDoMh({ du, diemChon, den }: { du: DuLieuMay; diemChon?: number; den:
             <div className="mh-dong-chu">
               <strong>{dang.ten}</strong>
               <span>{TEN_LOAI_DIEM[dang.loai].vi}{dang.dia_chi ? ` · ${dang.dia_chi}` : ''}</span>
-              {kq && <span className="mh-tom-tat-duong"><b>≈ {chuThoiGian(kq.thoi_gian_giay)}</b> xe máy · {chuKhoangCach(kq.quang_duong_m)}</span>}
+              {kq && <span className="mh-tom-tat-duong"><b>≈ {chuThoiGian(kq.thoi_gian_giay)}</b> {kieu === 'di_bo' ? 'đi bộ' : 'xe máy'} · {chuKhoangCach(kq.quang_duong_m)} {kq.nguon === 'duong_thang' ? 'chim bay' : 'đường đi'}</span>}
+              <span className="mh-chip-hang mh-kieu-di" role="group" aria-label="Cách đi">
+                {(['xe_may', 'di_bo'] as const).map((k) => (
+                  <button key={k} type="button" className={`mh-chip${kieu === k ? ' chon' : ''}`} aria-pressed={kieu === k} onClick={() => setKieu(k)}>
+                    <BieuTuong ten={k === 'di_bo' ? 'diBo' : 'xeMay'} co={28} /> {k === 'di_bo' ? 'Đi bộ' : 'Xe máy'}
+                  </button>
+                ))}
+              </span>
             </div>
             <button type="button" className="mh-nut mh-nut-chinh" onClick={() => den({ kieu: 'diem', id: dang.id })}>Xem chi tiết</button>
           </div>
@@ -583,7 +591,7 @@ function BanDoMh({ du, diemChon, den }: { du: DuLieuMay; diemChon?: number; den:
         {ds.map((d) => (
           <li key={d.id}><button type="button" className={`mh-dong${chon === d.id ? ' chon' : ''}`} aria-pressed={chon === d.id} onClick={() => setChon(d.id)}>
             <span className="mh-cham-mau" style={{ background: TEN_LOAI_DIEM[d.loai].mau }} aria-hidden="true" />
-            <span className="mh-dong-chu"><strong>{d.ten}</strong><span>{TEN_LOAI_DIEM[d.loai].vi}{cach.has(d.id) ? ` · ${chuKhoangCach(cach.get(d.id)!)}` : ''}</span></span>
+            <span className="mh-dong-chu"><strong>{d.ten}</strong><span>{TEN_LOAI_DIEM[d.loai].vi}{cach.has(d.id) ? ` · ${chuChimBay(cach.get(d.id)!)}` : ''}</span></span>
           </button></li>
         ))}
       </ul>

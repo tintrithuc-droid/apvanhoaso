@@ -54,6 +54,10 @@ export function chuKhoangCach(m: number, n: 'vi' | 'en' = 'vi') {
   const km = m < 10_000 ? (Math.round(m / 100) / 10).toFixed(1) : String(Math.round(m / 1000));
   return `${n === 'vi' ? km.replace('.', ',') : km} km`;
 }
+/** Khoảng cách đường chim bay, ghi rõ để không lẫn với quãng đường đi thật. */
+export function chuChimBay(m: number, n: 'vi' | 'en' = 'vi') {
+  return `${chuKhoangCach(m, n)} ${n === 'vi' ? 'chim bay' : 'straight-line'}`;
+}
 export function chuThoiGian(giay: number, n: 'vi' | 'en' = 'vi') {
   const phut = Math.max(1, Math.round(giay / 60));
   if (phut < 60) return n === 'vi' ? `${phut} phút` : `${phut} min`;
