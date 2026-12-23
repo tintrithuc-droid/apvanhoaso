@@ -57,6 +57,9 @@ Module `app` chỉ được thêm vào bản dựng khi máy có Android SDK (`A
   **Settings › Secrets and variables › Actions**:
   - `APVHS_KHOA_THU_NGHIEM`: nội dung tệp khóa `.jks` (PKCS12) mã hóa base64 một dòng (`base64 -w0 thu-nghiem.jks`).
   - `APVHS_MAT_KHAU_THU_NGHIEM`: mật khẩu, dùng chung cho kho khóa và khóa; bí danh khóa phải là `thu-nghiem`.
+- Ngày 23/12/2026 khóa này được chốt là khóa chính thức của ứng dụng. Dấu SHA-256 chứng chỉ:
+  `8F:B1:14:34:96:57:F3:0E:A8:0C:B1:90:76:FA:7F:4E:59:1A:A3:7B:28:53:18:7A:09:AE:89:BF:90:56:B2:6F`.
+  Trước khi đăng bản lên máy chủ, chạy `tao-phien-ban.sh` với `VAN_TAY_KHOA_SHA256` bằng dấu này. Khi cần đổi khóa, dùng xoay khóa APK Signature Scheme v3 (Android 9+), không phải gỡ cài.
 - Chưa có hai bí mật này thì CI vẫn dựng và đăng Release nhưng ký bằng khóa tạm (mỗi lần dựng một khóa khác; ghi rõ trong ghi chú Release).
 - Màn hình đã cài bản ký khóa khác (ví dụ bản đầu tiên ngày 21/12/2026) phải gỡ ứng dụng, cài bản mới một lần,
   rồi kích hoạt lại bằng mã mới (cổng nhà sản xuất › Màn hình các xã › Cấp lại mã).
