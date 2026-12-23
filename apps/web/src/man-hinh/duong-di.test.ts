@@ -52,4 +52,14 @@ describe('đường đi trên màn hình tại ấp', () => {
     const c = await duongTuNhaVanHoa('nga-sau', NVH, DEN, 'xe_may', 1000 + GIU_DUONG_MS + 1);
     expect(c.nguon).toBe('osrm');
   });
+  it('đi bộ hỏi riêng và lưu riêng, không lẫn với đường xe máy', async () => {
+    await duongTuNhaVanHoa('nga-sau', NVH, DEN, 'xe_may', 1000);
+    traLoi = () => new Response(JSON.stringify({ ...thatOsrm(), kieu: 'di_bo', quang_duong_m: 1900 }), { status: 200 });
+    const b = await duongTuNhaVanHoa('nga-sau', NVH, DEN, 'di_bo', 1000);
+    expect(goi).toHaveBeenLastCalledWith('/api/v1/chi-duong', { den_diem: 5, kieu: 'di_bo', tu_ap: 'nga-sau' });
+    expect(b.quang_duong_m).toBe(1900);
+    const a = await duongTuNhaVanHoa('nga-sau', NVH, DEN, 'xe_may', 2000);
+    expect(a.quang_duong_m).toBe(2300);
+    expect(goi).toHaveBeenCalledTimes(2);
+  });
 });

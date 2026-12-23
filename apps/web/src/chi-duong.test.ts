@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  bangGio, chuKhoangCach, chuMoCua, chuThoiGian, docKhungGio, dongNoiBat, dsAnhDiem, duongChiDuong, khoangCachM, trangThaiMoCua, uocTinhGiay,
+  bangGio, chuChimBay, chuKhoangCach, chuMoCua, chuThoiGian, docKhungGio, dongNoiBat, dsAnhDiem, duongChiDuong, khoangCachM, trangThaiMoCua, uocTinhGiay,
 } from './tien-ich';
 
 // 2026-12-21 là Thứ Hai. Giờ UTC = giờ Việt Nam − 7.
@@ -15,6 +15,8 @@ describe('khoảng cách, thời gian', () => {
   it('chữ khoảng cách và thời gian', () => {
     expect(chuKhoangCach(4)).toBe('10 m');
     expect(chuKhoangCach(347)).toBe('350 m');
+    expect(chuChimBay(160)).toBe('160 m chim bay');
+    expect(chuChimBay(160, 'en')).toBe('160 m straight-line');
     expect(chuKhoangCach(3456)).toBe('3,5 km');
     expect(chuKhoangCach(3456, 'en')).toBe('3.5 km');
     expect(chuKhoangCach(23_456)).toBe('23 km');
