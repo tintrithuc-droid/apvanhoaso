@@ -18,9 +18,23 @@ export interface NoiDung {
   ngay_duyet: string | null; anh_bia: string | null; so_trang?: number; lich_dang?: string | null; lich_go?: string | null;
 }
 export interface TrangSach { so_trang: number; tieu_de: string; noi_dung: string; anh: string | null; chu_thich: string }
+export type LoiXeLan = 'co' | 'mot_phan' | 'khong' | 'chua_ro';
+export interface AnhDiem { anh: string; chu_thich?: string; tac_gia?: string }
 export interface Diem {
   id: number; loai: LoaiDiem; ten: string; mo_ta: string; ap_id: number | null; ap_ma?: string | null; ap_ten?: string | null;
   dia_chi: string; vi_do: number; kinh_do: number; gio_mo_cua: string; anh_bia: string | null; lien_he: string | null;
+  /** Các trường giới thiệu thêm (từ bản 1.3): dữ liệu cũ trên màn hình tại ấp có thể chưa có. */
+  ds_anh?: AnhDiem[]; noi_bat?: string; phi_tham_quan?: string; gui_xe?: string; loi_xe_lan?: LoiXeLan;
+  /** Giờ mở cửa từng ngày, khóa "1" (Thứ Hai) … "7" (Chủ nhật). */
+  gio_theo_ngay?: Record<string, string> | null; duong_vao?: string; ngay_cap_nhat?: string | null; nguon?: string;
+}
+
+export type KieuDi = 'xe_may' | 'di_bo';
+export type LoaiBuoc = 'xuat_phat' | 'di_thang' | 're_trai' | 're_phai' | 'cheo_trai' | 'cheo_phai' | 'quay_dau' | 'vong_xuyen' | 'qua_pha' | 'den_noi';
+export interface KetQuaChiDuong {
+  nguon: 'osrm' | 'duong_thang'; kieu: KieuDi; quang_duong_m: number; thoi_gian_giay: number; doan_cuoi_m: number;
+  toa_do: [number, number][]; buoc: { loai: LoaiBuoc; chi_dan: string; quang_duong_m: number }[];
+  tu: [number, number]; den: { id: number; ten: string; vi_do: number; kinh_do: number };
 }
 export interface SanPham {
   id: number; ten: string; chu_the: string; ap_id: number | null; ap_ma?: string | null; ap_ten?: string | null;

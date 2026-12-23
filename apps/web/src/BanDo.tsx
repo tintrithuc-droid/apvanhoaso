@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Map as BanDoMl, StyleSpecification } from 'maplibre-gl';
+import type { Map as BanDoMl, Marker, StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 // Luồng xử lý nền của thư viện bản đồ là tệp riêng, tự chứa: chép nguyên vào bản dựng và chỉ đường cho thư viện.
 import urlLuongNen from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
@@ -40,12 +40,28 @@ const geoJson = (ds: DiemBanDo[], chon: number | null) => ({
   })),
 });
 
-export function BanDo({ diem, duongTuyen, chon, onChon, coLon = false, nhan }: {
-  diem: DiemBanDo[]; duongTuyen?: [number, number][]; chon: number | null; onChon: (id: number) => void; coLon?: boolean; nhan: string;
+type Toa = [number, number];
+const vungBao = (ds: Toa[]): [Toa, Toa] => {
+  const xs = ds.map((d) => d[0]); const ys = ds.map((d) => d[1]);
+  return [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]];
+};
+
+/**
+ * viTri: vị trí người xem [kinh độ, vĩ độ] (chấm xanh trên điện thoại; "Bạn đang ở đây" trên màn hình tại ấp, kèm nhanViTri).
+ * duongDi: đường đi đã tìm (nét liền, viền trắng); khi có, khung nhìn căn vừa cả đường đi.
+ * duongThang: true khi đường đi chỉ là đường chim bay (vẽ nét đứt, không giả là đường thật).
+ */
+export function BanDo({ diem, duongTuyen, chon, onChon, coLon = false, nhan, viTri, nhanViTri, duongDi, duongThang = false, dem = 0 }: {
+  diem: DiemBanDo[]; duongTuyen?: Toa[]; chon: number | null; onChon: (id: number) => void; coLon?: boolean; nhan: string;
+  viTri?: Toa | null; nhanViTri?: string; duongDi?: Toa[] | null; duongThang?: boolean;
+  /** Tăng số này để căn lại khung nhìn (ví dụ khi người dùng bấm "Vị trí của tôi"). */
+  dem?: number;
 }) {
   const { t } = useNgonNgu();
   const khung = useRef<HTMLDivElement>(null);
   const bd = useRef<BanDoMl | null>(null);
+  const thuVien = useRef<typeof import('maplibre-gl') | null>(null);
+  const dauViTri = useRef<Marker | null>(null);
   const [loi, setLoi] = useState(false);
   const [sanSang, setSanSang] = useState(0);
   const goiChon = useRef(onChon);
@@ -59,6 +75,7 @@ export function BanDo({ diem, duongTuyen, chon, onChon, coLon = false, nhan }: {
         const ml = await import('maplibre-gl');
         if (!ml.getWorkerUrl?.()) ml.setWorkerUrl(urlLuongNen);
         if (huy || !khung.current) return;
+        thuVien.current = ml;
         const m = new ml.Map({
           container: khung.current, style: kieuNen(), center: [105.86, 9.93], zoom: 13,
           attributionControl: { compact: !coLon }, cooperativeGestures: !coLon, dragRotate: false, pitchWithRotate: false,
@@ -69,7 +86,15 @@ export function BanDo({ diem, duongTuyen, chon, onChon, coLon = false, nhan }: {
         m.on('load', () => {
           m.addSource('diem', { type: 'geojson', data: geoJson([], null) });
           m.addSource('tuyen', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+          m.addSource('duong-di', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
           m.addLayer({ id: 'tuyen', type: 'line', source: 'tuyen', paint: { 'line-color': '#FF8A5B', 'line-width': coLon ? 8 : 5, 'line-dasharray': [1.5, 1] } });
+          const layout = { 'line-cap': 'round' as const, 'line-join': 'round' as const };
+          m.addLayer({ id: 'duong-di-vien', type: 'line', source: 'duong-di', layout, paint: { 'line-color': '#FFFFFF', 'line-width': coLon ? 16 : 10 } });
+          m.addLayer({ id: 'duong-di', type: 'line', source: 'duong-di', layout, paint: { 'line-color': '#1565C0', 'line-width': coLon ? 10 : 6 } });
+          m.addLayer({
+            id: 'duong-di-thang', type: 'line', source: 'duong-di', filter: ['==', ['get', 'thang'], 1],
+            paint: { 'line-color': '#FFFFFF', 'line-width': coLon ? 4 : 2.5, 'line-dasharray': [2, 2] },
+          });
           m.addLayer({
             id: 'diem', type: 'circle', source: 'diem',
             paint: {
@@ -88,8 +113,46 @@ export function BanDo({ diem, duongTuyen, chon, onChon, coLon = false, nhan }: {
         if (!huy) setLoi(true);
       }
     })();
-    return () => { huy = true; bd.current?.remove(); bd.current = null; };
+    return () => { huy = true; dauViTri.current?.remove(); dauViTri.current = null; bd.current?.remove(); bd.current = null; };
   }, [coLon]);
+
+  // Đường đi và dấu vị trí người xem.
+  useEffect(() => {
+    const m = bd.current;
+    if (!m) return;
+    (m.getSource('duong-di') as { setData?: (d: unknown) => void } | undefined)?.setData?.({
+      type: 'FeatureCollection',
+      features: duongDi && duongDi.length > 1 ? [{ type: 'Feature', properties: { thang: duongThang ? 1 : 0 }, geometry: { type: 'LineString', coordinates: duongDi } }] : [],
+    });
+  }, [duongDi, duongThang, sanSang]);
+
+  useEffect(() => {
+    const m = bd.current; const ml = thuVien.current;
+    if (!m || !ml) return;
+    if (!viTri) { dauViTri.current?.remove(); dauViTri.current = null; return; }
+    if (!dauViTri.current) {
+      const el = document.createElement('div');
+      el.className = nhanViTri ? 'vi-tri-dau co-nhan' : 'vi-tri-dau';
+      el.setAttribute('aria-hidden', 'true');
+      el.innerHTML = '<span class="vi-tri-cham"></span>';
+      if (nhanViTri) { const b = document.createElement('b'); b.textContent = nhanViTri; el.appendChild(b); }
+      dauViTri.current = new ml.Marker({ element: el, anchor: nhanViTri ? 'bottom' : 'center' }).setLngLat(viTri).addTo(m);
+    } else dauViTri.current.setLngLat(viTri);
+  }, [viTri, nhanViTri, sanSang]);
+
+  // Căn khung nhìn vừa đường đi (hoặc vừa vị trí người xem và điểm gần nhất) khi có đường mới hoặc khi được yêu cầu.
+  const daCanDuong = useRef('');
+  useEffect(() => {
+    const m = bd.current;
+    if (!m) return;
+    const ds: Toa[] = duongDi && duongDi.length > 1 ? [...duongDi] : [];
+    if (!ds.length) return;
+    if (viTri) ds.push(viTri);
+    const khoa = `${ds.length}:${ds[0]}:${ds[ds.length - 1]}:${dem}`;
+    if (daCanDuong.current === khoa) return;
+    daCanDuong.current = khoa;
+    m.fitBounds(vungBao(ds), { padding: coLon ? { top: 200, bottom: 160, left: 120, right: 120 } : 56, maxZoom: 17, duration: 0 });
+  }, [duongDi, viTri, dem, sanSang, coLon]);
 
   // Cập nhật điểm, tuyến, điểm đang chọn; căn khung nhìn vừa các điểm.
   useEffect(() => {
@@ -103,20 +166,23 @@ export function BanDo({ diem, duongTuyen, chon, onChon, coLon = false, nhan }: {
   }, [diem, duongTuyen, chon, sanSang]);
 
   const daCan = useRef('');
+  const coDuong = !!(duongDi && duongDi.length > 1);
   useEffect(() => {
     const m = bd.current;
-    if (!m || diem.length === 0) return;
-    const khoa = diem.map((d) => d.id).join(',');
+    if (!m || diem.length === 0 || coDuong) return;
+    const khoa = `${diem.map((d) => d.id).join(',')}|${dem}|${viTri ? 1 : 0}`;
     if (daCan.current === khoa) return;
     daCan.current = khoa;
-    const xs = diem.map((d) => d.kinh_do); const ys = diem.map((d) => d.vi_do);
-    m.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: coLon ? 120 : 48, maxZoom: 16, duration: 0 });
-  }, [diem, sanSang, coLon]);
+    const ds: Toa[] = diem.map((d) => [d.kinh_do, d.vi_do]);
+    // Người xem ở xa (khác tỉnh) thì không kéo khung nhìn ra quá rộng; chấm vị trí vẫn hiện.
+    if (viTri && ds.some((d) => Math.abs(d[0] - viTri[0]) < 0.3 && Math.abs(d[1] - viTri[1]) < 0.3)) ds.push(viTri);
+    m.fitBounds(vungBao(ds), { padding: coLon ? 120 : 48, maxZoom: 16, duration: 0 });
+  }, [diem, sanSang, coLon, coDuong, dem, viTri]);
 
   useEffect(() => {
     const m = bd.current; const d = diem.find((x) => x.id === chon);
-    if (m && d) m.easeTo({ center: [d.kinh_do, d.vi_do], duration: 400 });
-  }, [chon, diem]);
+    if (m && d && !coDuong) m.easeTo({ center: [d.kinh_do, d.vi_do], duration: 400 });
+  }, [chon, diem, coDuong]);
 
   return (
     <div className="ban-do-khung">
