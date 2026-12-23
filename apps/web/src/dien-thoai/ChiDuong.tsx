@@ -4,7 +4,7 @@ import { TEN_LOAI_DIEM, type Diem, type KetQuaChiDuong, type KieuDi } from '../k
 import { useNgonNgu } from '../ngon-ngu';
 import { BieuTuong, BT_BUOC, KhungTai, useTai } from '../thanh-phan';
 import { chuKhoangCach, chuThoiGian, doanVan, duongChiDuong, khoangCachM, uocTinhGiay } from '../tien-ich';
-import { layNeuDaChoPhep, layViTri, theoDoiViTri, useViTri, type ViTri } from '../vi-tri';
+import { layViTri, theoDoiViTri, useViTri, type ViTri } from '../vi-tri';
 import { DauTrang, NutChiaSe } from './CacTrang';
 
 const BanDo = lazy(() => import('../BanDo').then((m) => ({ default: m.BanDo })));
@@ -86,7 +86,6 @@ export function TrangChiDuong({ id, tuAp }: { id: number; tuAp: string | null })
   const [tim, setTim] = useState<TrangThaiTim | null>(null);
   const [dem, setDem] = useState(0);
 
-  useEffect(() => { if (nguon === 'toi') void layNeuDaChoPhep(); }, [nguon]);
   useEffect(() => { if (nguon === 'toi' && !diemDau && v.loai === 'co') setDiemDau(v.toa_do); }, [nguon, diemDau, v]);
   // Chấm xanh đi theo người dùng khi đang xem đường đi.
   useEffect(() => (nguon === 'toi' && diemDau ? theoDoiViTri() : undefined), [nguon, diemDau]);

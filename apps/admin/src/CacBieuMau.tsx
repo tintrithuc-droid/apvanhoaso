@@ -10,7 +10,7 @@ import {
 } from './kieu';
 
 const THU_TUAN = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'];
-const TOI_DA_ANH_THEM = 8;
+const TOI_DA_ANH_THEM = 9;
 
 /** Ảnh thêm của điểm: tải lên, chú thích, tác giả, đổi thứ tự, bỏ. Ảnh đại diện luôn hiện đầu tiên. */
 function DsAnhThem(p: { ds: AnhDiem[]; doi: (ds: AnhDiem[]) => void }) {
@@ -65,7 +65,7 @@ function DsAnhThem(p: { ds: AnhDiem[]; doi: (ds: AnhDiem[]) => void }) {
   );
 }
 
-const phut = (g: number) => (g < 60 ? `${Math.max(1, Math.round(g))} phút` : `${Math.floor(g / 60)} giờ ${Math.round(g % 60)} phút`);
+const phut = (g: number) => { const p = Math.max(1, Math.round(g)); return p < 60 ? `${p} phút` : `${Math.floor(p / 60)} giờ ${p % 60} phút`; };
 const km = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
 
 /** Thử đường đi từ nhà văn hóa đến tọa độ đang nhập: kiểm tra vị trí đặt đúng chỗ và gợi ý viết "Đường vào". */

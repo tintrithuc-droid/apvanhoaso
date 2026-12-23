@@ -43,6 +43,8 @@ describe('giờ mở cửa', () => {
     expect(docKhungGio('Theo hẹn trước')).toBe('theo_hen');
     expect(docKhungGio('Cả ngày')).toBe('ca_ngay');
     expect(docKhungGio('Sáng sớm')).toBeNull();
+    expect(docKhungGio('07:00-11:00, 13:30-17:00 (nghỉ trưa)')).toEqual([[420, 660], [810, 1020]]);
+    expect(docKhungGio('7h-17h, liên hệ trước')).toEqual([[420, 1020]]);
   });
   it('đang mở, sắp đóng, nghỉ trưa, đã đóng', () => {
     expect(trangThaiMoCua(GIO, luc('2026-12-21', '08:00'))).toEqual({ loai: 'dang_mo', den: '11:00' });

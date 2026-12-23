@@ -51,6 +51,7 @@ Các số trên là ước lượng theo kích thước bản OSM; ghi số th�
    chỉ thấy "đường chim bay" là API chưa gọi được OSRM (xem `docker compose ... logs osrm-xe-may api`).
 
 Hai dịch vụ OSRM không mở cổng ra ngoài máy chủ: chỉ API gọi tới qua mạng nội bộ của dự án. Không cần sửa Caddy.
+OSRM chạy ở mức nhật ký `WARNING`: không ghi từng yêu cầu (đường dẫn yêu cầu chứa tọa độ người dân); đã kiểm, mức mặc định `INFO` có ghi.
 
 ## Cập nhật hằng tháng
 

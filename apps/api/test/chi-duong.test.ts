@@ -197,8 +197,11 @@ describe('mã QR mang đường đi theo', () => {
     expect(r2.headers.location).toBe(`/chi-duong/${id}?qr=1`);
     const sai = await mt.app.inject({ method: 'GET', url: '/api/v1/qr/c999999-nga-sau', headers: { host: CT } });
     expect(sai.headers.location).toBe('/?qr=1');
+    // Mã ấp không có: bỏ điểm xuất phát, mở chỉ đường từ vị trí người dùng.
+    const apLa = await mt.app.inject({ method: 'GET', url: `/api/v1/qr/c${id}-khong-co`, headers: { host: CT } });
+    expect(apLa.headers.location).toBe(`/chi-duong/${id}?qr=1`);
     const dem = await mt.db.query(`SELECT sum(so_luong)::int AS n FROM thong_ke WHERE loai = 'quet_qr' AND doi_tuong_id = $1`, [id]);
-    expect(dem.rows[0].n).toBe(2);
+    expect(dem.rows[0].n).toBe(3);
   });
 });
 

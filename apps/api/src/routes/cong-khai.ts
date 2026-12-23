@@ -216,8 +216,10 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
     if (cd) {
       const r = (await req.db.query<{ ap_id: number | null }>(`SELECT ap_id FROM diem WHERE id = $1 AND trang_thai = 'da_duyet'`, [Number(cd[1])])).rows[0];
       if (r) {
-        dich = `/chi-duong/${cd[1]}${cd[2] ? `?tu=${cd[2]}&` : '?'}`;
-        doiTuong = Number(cd[1]); apId = r.ap_id ?? 0;
+        // Lượt quét tính cho ấp đặt màn hình (nơi người dân quét); mã ấp không có thì bỏ, mở chỉ đường từ vị trí người dùng.
+        const ap = cd[2] ? (await req.db.query<{ id: number }>('SELECT id FROM ap WHERE ma = $1', [cd[2]])).rows[0] : undefined;
+        dich = `/chi-duong/${cd[1]}${ap ? `?tu=${cd[2]}&` : '?'}`;
+        doiTuong = Number(cd[1]); apId = ap?.id ?? r.ap_id ?? 0;
       }
     } else if (loai === 'a') {
       const a = (await req.db.query<{ id: number }>('SELECT id FROM ap WHERE ma = $1', [phan])).rows[0];

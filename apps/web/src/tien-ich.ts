@@ -81,9 +81,7 @@ type KhungGio = 'nghi' | 'theo_hen' | 'ca_ngay' | [number, number][] | null;
 export function docKhungGio(chu: string | undefined): KhungGio {
   if (chu === undefined) return 'nghi';
   const c = boDauThuong(chu);
-  if (!c || /nghi|dong cua|khong mo/.test(c)) return 'nghi';
-  if (/theo hen|hen truoc|lien he/.test(c)) return 'theo_hen';
-  if (/ca ngay|24\/24|24 ?gio|24h/.test(c)) return 'ca_ngay';
+  // Khung giờ đọc trước: "07:00-11:00, 13:30-17:00 (nghỉ trưa)" hay "7h-17h, liên hệ trước" vẫn là ngày có mở cửa.
   const phut = (g: string, p?: string) => Number(g) * 60 + Number(p ?? 0);
   const khung: [number, number][] = [];
   const re = /(\d{1,2})\s*(?:[:hg.]\s*(\d{2})?)?\s*(?:-|–|—|den|toi)\s*(\d{1,2})\s*(?:[:hg.]\s*(\d{2})?)?/g;
@@ -91,7 +89,11 @@ export function docKhungGio(chu: string | undefined): KhungGio {
     const a = phut(m[1]!, m[2]); const b = phut(m[3]!, m[4]);
     if (a < 24 * 60 && b <= 24 * 60 && b > a) khung.push([a, b]);
   }
-  return khung.length ? khung.sort((x, y) => x[0] - y[0]) : null;
+  if (khung.length) return khung.sort((x, y) => x[0] - y[0]);
+  if (!c || /nghi|dong cua|khong mo/.test(c)) return 'nghi';
+  if (/theo hen|hen truoc|lien he/.test(c)) return 'theo_hen';
+  if (/ca ngay|24\/24|24 ?gio|24h/.test(c)) return 'ca_ngay';
+  return null;
 }
 const boDauThuong = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
 const hh = (p: number) => `${String(Math.floor(p / 60)).padStart(2, '0')}:${String(p % 60).padStart(2, '0')}`;

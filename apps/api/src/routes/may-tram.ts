@@ -64,7 +64,7 @@ async function goiDongBo(req: FastifyRequest, mh: ManHinh, tu: string) {
     : [];
   const diem = (await req.db.query(
     `SELECT x.id, x.loai, x.ten, x.mo_ta, x.ap_id, x.dia_chi, x.vi_do::float8 AS vi_do, x.kinh_do::float8 AS kinh_do, x.gio_mo_cua,
-       x.anh_bia, x.ngay_sua, ${LIEN_HE}, x.ds_anh, x.noi_bat, x.phi_tham_quan, x.gui_xe, x.loi_xe_lan, x.gio_theo_ngay, x.duong_vao
+       x.anh_bia, x.ngay_sua, ${LIEN_HE}, x.ds_anh, x.noi_bat, x.phi_tham_quan, x.gui_xe, x.loi_xe_lan, x.gio_theo_ngay, x.duong_vao, x.nguon, x.ngay_duyet AS ngay_cap_nhat
      FROM diem x WHERE x.trang_thai = 'da_duyet' AND x.ngay_sua > $1`, [tu])).rows;
   const sanPham = (await req.db.query(
     `SELECT x.id, x.ten, x.chu_the, x.ap_id, x.diem_id, x.hang_sao, x.nam_cong_nhan, x.mua_vu, x.mo_ta, x.gia_tham_khao, x.anh_bia,

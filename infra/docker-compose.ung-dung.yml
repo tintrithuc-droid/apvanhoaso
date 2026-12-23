@@ -66,8 +66,10 @@ services:
     image: ghcr.io/project-osrm/osrm-backend:${OSRM_PHIEN_BAN:-v26.11.0-debian}
     profiles: [chi-duong]
     restart: unless-stopped
-    command: ["osrm-routed", "--algorithm", "mld", "--max-viaroute-size", "3", "--max-nearest-size", "1", "--max-alternatives", "0", "/du-lieu/vung.osrm"]
+    command: ["osrm-routed", "--verbosity", "WARNING", "--algorithm", "mld", "--max-viaroute-size", "3", "--max-nearest-size", "1", "--max-alternatives", "0", "/du-lieu/vung.osrm"]
     volumes: ["${THU_MUC_CHI_DUONG:-/home/ap-van-hoa-so/data/chi-duong}/xe-may:/du-lieu:ro"]
+    # Không ghi từng yêu cầu (đường dẫn có tọa độ người dân): chỉ cảnh báo, lỗi; nhật ký nhỏ, xoay vòng.
+    logging: { driver: json-file, options: { max-size: "1m", max-file: "2" } }
     mem_limit: ${OSRM_RAM:-600m}
     read_only: true
     cap_drop: [ALL]
@@ -77,8 +79,10 @@ services:
     image: ghcr.io/project-osrm/osrm-backend:${OSRM_PHIEN_BAN:-v26.11.0-debian}
     profiles: [chi-duong]
     restart: unless-stopped
-    command: ["osrm-routed", "--algorithm", "mld", "--max-viaroute-size", "3", "--max-nearest-size", "1", "--max-alternatives", "0", "/du-lieu/vung.osrm"]
+    command: ["osrm-routed", "--verbosity", "WARNING", "--algorithm", "mld", "--max-viaroute-size", "3", "--max-nearest-size", "1", "--max-alternatives", "0", "/du-lieu/vung.osrm"]
     volumes: ["${THU_MUC_CHI_DUONG:-/home/ap-van-hoa-so/data/chi-duong}/di-bo:/du-lieu:ro"]
+    # Không ghi từng yêu cầu (đường dẫn có tọa độ người dân): chỉ cảnh báo, lỗi; nhật ký nhỏ, xoay vòng.
+    logging: { driver: json-file, options: { max-size: "1m", max-file: "2" } }
     mem_limit: ${OSRM_RAM:-600m}
     read_only: true
     cap_drop: [ALL]

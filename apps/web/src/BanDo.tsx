@@ -130,10 +130,13 @@ export function BanDo({ diem, duongTuyen, chon, onChon, coLon = false, nhan, viT
     const m = bd.current; const ml = thuVien.current;
     if (!m || !ml) return;
     if (!viTri) { dauViTri.current?.remove(); dauViTri.current = null; return; }
+    // Đổi nhãn (ví dụ từ "Từ nhà văn hóa" sang vị trí người dùng) thì dựng lại dấu.
+    if (dauViTri.current && dauViTri.current.getElement().dataset.nhan !== (nhanViTri ?? '')) { dauViTri.current.remove(); dauViTri.current = null; }
     if (!dauViTri.current) {
       const el = document.createElement('div');
       el.className = nhanViTri ? 'vi-tri-dau co-nhan' : 'vi-tri-dau';
       el.setAttribute('aria-hidden', 'true');
+      el.dataset.nhan = nhanViTri ?? '';
       el.innerHTML = '<span class="vi-tri-cham"></span>';
       if (nhanViTri) { const b = document.createElement('b'); b.textContent = nhanViTri; el.appendChild(b); }
       dauViTri.current = new ml.Marker({ element: el, anchor: nhanViTri ? 'bottom' : 'center' }).setLngLat(viTri).addTo(m);
@@ -147,12 +150,13 @@ export function BanDo({ diem, duongTuyen, chon, onChon, coLon = false, nhan, viT
     if (!m) return;
     const ds: Toa[] = duongDi && duongDi.length > 1 ? [...duongDi] : [];
     if (!ds.length) return;
-    if (viTri) ds.push(viTri);
+    // Chỉ căn lại khi có đường mới hoặc được yêu cầu: chấm vị trí di chuyển không kéo bản đồ, người dùng vẫn thu phóng được.
     const khoa = `${ds.length}:${ds[0]}:${ds[ds.length - 1]}:${dem}`;
+    if (viTri) ds.push(viTri);
     if (daCanDuong.current === khoa) return;
     daCanDuong.current = khoa;
     m.fitBounds(vungBao(ds), { padding: coLon ? { top: 200, bottom: 160, left: 120, right: 120 } : 56, maxZoom: 17, duration: 0 });
-  }, [duongDi, viTri, dem, sanSang, coLon]);
+  }, [duongDi, viTri, dem, sanSang, coLon]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Cập nhật điểm, tuyến, điểm đang chọn; căn khung nhìn vừa các điểm.
   useEffect(() => {

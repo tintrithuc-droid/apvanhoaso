@@ -37,7 +37,11 @@ else
   GOC="$THU_MUC/tai/viet-nam.osm.pbf"
   bao "Tải $NGUON_URL"
   # -z: chỉ tải khi bản trên Geofabrik mới hơn bản đã có.
-  curl -fsSL --retry 3 -z "$GOC" -o "$GOC.tam" "$NGUON_URL" && [[ -s $GOC.tam ]] && mv "$GOC.tam" "$GOC" || rm -f "$GOC.tam"
+  if curl -fsSL --retry 3 -z "$GOC" -o "$GOC.tam" "$NGUON_URL"; then
+    if [[ -s $GOC.tam ]]; then mv "$GOC.tam" "$GOC"; else rm -f "$GOC.tam"; bao "Bản trên Geofabrik chưa mới hơn bản đã tải, dùng lại"; fi
+  else
+    rm -f "$GOC.tam"; bao "CẢNH BÁO: không tải được bản mới, dựng lại từ bản đã tải lúc $(date -r "$GOC" '+%F' 2>/dev/null || echo '?')" >&2
+  fi
   [[ -s $GOC ]] || { echo "Không tải được bản đồ nguồn" >&2; exit 4; }
 fi
 
