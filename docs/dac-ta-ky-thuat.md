@@ -44,6 +44,14 @@ Một nền tảng, hai phân hệ (Văn hóa số; Bản đồ số và OCOP), 
 - **Mã QR:** `https://<tên miền xã>/d/{tiền tố}{id}` (Caddy chuyển tới `/api/v1/qr/…`), ghi lượt quét rồi chuyển đến trang tương ứng.
 - **Bản đồ nền:** mặc định ô bản đồ OpenStreetMap lấy QUA CHÍNH TÊN MIỀN CỦA XÃ (`/o-ban-do/{z}/{x}/{y}.png`, Caddy dịch vụ `web` chuyển tiếp và cho trình duyệt lưu 7 ngày; service worker giữ tối đa 3000 ô): màn hình tại ấp chỉ cần vào được tên miền xã (sửa lỗi 21/12/2026: mạng tại ấp không phân giải được tile.openstreetmap.org). Chạy chính thức nên dùng máy chủ ô bản đồ riêng (PMTiles/OpenMapTiles trên VPS Tri Thức, `VITE_KIEU_BAN_DO` + `BAN_DO_ORIGIN`) để tuân thủ chính sách sử dụng của OSM và thể hiện đúng chủ quyền (Hoàng Sa, Trường Sa).
 
+## 2c. Chỉ đường và giới thiệu điểm (23/12/2026, anh Trí duyệt mẫu "thống nhất cách làm")
+- **Hai lớp chỉ đường:** (1) API `POST /chi-duong` gọi bộ tìm đường **OSRM đặt trên máy chủ dự án** (xe máy = hồ sơ `bicycle`, đi bộ = `foot`; thời gian tính lại theo 25 km/giờ và 4,5 km/giờ) để vẽ đường và liệt kê các bước rẽ bằng tiếng Việt ngay trong ứng dụng; (2) nút **Mở Google Maps** (chỉ gửi tọa độ điểm đến, `travelmode` theo cách đi) để dẫn đường bằng giọng nói. Chưa bật OSRM hoặc OSRM không trả lời trong 4 giây: trả đường chim bay (×1,3 để ước thời gian) có ghi chú.
+- **Riêng tư:** vị trí người dân gửi trong thân POST (nhật ký truy cập không có), không lưu, không gửi bên thứ ba; trình duyệt chỉ hỏi quyền vị trí khi người dùng bấm "Vị trí của tôi"/"Dùng vị trí của tôi"; vị trí chỉ giữ trong bộ nhớ trang. Chỉ đường đi từ nhà văn hóa (tọa độ công khai) được API giữ 15 phút; giới hạn 30 yêu cầu/phút; điểm đến phải đã duyệt; xuất phát cách điểm đến tối đa 100 km.
+- **Màn hình tại ấp:** "Bạn đang ở đây" = tọa độ nhà văn hóa trong hồ sơ ấp; chọn điểm thì vẽ đường từ nhà văn hóa, 6 bước đầu, "Đường vào"; đường lưu 7 ngày trong máy (IndexedDB) để dùng khi mất mạng, không có thì vẽ đường chim bay; mã QR `c<id>-<mã ấp>` mở `/chi-duong/<id>?tu=<mã ấp>` trên điện thoại ("mang đường đi theo", có đếm lượt quét).
+- **Trang điểm:** nhiều ảnh (ảnh đại diện + tối đa 8 ảnh thêm, chú thích, tác giả), trạng thái Đang mở/Đã đóng theo giờ từng ngày (giờ Việt Nam), thông tin nhanh (khoảng cách, giờ hôm nay, phí, gửi xe, lối xe lăn), điểm nổi bật, giới thiệu, giờ cả tuần, Đường vào, sản phẩm tại điểm, điểm gần đây, nguồn và ngày cập nhật. Bản đồ điện thoại có nút "Vị trí của tôi", xếp điểm gần nhất lên đầu.
+- **Quản trị:** biểu mẫu điểm có các trường mới và nút **Thử chỉ đường từ nhà văn hóa** (`POST /quan-tri/thu-chi-duong`, dùng tọa độ đang nhập, chưa cần lưu); chủ thể OCOP đề nghị sửa được nổi bật, phí, gửi xe, đường vào.
+- **Triển khai OSRM:** hai dịch vụ `osrm-xe-may`, `osrm-di-bo` (hồ sơ compose `chi-duong`, không mở cổng ra ngoài) + `infra/chi-duong/chuan-bi-du-lieu.sh` (tải OSM Geofabrik, cắt vùng Cần Thơ và lân cận, dựng MLD, thay dữ liệu bằng đổi tên thư mục, giữ bản cũ). Hướng dẫn, cập nhật hằng tháng, quay lại: `infra/chi-duong/README.md`.
+
 ## 3. Mô hình dữ liệu (chính)
 | Bảng | Trường chính |
 |---|---|
@@ -51,7 +59,7 @@ Một nền tảng, hai phân hệ (Văn hóa số; Bản đồ số và OCOP), 
 | `nguoi_dung` | id (sub Keycloak), ho_ten, vai_tro, ap_id (null = cấp xã) |
 | `noi_dung` | id, loai (tin, lich_su, sach, anh, video), tieu_de, tom_tat, than_bai, ap_id/null=toàn xã, trang_thai (nhap, cho_duyet, da_duyet, tra_lai, go), ly_do_tra_lai, nguoi_gui, nguoi_duyet, ngay_duyet, lich_dang, lich_go, ngon_ngu, ai_ho_tro (bool, gắn nhãn) |
 | `tep` | id, don_vi_id, ten (sha256 + đuôi), loai, kich_co, du_lieu (ảnh ≤ 5 MB) hoặc s3_key (video, tệp lớn), nguoi_tai |
-| `diem` | id, loai (di_tich, diem_vh, nvh, ocop, dac_san), ten, mo_ta, ap_id, vi_tri (Point), gio_mo_cua, lien_he (chỉ công khai khi co_dong_y), co_dong_y, trang_thai duyệt như noi_dung |
+| `diem` | id, loai (di_tich, diem_vh, nvh, ocop, dac_san), ten, mo_ta, ap_id, vi_tri (Point), gio_mo_cua, lien_he (chỉ công khai khi co_dong_y), co_dong_y, trang_thai duyệt như noi_dung; từ migration 008: ds_anh (jsonb, ≤ 9 ảnh nội bộ có chu_thich, tac_gia), noi_bat, phi_tham_quan, gui_xe, loi_xe_lan (co, mot_phan, khong, chua_ro), gio_theo_ngay (jsonb khóa "1"–"7"), duong_vao |
 | `san_pham` | id, diem_id, ten, hang_sao_ocop, mua_vu, mo_ta, anh |
 | `de_nghi_cap_nhat` | id, doi_tuong (diem/san_pham), du_lieu_moi (json), nguoi_gui, trang_thai |
 | `tuyen` | id, ten, ds_diem (mảng có thứ tự), ap_id |
@@ -70,7 +78,7 @@ Một nền tảng, hai phân hệ (Văn hóa số; Bản đồ số và OCOP), 
 Tài khoản quản trị bắt buộc xác thực hai lớp (TOTP).
 
 ## 5. API (tóm tắt, tiền tố /api/v1; đặc tả đầy đủ tại /api/v1/openapi.json)
-- Công khai (không đăng nhập): `GET /cau-hinh`, `GET /ap`, `GET /ap/{mã}`, `GET /noi-dung`, `GET /noi-dung/{id}`, `GET /diem`, `GET /diem/{id}`, `GET /san-pham`, `GET /san-pham/{id}`, `GET /tuyen`, `GET /tuyen/{id}`, `GET /tep/{tên}`, `GET /qr/{mã}`, `POST /thong-ke/su-kien` (giới hạn tần suất).
+- Công khai (không đăng nhập): `GET /cau-hinh`, `GET /ap`, `GET /ap/{mã}`, `GET /noi-dung`, `GET /noi-dung/{id}`, `GET /diem`, `GET /diem/{id}`, `GET /san-pham`, `GET /san-pham/{id}`, `GET /tuyen`, `GET /tuyen/{id}`, `GET /tep/{tên}`, `GET /qr/{mã}`, `POST /thong-ke/su-kien` (giới hạn tần suất), `POST /chi-duong` (mục 2c).
 - Quản trị (OIDC, tiền tố `/api/v1/quan-tri`): nội dung, điểm, sản phẩm (tạo/sửa/gửi duyệt/duyệt/trả lại/gỡ), `GET /hang-cho`, `GET /tong-quan`, đề nghị cập nhật (`GET /de-nghi`, `POST /de-nghi/{id}/xu-ly`), `GET/PUT /giao-dien`, `/lich-phat`, `/tuyen`, `GET /man-hinh`, `POST /man-hinh/{id}/ma-kich-hoat|vo-hieu|lenh`, `GET /thong-ke`, `GET /xuat/{tên}`, `POST /tep`, `GET /nhat-ky`, `GET /nguoi-dung`.
 - Máy trạm (`Authorization: May-Tram <khóa>`, khóa cấp khi kích hoạt): `POST /may-tram/kich-hoat`, `GET /may-tram/dong-bo?tu=<mốc>` (delta + danh sách id còn lại), `POST /may-tram/bao-tinh-trang` (trả cấu hình và lệnh chờ), `POST /may-tram/lenh/{id}/ket-qua`, `POST /may-tram/thong-ke`.
 - Nhà sản xuất (`/api/v1/nsx`, realm `nha-san-xuat`): đơn vị, trạng thái, xem nội dung nhiều xã; tài khoản của đơn vị (`GET/POST /don-vi/{mã}/tai-khoan`, `POST …/tai-khoan/{id}/dat-lai-mat-khau`, `POST …/tai-khoan/{id}/trang-thai`; mật khẩu tạm chỉ trả một lần, bắt đổi mật khẩu và cài TOTP khi đăng nhập lần đầu); màn hình các xã (`GET /man-hinh?don_vi=`, `POST /don-vi/{mã}/man-hinh` cấp mã kích hoạt 7 ngày trong hạn mức, `POST /don-vi/{mã}/man-hinh/{id}/ma-kich-hoat`). Mọi thao tác ghi `nhat_ky_nsx`, không ghi mật khẩu.
@@ -99,6 +107,8 @@ Tài khoản quản trị bắt buộc xác thực hai lớp (TOTP).
 |---|---|---|
 | Triển khai lên máy chủ | DNS `*.apvanhoaso` → máy chủ; VPS dự án | Theo `infra/README-nhieu-don-vi.md`; dựng ảnh `api`, `admin`, `web` |
 | Hai tài khoản CSDL, realm Keycloak | Quyền quản trị PostgreSQL, Keycloak | `apvhs_chu`/`apvhs_api`; client `apvhs-cap-phat`; SMTP gửi thư mời |
+| Bật bộ tìm đường OSRM | Kiểm tra RAM trống trên máy chủ (chung QLDA), mạng tải Geofabrik | `infra/chi-duong/README.md`; đo RAM, dung lượng thật lần dựng đầu; đặt cron làm mới hằng tháng. Tọa độ nhà văn hóa các ấp phải nhập đúng trong hồ sơ ấp |
+| Nội dung giới thiệu điểm | Ảnh thật, giờ mở cửa, đường vào của từng điểm | Dữ liệu mẫu Ngã Sáu đang để chữ trong ngoặc vuông ở "Đường vào" để cán bộ thay bằng thông tin thật |
 | Máy chủ ô bản đồ riêng | Dung lượng VPS (~1–2 GB cho Việt Nam) | Thay ô OSM dùng thử; kiểm tra thể hiện Hoàng Sa, Trường Sa |
 | Video dung lượng lớn | SeaweedFS (S3) | Bảng `tep` đã có cột `s3_key`; ảnh hiện lưu trong CSDL |
 | Dựng, ký APK | Máy có Android SDK, khóa ký chính thức | CI dựng bản gỡ lỗi để kiểm tra; khóa ký giữ tại Tri Thức |
