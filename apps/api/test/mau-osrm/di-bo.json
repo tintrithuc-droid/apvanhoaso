@@ -1,0 +1,80 @@
+{
+ "code": "Ok",
+ "routes": [
+  {
+   "distance": 942,
+   "geometry": {
+    "coordinates": [
+     [
+      105.809434,
+      9.931857
+     ],
+     [
+      105.808,
+      9.932
+     ],
+     [
+      105.8082,
+      9.9303
+     ],
+     [
+      105.8058,
+      9.93
+     ],
+     [
+      105.8045,
+      9.9282
+     ],
+     [
+      105.80405,
+      9.9276
+     ]
+    ],
+    "type": "LineString"
+   },
+   "legs": [
+    {
+     "steps": [
+      {
+       "distance": 157.9,
+       "name": "Đường tỉnh 921",
+       "ref": "ĐT921",
+       "mode": "walking",
+       "maneuver": {
+        "type": "depart",
+        "modifier": "right"
+       }
+      },
+      {
+       "distance": 455.4,
+       "name": "Hẻm chợ Ngã Sáu",
+       "mode": "walking",
+       "maneuver": {
+        "type": "turn",
+        "modifier": "left"
+       }
+      },
+      {
+       "distance": 328.7,
+       "name": "Xẻo Chồi",
+       "mode": "walking",
+       "maneuver": {
+        "type": "new name",
+        "modifier": "left"
+       }
+      },
+      {
+       "distance": 0,
+       "name": "Xẻo Chồi",
+       "mode": "walking",
+       "maneuver": {
+        "type": "arrive",
+        "modifier": "right"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -17,6 +17,8 @@ export interface CauHinh {
   /** Các nguồn được gọi API từ trình duyệt. */
   corsOrigins: string[];
   logLevel: string;
+  /** Bộ tìm đường OSRM (xem infra/chi-duong/README.md). */
+  chiDuong: { xe_may?: string; di_bo?: string };
 }
 
 function bat(ten: string): string {
@@ -39,5 +41,6 @@ export function docCauHinh(): CauHinh {
     oidcAudience: process.env.OIDC_AUDIENCE ?? 'apvhs-api',
     corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
     logLevel: process.env.LOG_LEVEL ?? 'info',
+    chiDuong: { xe_may: process.env.CHI_DUONG_XE_MAY_URL || undefined, di_bo: process.env.CHI_DUONG_DI_BO_URL || undefined },
   };
 }

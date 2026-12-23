@@ -84,7 +84,7 @@ A = {
 VI, KINH = 9.9310, 105.8070
 
 AP = [
-  {'ma': 'nga-sau', 'ten': 'Ấp Ngã Sáu', 'thu_tu': 1, 'vi_do': VI, 'kinh_do': KINH, 'anh_bia': A['bia_nga_sau'],
+  {'ma': 'nga-sau', 'ten': 'Ấp Ngã Sáu', 'thu_tu': 1, 'vi_do': VI + 0.0012, 'kinh_do': KINH - 0.0010, 'anh_bia': A['bia_nga_sau'],
    'dia_chi_nvh': 'Nhà văn hóa ấp Ngã Sáu, xã Châu Thành (địa chỉ cụ thể cập nhật sau khảo sát)',
    'gioi_thieu': ('Ấp Ngã Sáu nằm ở khu vực trung tâm cũ của thị trấn Ngã Sáu, nơi sáu dòng kênh Cái Dầu, Xẻo Chồi, Cái Muồng Nhỏ, '
                   'Cái Muồng Lớn, Kinh Xáng và Long Thạnh gặp nhau. Tên gọi Ngã Sáu gắn với nét đặc trưng sông nước ấy.\n\n'
@@ -175,7 +175,10 @@ NOI_DUNG = [
 
 DIEM = [
   {'loai': 'nha_van_hoa', 'ap': 'nga-sau', 'ten': 'Nhà văn hóa ấp Ngã Sáu', 'vi_do': VI + 0.0012, 'kinh_do': KINH - 0.0010, 'anh_bia': A['nvh'],
-   'mo_ta': 'Nơi họp ấp, sinh hoạt câu lạc bộ, đọc sách và tra cứu thông tin trên màn hình cảm ứng.', 'gio_mo_cua': 'Thứ Hai - thứ Bảy: 7:00 - 11:00, 13:30 - 17:00', 'nguon': GL},
+   'mo_ta': 'Nơi họp ấp, sinh hoạt câu lạc bộ, đọc sách và tra cứu thông tin trên màn hình cảm ứng.', 'gio_mo_cua': 'Thứ Hai - thứ Bảy: 7:00 - 11:00, 13:30 - 17:00',
+   'gio_theo_ngay': {str(t): '07:00-11:00, 13:30-17:00' for t in range(1, 7)} | {'7': 'Nghỉ'},
+   'noi_bat': 'Màn hình cảm ứng tra cứu tin tức, bản đồ, sản phẩm của ấp\nTủ sách và góc đọc cho thiếu nhi\nNơi họp ấp, sinh hoạt câu lạc bộ',
+   'gui_xe': 'Sân trước nhà văn hóa', 'loi_xe_lan': 'co', 'phi_tham_quan': 'Miễn phí', 'nguon': GL},
   {'loai': 'diem_van_hoa', 'ap': 'nga-sau', 'ten': 'Ngã sáu dòng kênh', 'vi_do': VI, 'kinh_do': KINH, 'anh_bia': A['bia_nga_sau'],
    'mo_ta': 'Nơi sáu dòng kênh Cái Dầu, Xẻo Chồi, Cái Muồng Nhỏ, Cái Muồng Lớn, Kinh Xáng và Long Thạnh gặp nhau, gốc của tên gọi Ngã Sáu.', 'nguon': f'{N_NLD}. Tọa độ ước lượng, cần đo lại'},
   {'loai': 'cho_dich_vu', 'ap': 'nga-sau', 'ten': 'Chợ Ngã Sáu', 'vi_do': VI - 0.0008, 'kinh_do': KINH + 0.0012, 'anh_bia': A['cho'],
@@ -185,6 +188,12 @@ DIEM = [
    'gio_mo_cua': 'Giờ hành chính; ki-ốt tự động 24/7', 'nguon': f'{N_DCS}. Tọa độ giả lập'},
   {'loai': 'co_so_ocop', 'ap': 'nga-sau', 'ten': 'Vườn trái cây sinh học ven kênh Cái Muồng', 'vi_do': VI - 0.0030, 'kinh_do': KINH - 0.0035, 'anh_bia': A['vuon'],
    'mo_ta': 'Vườn bưởi, chanh, mít canh tác theo hướng sinh học; nhận khách tham quan theo hẹn.', 'gio_mo_cua': 'Theo hẹn',
+   'ds_anh': [{'anh': A['buoi'], 'chu_thich': 'Bưởi Năm Roi', 'tac_gia': 'Ảnh minh họa'},
+              {'anh': A['chanh'], 'chu_thich': 'Chanh không hạt', 'tac_gia': 'Ảnh minh họa'},
+              {'anh': A['mit'], 'chu_thich': 'Mít Thái', 'tac_gia': 'Ảnh minh họa'}],
+   'noi_bat': 'Bưởi Năm Roi, chanh không hạt, mít Thái trồng theo hướng sinh học\nĂn trái cây tại vườn, mua mang về làm quà\nGần điểm dừng chân miệt vườn, có thể đi xuồng ngắm kênh',
+   'duong_vao': '[Mô tả đoạn đường cuối do ấp ghi, ví dụ: qua cầu, rẽ trái đi thêm 100 m theo đường đất, cổng vườn có bảng xanh]',
+   'gui_xe': 'Có chỗ gửi xe máy trong vườn', 'loi_xe_lan': 'mot_phan',
    'lien_he': '[Số điện thoại chủ vườn]', 'cong_khai_lien_he': False, 'nguon': GL},
   {'loai': 'du_lich', 'ap': 'nga-sau', 'ten': 'Điểm dừng chân miệt vườn Cái Muồng', 'vi_do': VI - 0.0045, 'kinh_do': KINH - 0.0010, 'anh_bia': A['vuon'],
    'mo_ta': 'Điểm dừng chân ven kênh, thưởng thức trái cây tại vườn, đi xuồng ngắm kênh rạch.', 'trang_thai': 'cho_duyet', 'nguoi': 'can-bo', 'nguon': GL},

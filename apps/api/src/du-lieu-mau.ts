@@ -73,10 +73,14 @@ export async function napDuLieuMau(pool: NguonKetNoi, tep = TEP): Promise<string
       const t = moc();
       const r = await c.query<{ id: number }>(
         `INSERT INTO diem (loai, ten, mo_ta, ap_id, dia_chi, vi_do, kinh_do, gio_mo_cua, lien_he, cong_khai_lien_he, anh_bia, nguon,
-           du_lieu_mau, trang_thai, nguoi_gui, nguoi_duyet, ngay_duyet, ngay_tao, ngay_sua)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, true, $13, $14, $15, $16, $17, $17) RETURNING id`,
+           du_lieu_mau, trang_thai, nguoi_gui, nguoi_duyet, ngay_duyet, ngay_tao, ngay_sua,
+           ds_anh, noi_bat, phi_tham_quan, gui_xe, loi_xe_lan, gio_theo_ngay, duong_vao)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, true, $13, $14, $15, $16, $17, $17,
+           $18, $19, $20, $21, $22, $23, $24) RETURNING id`,
         [d.loai, d.ten, d.mo_ta ?? '', ap(d.ap), d.dia_chi ?? '', d.vi_do, d.kinh_do, d.gio_mo_cua ?? '', d.lien_he ?? '',
-          d.cong_khai_lien_he ?? false, d.anh_bia ?? null, d.nguon ?? '', tt, nguoi(d.nguoi), duyet(tt), tt === 'da_duyet' ? t : null, t]);
+          d.cong_khai_lien_he ?? false, d.anh_bia ?? null, d.nguon ?? '', tt, nguoi(d.nguoi), duyet(tt), tt === 'da_duyet' ? t : null, t,
+          JSON.stringify(d.ds_anh ?? []), d.noi_bat ?? '', d.phi_tham_quan ?? '', d.gui_xe ?? '', d.loi_xe_lan ?? 'chua_ro',
+          d.gio_theo_ngay ? JSON.stringify(d.gio_theo_ngay) : null, d.duong_vao ?? '']);
       diemId.set(d.ten as string, r.rows[0]!.id);
     }
 

@@ -14,6 +14,8 @@ import { laDiaChiNoiBo } from './dia-chi.js';
 import { tuyenMayTram } from './routes/may-tram.js';
 import type { CapPhatRealm } from './keycloak-cap-phat.js';
 import { LoiApi } from './loi.js';
+import type { CauHinhChiDuong } from './chi-duong.js';
+import { tuyenChiDuong } from './routes/chi-duong.js';
 import { tuyenCongKhai } from './routes/cong-khai.js';
 import { tuyenNhaSanXuat } from './routes/nha-san-xuat.js';
 import { tuyenQuanTri } from './routes/quan-tri.js';
@@ -51,6 +53,8 @@ export interface TuyChonUngDung {
   gioiHanMoiPhut?: number;
   /** Tin cậy proxy phía trước (Caddy) để lấy đúng IP người dùng. */
   trustProxy?: boolean | string;
+  /** Bộ tìm đường OSRM cho từng kiểu đi; thiếu thì chỉ đường trả đường chim bay. */
+  chiDuong?: CauHinhChiDuong;
 }
 
 export async function taoUngDung(tc: TuyChonUngDung): Promise<FastifyInstance> {
@@ -174,6 +178,7 @@ export async function taoUngDung(tc: TuyChonUngDung): Promise<FastifyInstance> {
       if (req.cheDo !== 'don_vi') throw new LoiApi(404, 'khong_tim_thay_don_vi', 'Không xác định được xã, phường theo địa chỉ truy cập');
     });
     await con.register(tuyenCongKhai);
+    await con.register(tuyenChiDuong, { chiDuong: tc.chiDuong ?? {} });
     await con.register(tuyenQuanTri, { prefix: '/quan-tri' });
     await con.register(tuyenMayTram, { prefix: '/may-tram' });
   }, { prefix: '/api/v1' });

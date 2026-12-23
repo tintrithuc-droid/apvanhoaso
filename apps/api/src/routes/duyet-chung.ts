@@ -61,7 +61,7 @@ export interface TaiNguyen {
 }
 
 /** Ô một dòng: bỏ khoảng trắng hai đầu. Ô nhiều dòng (thân bài, mô tả) giữ nguyên để không mất định dạng. */
-const MOT_DONG = ['tieu_de', 'ten', 'chu_the', 'tom_tat', 'nguon', 'lien_he', 'dia_chi', 'gio_mo_cua', 'mua_vu', 'gia_tham_khao'];
+const MOT_DONG = ['tieu_de', 'ten', 'chu_the', 'tom_tat', 'nguon', 'lien_he', 'dia_chi', 'gio_mo_cua', 'mua_vu', 'gia_tham_khao', 'phi_tham_quan', 'gui_xe'];
 const TOI_THIEU: Record<string, number> = { tieu_de: 3, ten: 3, chu_the: 2 };
 /** Ký tự định dạng vô hình (zero-width, dấu hướng chữ…) và khoảng trắng ở hai đầu ô một dòng. */
 const DAU_CUOI_VO_HINH = /^[\s\p{Cf}]+|[\s\p{Cf}]+$/gu;
