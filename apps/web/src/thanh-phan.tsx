@@ -55,9 +55,13 @@ export function BieuTuong({ ten, co = 24, mau = 'currentColor', net = 2 }: { ten
 }
 
 /** Ảnh có nền chờ; ảnh lỗi thì hiện ô màu, không vỡ bố cục. */
-export function Anh({ src, alt, className, nenChu }: { src: string | null | undefined; alt: string; className?: string; nenChu?: string }) {
+export function Anh({ src, alt, className, nenChu, thay }: { src: string | null | undefined; alt: string; className?: string; nenChu?: string; thay?: TenBieuTuong }) {
   const [loi, setLoi] = useState(false);
-  if (!src || loi) return <div className={`anh-trong ${className ?? ''}`} role={alt ? 'img' : undefined} aria-label={alt || undefined}>{nenChu}</div>;
+  if (!src || loi) return (
+    <div className={`anh-trong ${className ?? ''}`} role={alt ? 'img' : undefined} aria-label={alt || undefined}>
+      {thay ? <BieuTuong ten={thay} co={48} net={1.6} /> : nenChu}
+    </div>
+  );
   return <img src={src} alt={alt} className={className} loading="lazy" decoding="async" onError={() => setLoi(true)} />;
 }
 

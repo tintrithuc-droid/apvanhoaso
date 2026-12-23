@@ -101,6 +101,8 @@ function ManVanHanh({ vh, giaLap = false }: { vh: TrangThaiVanHanh; giaLap?: boo
   const [chao, setChao] = useState(false);
   const [ngan, setNgan] = useState<Man[]>([{ kieu: 'chu' }]);
   const lanCuoi = useRef(Date.now());
+  /** Lần chạm gần nhất: radar thấy người mà không ai chạm thì chỉ giữ trang thêm một khoảng, tránh kẹt khi radar thấy người/vật đứng yên. */
+  const lanCham = useRef(Date.now());
   const coNguoi = useRef(false);
   const cheRef = useRef(che);
   cheRef.current = che;
@@ -112,6 +114,7 @@ function ManVanHanh({ vh, giaLap = false }: { vh: TrangThaiVanHanh; giaLap?: boo
   const veCho = useCallback(() => { dungDoc(); setNgan([{ kieu: 'chu' }]); setChe('cho'); }, []);
   const thucDay = useCallback(() => {
     lanCuoi.current = Date.now();
+    lanCham.current = Date.now();
     setChe((c) => {
       if (c !== 'dung') { vh.dem('luot_cham'); cauNoi.datManHinh(true); }
       return 'dung';
@@ -139,7 +142,10 @@ function ManVanHanh({ vh, giaLap = false }: { vh: TrangThaiVanHanh; giaLap?: boo
   // Hết thời gian không có ai và không chạm → về màn hình chờ; ngoài giờ hoặc bị tắt từ xa → tắt.
   useEffect(() => {
     const t = setInterval(() => {
-      const ranh = Date.now() - lanCuoi.current > cauHinh.cho_sau_giay * 1000 && !coNguoi.current;
+      const bayGio = Date.now();
+      // Về chờ khi: không có ai và quá thời gian chờ; hoặc có người đứng gần nhưng không chạm quá gấp đôi thời gian chờ.
+      const ranh = (bayGio - lanCuoi.current > cauHinh.cho_sau_giay * 1000 && !coNguoi.current)
+        || bayGio - lanCham.current > cauHinh.cho_sau_giay * 2000;
       const tat = vh.buocTat || !trongGioBat(cauHinh);
       setChe((c) => {
         if (c === 'dung' && ranh) { dungDoc(); setNgan([{ kieu: 'chu' }]); return tat ? 'tat' : 'cho'; }
@@ -267,6 +273,8 @@ function ManCho({ du, chao, tenAp, onCham }: { du: DuLieuMay; chao: boolean; ten
 }
 
 // ======================= Trang chính =======================
+/** Biểu tượng thay ảnh khi nội dung không có ảnh đại diện (không để khung trống). */
+const BT_LOAI: Record<LoaiNoiDung, TenBieuTuong> = { tin: 'tin', lich_su: 'lichSu', sach: 'sach', anh: 'anh', video: 'video' };
 const O_CHU: { tieuDe: string; phu: string; bt: TenBieuTuong; o: number; man: Man }[] = [
   { tieuDe: 'Tin chính sách', phu: 'Thông báo mới', bt: 'tin', o: 1, man: { kieu: 'ds', loai: ['tin'], tieuDe: 'Tin chính sách, thông báo' } },
   { tieuDe: 'Lịch sử ấp', phu: 'Di tích, truyền thống', bt: 'lichSu', o: 2, man: { kieu: 'ap' } },
@@ -334,7 +342,7 @@ function DanhSachMh({ du, loai, tieuDe, den }: { du: DuLieuMay; loai: LoaiNoiDun
           {ds.map((n) => (
             <li key={n.id}>
               <button type="button" className={loai.includes('sach') ? 'mh-sach' : 'mh-dong'} onClick={() => den({ kieu: 'nd', id: n.id })}>
-                <Anh src={n.anh_bia} alt="" className={loai.includes('sach') ? 'mh-bia-sach' : 'mh-dong-anh'} nenChu={loai.includes('sach') ? n.tieu_de : undefined} />
+                <Anh src={n.anh_bia} alt="" className={loai.includes('sach') ? 'mh-bia-sach' : 'mh-dong-anh'} nenChu={loai.includes('sach') ? n.tieu_de : undefined} thay={loai.includes('sach') ? undefined : BT_LOAI[n.loai]} />
                 <span className="mh-dong-chu"><strong>{n.tieu_de}</strong>
                   <span>{n.loai === 'sach' ? `${du.trang_sach.filter((t) => t.noi_dung_id === n.id).length} trang` : ngayVN(n.ngay_duyet)}</span></span>
               </button>
@@ -403,7 +411,7 @@ function ApMh({ du }: { du: DuLieuMay }) {
       <div className="mh-van-ban">{doanVan(ap?.gioi_thieu ?? '').map((p, k) => <p key={k}>{p}</p>)}</div>
       {ls.length > 0 && <>
         <h2 className="mh-h2">Bài viết lịch sử, truyền thống</h2>
-        <ul className="mh-ds">{ls.map((n) => <li key={n.id}><button type="button" className="mh-dong" onClick={() => setChon(n)}><Anh src={n.anh_bia} alt="" className="mh-dong-anh" /><span className="mh-dong-chu"><strong>{n.tieu_de}</strong></span></button></li>)}</ul>
+        <ul className="mh-ds">{ls.map((n) => <li key={n.id}><button type="button" className="mh-dong" onClick={() => setChon(n)}><Anh src={n.anh_bia} alt="" className="mh-dong-anh" thay={BT_LOAI[n.loai]} /><span className="mh-dong-chu"><strong>{n.tieu_de}</strong></span></button></li>)}</ul>
       </>}
     </main>
   );
@@ -511,7 +519,7 @@ function DiemMh({ du, id, vh, den }: { du: DuLieuMay; id: number; vh: TrangThaiV
       {d.duong_vao && <div className="the-duong-vao mh-duong-vao"><h2><BieuTuong ten="co" co={36} /> Đường vào</h2>{doanVan(d.duong_vao).map((p, k) => <p key={k}>{p}</p>)}</div>}
       {sp.length > 0 && <>
         <h2 className="mh-h2">Sản phẩm tại đây</h2>
-        <ul className="mh-ds">{sp.map((s) => <li key={s.id}><button type="button" className="mh-dong" onClick={() => den({ kieu: 'sp_ct', id: s.id })}><Anh src={s.anh_bia} alt="" className="mh-dong-anh" /><span className="mh-dong-chu"><strong>{s.ten}</strong><NhanSao n={s.hang_sao} /></span></button></li>)}</ul>
+        <ul className="mh-ds">{sp.map((s) => <li key={s.id}><button type="button" className="mh-dong" onClick={() => den({ kieu: 'sp_ct', id: s.id })}><Anh src={s.anh_bia} alt="" className="mh-dong-anh" thay="la" /><span className="mh-dong-chu"><strong>{s.ten}</strong><NhanSao n={s.hang_sao} /></span></button></li>)}</ul>
       </>}
       {(d.nguon || d.ngay_cap_nhat) && <p className="mh-nguon">{d.nguon ? `Nguồn: ${d.nguon}` : ''}{d.nguon && d.ngay_cap_nhat ? ' · ' : ''}{d.ngay_cap_nhat ? `Cập nhật ${ngayVN(d.ngay_cap_nhat)}` : ''}</p>}
     </main>
