@@ -24,14 +24,14 @@ Khi có xã thuộc tỉnh khác tham gia thì mở rộng `VUNG` (hoặc dùng 
 
 | Phạm vi | Dung lượng dữ liệu (2 cách đi) | RAM khi chạy (2 dịch vụ) | RAM khi dựng |
 |---|---|---|---|
-| Vùng mặc định | khoảng 300–500 MB | khoảng 300–500 MB | dưới 1,5 GB, vài phút |
+| Vùng mặc định (đo trên .22 ngày 23/12/2026) | 552 MB (+ 336 MB bản đồ gốc) | khoảng 175 MB mỗi dịch vụ | cắt vùng ~3,7 GB trong dưới 1 phút; dựng ~0,9 GB mỗi cách đi; tổng ~5 phút |
 | Cả nước | khoảng 2–3 GB | khoảng 2 GB | khoảng 4–6 GB, 20–40 phút |
 
-Các số trên là ước lượng theo kích thước bản OSM; ghi số thật vào sổ vận hành sau lần dựng đầu.
+Dòng cả nước là ước lượng theo kích thước bản OSM.
 
 ## Bật lần đầu trên máy chủ
 
-1. Kiểm tra RAM còn trống (máy chủ dùng chung với QLDA): `free -h`. Cần còn ít nhất 1,5 GB lúc dựng và 600 MB lúc chạy.
+1. Kiểm tra RAM còn trống (máy chủ dùng chung với QLDA): `free -h`. Cần còn ít nhất 4 GB lúc dựng (bước cắt vùng) và 600 MB lúc chạy.
 2. Dựng dữ liệu (chạy bằng root, mất vài phút):
    ```bash
    sudo THU_MUC_COMPOSE= /opt/ap-van-hoa-so/src-<phiên bản>/infra/chi-duong/chuan-bi-du-lieu.sh

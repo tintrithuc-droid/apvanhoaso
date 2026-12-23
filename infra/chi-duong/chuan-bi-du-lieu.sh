@@ -19,7 +19,7 @@ ANH_OSRM=${ANH_OSRM:-ghcr.io/project-osrm/osrm-backend:${OSRM_PHIEN_BAN:-v26.11.
 # Thư mục chứa docker-compose.yml + docker-compose.ung-dung.yml + .env của máy chủ (bỏ trống: không tự khởi động lại).
 THU_MUC_COMPOSE=${THU_MUC_COMPOSE:-/opt/ap-van-hoa-so}
 DU_AN_COMPOSE=${DU_AN_COMPOSE:-apvhs}
-# Giới hạn bộ nhớ khi dựng (máy chủ dùng chung): vùng hiện tại cần dưới 1 GB.
+# Giới hạn bộ nhớ khi dựng (máy chủ dùng chung): vùng hiện tại cần khoảng 0,9 GB mỗi cách đi (đo 23/12/2026).
 RAM_DUNG=${RAM_DUNG:-1500m}
 
 bao() { printf '[chi-duong %s] %s\n' "$(date '+%F %T')" "$*"; }
