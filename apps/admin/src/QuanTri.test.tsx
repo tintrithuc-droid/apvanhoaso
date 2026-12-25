@@ -19,6 +19,11 @@ describe('Phân quyền menu hai cấp', () => {
     expect(duong(ap)).toEqual(['ap-cua-toi', 'noi-dung', 'sach', 'diem', 'san-pham', 'man-hinh', 'thong-ke']);
     expect(trangMacDinh(ap)).toBe('ap-cua-toi');
   });
+  it('cán bộ chỉ duyệt nội dung không có mục Màn hình (API không cho xem danh sách), vẫn có lịch phát và thống kê', () => {
+    const dn = { ...xa, vai_tro: ['duyet_noi_dung' as const] };
+    expect(duong(dn)).toEqual(['tong-quan', 'hang-cho', 'de-nghi', 'noi-dung', 'sach', 'diem', 'san-pham', 'tuyen',
+      'lich-phat', 'thong-ke', 'ap', 'nhat-ky']);
+  });
   it('tài khoản chưa phân quyền không có menu', () => {
     expect(menuTheoVaiTro({ ...ap, vai_tro: [] })).toEqual([]);
   });

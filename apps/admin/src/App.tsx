@@ -33,7 +33,8 @@ export function menuTheoVaiTro(toi: Toi, choDuyet = 0, tg: TenGoi = TG, deNghi =
     { duong: 'san-pham', nhan: 'Sản phẩm, OCOP', bt: 'sanPham' },
   ];
   const manHinh = (coLich: boolean): MucMenu[] => [
-    { duong: 'man-hinh', nhan: 'Màn hình', bt: 'manHinh' },
+    // Danh sách màn hình chỉ dành cho quản trị xã, kỹ thuật viên, cán bộ ấp (API từ chối người chỉ có vai trò duyệt).
+    ...(v('quan_tri_xa') || v('ky_thuat') || v('can_bo_ap') ? [{ duong: 'man-hinh', nhan: 'Màn hình', bt: 'manHinh' as const }] : []),
     ...(coLich ? [{ duong: 'lich-phat', nhan: 'Lịch phát', bt: 'lich' as const }] : []),
     ...(v('quan_tri_xa') ? [{ duong: 'giao-dien', nhan: 'Giao diện', bt: 'giaoDien' as const }] : []),
     { duong: 'thong-ke', nhan: 'Thống kê', bt: 'thongKe' },
@@ -95,7 +96,7 @@ function NoiDungTrang({ tuyen, toi }: { tuyen: string; toi: Toi }): ReactNode {
     case 'sach': return <TrangSachDienTu />;
     case 'diem': return <TrangDiem />;
     case 'san-pham': return <TrangSanPham />;
-    case 'man-hinh': return coVaiTro(toi, 'quan_tri_xa', 'ky_thuat', 'can_bo_ap') || duyet ? <TrangManHinh /> : null;
+    case 'man-hinh': return coVaiTro(toi, 'quan_tri_xa', 'ky_thuat', 'can_bo_ap') ? <TrangManHinh /> : null;
     case 'lich-phat': return duyet || coVaiTro(toi, 'ky_thuat') ? <TrangLichPhat /> : null;
     case 'giao-dien': return coVaiTro(toi, 'quan_tri_xa') ? <TrangGiaoDien /> : null;
     case 'thong-ke': return <TrangThongKe />;
