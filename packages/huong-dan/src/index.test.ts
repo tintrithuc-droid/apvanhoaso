@@ -23,7 +23,7 @@ test('phường: không còn chữ "xã", "ấp" viết cứng (trừ tên tài 
     .replace(/Văn hóa – Xã hội/g, '')
     .replace(/hợp tác xã/g, '')
     // Nhãn đang viết cố định trên màn hình tại chỗ, ô lớp bản đồ và trang thử radar: hướng dẫn ghi đúng như giao diện.
-    .replace(/\*\*(Lịch sử ấp|Bản đồ ấp|Ấp mình|Ấp)\*\*|Nhà văn hóa ấp/g, '');
+    .replace(/\*\*(Lịch sử ấp|Bản đồ ấp|Ấp mình)\*\*|Nhà văn hóa ấp|Chọn \*\*Ấp\*\* \(/g, '');
   assert.doesNotMatch(chu, /(?<!\p{L})(xã|ấp)(?!\p{L})/iu);
   assert.match(chu, /Quản trị phường/);
   assert.match(chu, /Cán bộ khu vực/);
