@@ -304,3 +304,19 @@ a.the-ap:hover { border-color: var(--nhan); }
 .anh-xem-truoc, .anh-trong { width: 160px; height: 100px; border-radius: 10px; object-fit: cover; border: 1px solid var(--vien); background: var(--nen); }
 .anh-trong { display: grid; place-items: center; color: var(--chu-phu); font-size: 0.9rem; }
 .chu-loi { color: #b42318; }
+
+/* Biểu mẫu điểm: ảnh thêm, giờ theo ngày, thử chỉ đường */
+.ds-anh-them { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 10px; }
+.ds-anh-them li { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 8px; border: 1px solid var(--vien); border-radius: 12px; }
+.ds-anh-them-o { flex: 1; min-width: 220px; display: grid; gap: 6px; }
+.ds-anh-them-o label, .luoi-gio label { display: grid; gap: 2px; font-size: 0.86rem; color: var(--chu-phu); }
+.luoi-gio { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 12px; margin-bottom: 8px; }
+.nut-tep { cursor: pointer; display: inline-flex; align-items: center; }
+.thu-duong { display: grid; gap: 8px; }
+.thu-duong .khung-goi-y p { margin: 0 0 6px; }
+.thu-duong ol { margin: 0 0 6px; padding-left: 20px; }
+
+/* Cảnh báo hồ sơ ấp (tọa độ Nhà văn hóa lệch điểm trên bản đồ) */
+.the.canh-bao { background: #FFF7EB; border: 1px solid #F5C98B; margin-bottom: 16px; }
+.the.canh-bao p { margin: 0 0 10px; color: #5C3200; }
+.the.canh-bao p:last-child { margin-bottom: 0; }

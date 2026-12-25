@@ -5,7 +5,17 @@ import { NutBieuMau, O, useBieuMau } from './BieuMau';
 import { ChonAnh } from './ChonAnh';
 import { BieuTuong } from './BieuTuong';
 import { BaoLoi, DangTai, DauTrang, NhanMau, ThongBao } from './ThanhPhan';
-import { laNguoiDuyet, so, type Ap, type HoSoAp } from './kieu';
+import { laNguoiDuyet, so, type Ap, type Diem, type HoSoAp } from './kieu';
+
+/** Khoảng cách (m) giữa hai tọa độ, công thức haversine. */
+export function cachM(a: [number, number], b: [number, number]) {
+  const r = (x: number) => (x * Math.PI) / 180;
+  const [la1, lo1, la2, lo2] = [r(a[0]), r(a[1]), r(b[0]), r(b[1])];
+  const h = Math.sin((la2 - la1) / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin((lo2 - lo1) / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+/** Lệch quá ngưỡng này (m) giữa tọa độ hồ sơ ấp và điểm Nhà văn hóa trên bản đồ thì cảnh báo. */
+export const NGUONG_LECH_NVH_M = 30;
 
 export function DanhMucAp() {
   const { api } = useUngDung();
@@ -31,7 +41,24 @@ export function HoSoMotAp({ id }: { id: number }) {
   const [loi, setLoi] = useState('');
   const [tb, setTb] = useState('');
   const [sua, setSua] = useState(false);
+  const [nvh, setNvh] = useState<Diem | null>(null);
   useEffect(() => { setHs(null); api.hoSoAp(id).then(setHs).catch((e) => setLoi((e as Error).message)); }, [api, id]);
+  useEffect(() => {
+    setNvh(null);
+    api.diem.ds({ loai: 'nha_van_hoa', ap_id: id, trang_thai: 'da_duyet' })
+      .then((r) => setNvh(r.muc.find((d) => d.ap_id === id) ?? null)).catch(() => undefined);
+  }, [api, id]);
+  const lech = hs && nvh && hs.vi_do != null && hs.kinh_do != null ? Math.round(cachM([hs.vi_do, hs.kinh_do], [nvh.vi_do, nvh.kinh_do])) : null;
+  async function layTheoDiem() {
+    if (!hs || !nvh) return;
+    try {
+      const m = await api.suaHoSoAp(hs.id, {
+        ten: hs.ten, thu_tu: hs.thu_tu, gioi_thieu: hs.gioi_thieu, so_ho: hs.so_ho, so_dan: hs.so_dan, dia_chi_nvh: hs.dia_chi_nvh,
+        vi_do: nvh.vi_do, kinh_do: nvh.kinh_do, anh_bia: hs.anh_bia,
+      });
+      setHs(m); setTb(`Đã lấy tọa độ theo điểm "${nvh.ten}" trên bản đồ.`);
+    } catch (e) { setLoi((e as Error).message); }
+  }
   if (loi) return <BaoLoi loi={loi} />;
   if (!hs) return <DangTai />;
   return (
@@ -40,6 +67,18 @@ export function HoSoMotAp({ id }: { id: number }) {
         {choSua && !sua && <button type="button" className="nut chinh" onClick={() => setSua(true)}><BieuTuong ten="sua" /> Sửa hồ sơ</button>}
       </DauTrang>
       <ThongBao tb={tb} />
+      {!sua && lech != null && lech > NGUONG_LECH_NVH_M && nvh && (
+        <div className="the canh-bao" role="status">
+          <p><strong>Tọa độ Nhà văn hóa trong hồ sơ lệch {so(lech)} m so với điểm "{nvh.ten}" trên bản đồ.</strong> Màn hình {TG.coSo} lấy tọa độ hồ sơ làm "Bạn đang ở đây" và điểm xuất phát chỉ đường, nên hai chỗ cần trùng nhau. Kiểm tra lại vị trí thật rồi sửa chỗ sai.</p>
+          {choSua && <button type="button" className="nut" onClick={() => void layTheoDiem()}>Lấy theo điểm trên bản đồ ({nvh.vi_do}, {nvh.kinh_do})</button>}
+        </div>
+      )}
+      {!sua && hs.vi_do == null && nvh && choSua && (
+        <div className="the canh-bao" role="status">
+          <p><strong>Hồ sơ chưa có tọa độ Nhà văn hóa,</strong> nên màn hình {TG.coSo} chưa chỉ đường được. Trên bản đồ đã có điểm "{nvh.ten}".</p>
+          <button type="button" className="nut" onClick={() => void layTheoDiem()}>Lấy theo điểm trên bản đồ ({nvh.vi_do}, {nvh.kinh_do})</button>
+        </div>
+      )}
       {sua ? <SuaHoSo hs={hs} onXong={(m) => { setHs(m); setSua(false); setTb(`Đã lưu hồ sơ ${TG.coSo}.`); }} onHuy={() => setSua(false)} /> : (
         <div className="hai-cot-lon">
           <div className="the">

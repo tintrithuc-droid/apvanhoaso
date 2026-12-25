@@ -7,6 +7,7 @@ import { BieuTuong, type TenBieuTuong } from '../thanh-phan';
 import {
   ChiTietDiem, ChiTietNoiDung, ChiTietSanPham, DanhSachNoiDung, DanhSachSanPham, KhongTimThay, TimKiem, TrangAp, TrangBanDo, TrangChu, TrangTuyen,
 } from './CacTrang';
+import { TrangChiDuong } from './ChiDuong';
 
 const TUYEN: [string, (ts: Record<string, string>, tim: URLSearchParams, dv: DonVi) => React.ReactElement][] = [
   ['/', (_, __, dv) => <TrangChu dv={dv} />],
@@ -16,6 +17,7 @@ const TUYEN: [string, (ts: Record<string, string>, tim: URLSearchParams, dv: Don
   ['/ban-do', (_, tim) => <TrangBanDo ap={tim.get('ap')} diemChon={Number(tim.get('diem')) || null} />],
   ['/tuyen/:id', (ts) => <TrangTuyen id={Number(ts.id)} />],
   ['/diem/:id', (ts) => <ChiTietDiem id={Number(ts.id)} />],
+  ['/chi-duong/:id', (ts, tim) => <TrangChiDuong id={Number(ts.id)} tuAp={tim.get('tu')?.match(/^[a-z0-9-]{2,40}$/) ? tim.get('tu') : null} />],
   ['/san-pham', (_, tim) => <DanhSachSanPham ap={tim.get('ap')} />],
   ['/san-pham/:id', (ts) => <ChiTietSanPham id={Number(ts.id)} />],
   ['/tim', (_, tim) => <TimKiem q={tim.get('q') ?? ''} />],
@@ -47,7 +49,7 @@ export function KhungDienThoai({ dv }: { dv: DonVi }) {
   // Đưa tiêu điểm về nội dung chính khi đổi trang để người dùng trình đọc màn hình biết trang đã đổi.
   useEffect(() => { document.getElementById('noi-dung-chinh')?.focus({ preventScroll: true }); }, [duong]);
 
-  const dangO = (d: string) => (d === '/' ? duong === '/' : duong.startsWith(d) || (d === '/tin' && duong.startsWith('/noi-dung')));
+  const dangO = (d: string) => (d === '/' ? duong === '/' : duong.startsWith(d) || (d === '/tin' && duong.startsWith('/noi-dung')) || (d === '/ban-do' && /^\/(diem|chi-duong|tuyen)\//.test(duong)));
   return (
     <div className="dt-khung">
       <a href="#noi-dung-chinh" className="bo-qua">Bỏ qua, tới nội dung</a>

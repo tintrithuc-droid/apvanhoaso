@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import type { LoaiBuoc } from './kieu';
 import { useNgonNgu } from './ngon-ngu';
 
 /** Biểu tượng nét (theo bản mẫu giao diện). Luôn đi kèm chữ, nên ẩn với trình đọc màn hình. */
@@ -25,8 +26,26 @@ const DUONG: Record<string, string> = {
   anh: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 8.5a1.5 1.5 0 1 0 0 .01',
   qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z',
   nguoi: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  viTri: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z',
+  dieuHuong: 'M3 11 21 3l-8 18-2-8z',
+  xeMay: 'M5 18a3 3 0 1 0 0-.01M19 18a3 3 0 1 0 0-.01M5 18l4-7h5l3 7M9 11 8 7H5M14 11l2-4h3',
+  diBo: 'M13 4a1.5 1.5 0 1 0 0 .01M10 21l2-6 3 3v3M8 12l2-4 4 1 2 3M12 15l-1-5',
+  reTrai: 'M9 14 4 9l5-5M4 9h9a5 5 0 0 1 5 5v6',
+  rePhai: 'M15 14l5-5-5-5M20 9h-9a5 5 0 0 0-5 5v6',
+  diThang: 'M12 20V4M6 10l6-6 6 6',
+  quayDau: 'M8 20V9a4 4 0 0 1 8 0v4M12 9l4 4 4-4',
+  vongXuyen: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 2v5M12 17v5',
+  co: 'M5 21V4M5 4h11l-2 4 2 4H5',
+  xeLan: 'M10 4a1.5 1.5 0 1 0 0 .01M10 8v6h6l2 5M14 11h-4M8 11a6 6 0 1 0 7 7',
+  tien: 'M12 3v18M16 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H7',
+  xe: 'M3 13l2-6h14l2 6v5H3zM3 13h18M7 18v2M17 18v2M7 15.5h.01M17 15.5h.01',
 };
 export type TenBieuTuong = keyof typeof DUONG;
+/** Biểu tượng cho từng loại bước đi (chỉ đường). */
+export const BT_BUOC: Record<LoaiBuoc, TenBieuTuong> = {
+  xuat_phat: 'dinhVi', di_thang: 'diThang', re_trai: 'reTrai', re_phai: 'rePhai', cheo_trai: 'reTrai', cheo_phai: 'rePhai',
+  quay_dau: 'quayDau', vong_xuyen: 'vongXuyen', qua_pha: 'la', den_noi: 'co',
+};
 export function BieuTuong({ ten, co = 24, mau = 'currentColor', net = 2 }: { ten: TenBieuTuong; co?: number; mau?: string; net?: number }) {
   return (
     <svg width={co} height={co} viewBox="0 0 24 24" fill="none" stroke={mau} strokeWidth={net} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">

@@ -24,6 +24,31 @@ function kiemLich(b: Record<string, unknown>) {
   }
 }
 
+const MOT_DONG_VO_HINH = /^[\s\p{Cf}]+|[\s\p{Cf}]+$/gu;
+/**
+ * Chuẩn hóa phần giới thiệu điểm trước khi ghi: bỏ khoảng trắng thừa ở chú thích ảnh, dòng nổi bật trống, ngày không ghi giờ;
+ * hai cột jsonb (ds_anh, gio_theo_ngay) chuyển thành chuỗi JSON (thư viện pg sẽ đổi mảng JS thành mảng PostgreSQL nếu để nguyên).
+ */
+export function chuanHoaGioiThieuDiem(b: Record<string, unknown>) {
+  const sach = (v: unknown) => (typeof v === 'string' ? v.replace(MOT_DONG_VO_HINH, '') : '');
+  if (Array.isArray(b.ds_anh)) {
+    const ds = (b.ds_anh as { anh: string; chu_thich?: string; tac_gia?: string }[])
+      .map((a) => ({ anh: a.anh, chu_thich: sach(a.chu_thich), tac_gia: sach(a.tac_gia) }))
+      // Ảnh bìa đã hiện đầu tiên; ảnh trùng nhau chỉ giữ một.
+      .filter((a, i, all) => a.anh !== b.anh_bia && all.findIndex((x) => x.anh === a.anh) === i);
+    b.ds_anh = JSON.stringify(ds);
+  }
+  if (typeof b.noi_bat === 'string') {
+    b.noi_bat = b.noi_bat.split(/\r?\n/).map((d) => d.replace(MOT_DONG_VO_HINH, '').replace(/^[-•*+]\s*/, '')).filter(Boolean).join('\n');
+  }
+  if (typeof b.duong_vao === 'string') b.duong_vao = b.duong_vao.replace(MOT_DONG_VO_HINH, '');
+  if (b.gio_theo_ngay && typeof b.gio_theo_ngay === 'object') {
+    const g = Object.fromEntries(Object.entries(b.gio_theo_ngay as Record<string, string>)
+      .map(([k, v]) => [k, sach(v)]).filter(([, v]) => v).sort(([a], [c]) => Number(a) - Number(c)));
+    b.gio_theo_ngay = Object.keys(g).length ? JSON.stringify(g) : null;
+  }
+}
+
 export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
   // Mọi tuyến quản trị cần đăng nhập và có vai trò; đồng bộ hồ sơ người dùng vào CSDL.
   app.addHook('onRequest', async (req) => {
@@ -186,12 +211,15 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
     duong: 'diem', bang: 'diem', ten: 'điểm trên bản đồ',
     chon: `x.id, x.loai, x.ten, x.mo_ta, x.ap_id, a.ma AS ap_ma, a.ten AS ap_ten, x.dia_chi, x.vi_do::float8 AS vi_do,
       x.kinh_do::float8 AS kinh_do, x.gio_mo_cua, x.lien_he, x.cong_khai_lien_he, x.anh_bia, x.nguon, x.du_lieu_mau,
+      x.ds_anh, x.noi_bat, x.phi_tham_quan, x.gui_xe, x.loi_xe_lan, x.gio_theo_ngay, x.duong_vao,
       x.chu_so_huu, (SELECT ho_ten FROM nguoi_dung WHERE id = x.chu_so_huu) AS chu_so_huu_ten, ${QUY_TRINH}`,
     tu: `FROM diem x ${NGUOI_GUI}`,
-    cotGhi: ['loai', 'ten', 'mo_ta', 'ap_id', 'dia_chi', 'vi_do', 'kinh_do', 'gio_mo_cua', 'lien_he', 'cong_khai_lien_he', 'anh_bia', 'nguon'],
+    cotGhi: ['loai', 'ten', 'mo_ta', 'ap_id', 'dia_chi', 'vi_do', 'kinh_do', 'gio_mo_cua', 'lien_he', 'cong_khai_lien_he', 'anh_bia', 'nguon',
+      'ds_anh', 'noi_bat', 'phi_tham_quan', 'gui_xe', 'loi_xe_lan', 'gio_theo_ngay', 'duong_vao'],
     timTheo: 'x.ten',
     dauVao: diemDauVao, dauVaoSua: banSua(diemDauVao), schemaRa: diemQuanTriSchema,
     locThem: { loai: { schema: { type: 'string', enum: LOAI_DIEM }, sql: 'x.loai = ?' } },
+    kiemTra: chuanHoaGioiThieuDiem,
   });
 
   dangKyTaiNguyen(app, {

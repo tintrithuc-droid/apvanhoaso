@@ -24,7 +24,8 @@ const ma = { type: 'string', pattern: '^[a-z0-9-]{2,40}$' } as const;
 /** Liên hệ chỉ công khai khi chủ cơ sở đồng ý. */
 const LIEN_HE = `CASE WHEN x.cong_khai_lien_he THEN x.lien_he ELSE NULL END AS lien_he`;
 const COT_DIEM = `x.id, x.loai, x.ten, x.mo_ta, x.ap_id, a.ma AS ap_ma, a.ten AS ap_ten, x.dia_chi, x.vi_do::float8 AS vi_do,
-  x.kinh_do::float8 AS kinh_do, x.gio_mo_cua, x.anh_bia, x.nguon, x.du_lieu_mau, ${LIEN_HE}`;
+  x.kinh_do::float8 AS kinh_do, x.gio_mo_cua, x.anh_bia, x.nguon, x.du_lieu_mau, ${LIEN_HE},
+  x.ds_anh, x.noi_bat, x.phi_tham_quan, x.gui_xe, x.loi_xe_lan, x.gio_theo_ngay, x.duong_vao, x.ngay_duyet AS ngay_cap_nhat`;
 const COT_SP = `x.id, x.ten, x.chu_the, x.ap_id, a.ma AS ap_ma, a.ten AS ap_ten, d.id AS diem_id, d.ten AS diem_ten, x.hang_sao, x.nam_cong_nhan,
   x.mua_vu, x.mo_ta, x.gia_tham_khao, x.anh_bia, x.nguon, x.du_lieu_mau, ${LIEN_HE}`;
 
@@ -203,14 +204,24 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
 
   // ---- Mã QR dán tại điểm, sản phẩm, nhà văn hóa: /d/<mã> (Caddy chuyển về đây) ----
   app.get<{ Params: { ma: string } }>('/qr/:ma', {
-    schema: { ...tag, summary: 'Chuyển mã QR tới trang tương ứng và đếm lượt quét', params: { type: 'object', required: ['ma'], properties: { ma: { type: 'string', pattern: '^[dsna][a-z0-9-]{1,40}$' } } } },
+    schema: { ...tag, summary: 'Chuyển mã QR tới trang tương ứng và đếm lượt quét', params: { type: 'object', required: ['ma'], properties: { ma: { type: 'string', pattern: '^[dsnac][a-z0-9-]{1,60}$' } } } },
   }, async (req, reply) => {
     const loai = req.params.ma[0]!;
     const phan = req.params.ma.slice(1);
     let dich = '/';
     let doiTuong = 0;
     let apId = 0;
-    if (loai === 'a') {
+    // c<id điểm>-<mã ấp>: mã QR "mang đường đi theo" trên màn hình tại ấp, mở chỉ đường từ nhà văn hóa ấp đó.
+    const cd = loai === 'c' ? /^(\d{1,15})(?:-([a-z0-9-]{2,40}))?$/.exec(phan) : null;
+    if (cd) {
+      const r = (await req.db.query<{ ap_id: number | null }>(`SELECT ap_id FROM diem WHERE id = $1 AND trang_thai = 'da_duyet'`, [Number(cd[1])])).rows[0];
+      if (r) {
+        // Lượt quét tính cho ấp đặt màn hình (nơi người dân quét); mã ấp không có thì bỏ, mở chỉ đường từ vị trí người dùng.
+        const ap = cd[2] ? (await req.db.query<{ id: number }>('SELECT id FROM ap WHERE ma = $1', [cd[2]])).rows[0] : undefined;
+        dich = `/chi-duong/${cd[1]}${ap ? `?tu=${cd[2]}&` : '?'}`;
+        doiTuong = Number(cd[1]); apId = ap?.id ?? r.ap_id ?? 0;
+      }
+    } else if (loai === 'a') {
       const a = (await req.db.query<{ id: number }>('SELECT id FROM ap WHERE ma = $1', [phan])).rows[0];
       if (a) { dich = `/ap/${phan}`; apId = a.id; doiTuong = a.id; }
     } else if (/^\d{1,15}$/.test(phan)) {
@@ -223,7 +234,7 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
       const ngay = (await req.db.query<{ d: string }>(`SELECT (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date::text AS d`)).rows[0]!.d;
       await ghiThongKe(req.db, [{ ngay, ap_id: apId, nguon: 'dien_thoai', loai: 'quet_qr', doi_tuong_id: doiTuong, so_luong: 1 }], 1);
     }
-    return reply.header('Cache-Control', 'no-store').redirect(`${dich}?qr=1`, 302);
+    return reply.header('Cache-Control', 'no-store').redirect(`${dich}${dich.includes('?') ? '' : '?'}qr=1`, 302);
   });
 
   // Ảnh minh họa của bộ dữ liệu mẫu (tên tệp kiểm tra chặt, chỉ đọc trong thư mục ảnh mẫu).

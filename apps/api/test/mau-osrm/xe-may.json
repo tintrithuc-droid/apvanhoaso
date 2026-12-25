@@ -1,0 +1,71 @@
+{
+ "code": "Ok",
+ "routes": [
+  {
+   "distance": 952.5,
+   "geometry": {
+    "coordinates": [
+     [
+      105.809434,
+      9.931857
+     ],
+     [
+      105.808,
+      9.932
+     ],
+     [
+      105.806,
+      9.9322
+     ],
+     [
+      105.8058,
+      9.93
+     ],
+     [
+      105.8045,
+      9.9282
+     ],
+     [
+      105.80405,
+      9.9276
+     ]
+    ],
+    "type": "LineString"
+   },
+   "legs": [
+    {
+     "steps": [
+      {
+       "distance": 378.2,
+       "name": "Đường tỉnh 921",
+       "ref": "ĐT921",
+       "mode": "cycling",
+       "maneuver": {
+        "type": "depart",
+        "modifier": "right"
+       }
+      },
+      {
+       "distance": 574.3,
+       "name": "Xẻo Chồi",
+       "mode": "cycling",
+       "maneuver": {
+        "type": "turn",
+        "modifier": "left"
+       }
+      },
+      {
+       "distance": 0,
+       "name": "Xẻo Chồi",
+       "mode": "cycling",
+       "maneuver": {
+        "type": "arrive",
+        "modifier": "right"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
