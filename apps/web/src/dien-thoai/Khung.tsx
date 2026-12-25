@@ -8,6 +8,7 @@ import {
   ChiTietDiem, ChiTietNoiDung, ChiTietSanPham, DanhSachNoiDung, DanhSachSanPham, KhongTimThay, TimKiem, TrangAp, TrangBanDo, TrangChu, TrangTuyen,
 } from './CacTrang';
 import { TrangChiDuong } from './ChiDuong';
+import { TrangHuongDanDan } from './HuongDan';
 
 const TUYEN: [string, (ts: Record<string, string>, tim: URLSearchParams, dv: DonVi) => React.ReactElement][] = [
   ['/', (_, __, dv) => <TrangChu dv={dv} />],
@@ -21,6 +22,7 @@ const TUYEN: [string, (ts: Record<string, string>, tim: URLSearchParams, dv: Don
   ['/san-pham', (_, tim) => <DanhSachSanPham ap={tim.get('ap')} />],
   ['/san-pham/:id', (ts) => <ChiTietSanPham id={Number(ts.id)} />],
   ['/tim', (_, tim) => <TimKiem q={tim.get('q') ?? ''} />],
+  ['/huong-dan', () => <TrangHuongDanDan />],
 ];
 
 const DIEU_HUONG: { duong: string; khoa: 'trangChu' | 'banDo' | 'ocop' | 'tinTuc'; bt: TenBieuTuong }[] = [

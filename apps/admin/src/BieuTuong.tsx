@@ -34,6 +34,7 @@ const D: Record<string, string> = {
   deNghi: 'M4 4h16v12H8l-4 4zM8 9h8M8 12h5',
   qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2v2h-2zM18 14h2v2h-2z',
   taiVe: 'M12 4v12M7 11l5 5 5-5M4 20h16',
+  hoiDap: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01',
 };
 export type TenBieuTuong = keyof typeof D;
 export function BieuTuong({ ten, co = 20 }: { ten: TenBieuTuong; co?: number }) {

@@ -39,6 +39,7 @@ Xã Châu Thành có mã `chau-thanh`: `https://chau-thanh.apvanhoaso.trithucsof
 | `apps/web` | Một bản dựng cho mọi xã: trang điện thoại `/` (PWA, MapLibre GL), giao diện màn hình tại ấp `/man-hinh` (1080×1920 dọc), môi trường thử radar `/thu-radar`. Service worker giữ trang, dữ liệu, tối đa 3000 ô bản đồ; màn hình lưu gói đồng bộ trong IndexedDB |
 | `apps/kiosk-android` | Ứng dụng Android (Kotlin, Android 9+): WebView mở `/man-hinh`, chế độ một ứng dụng (Device Owner, Lock Task), đọc radar, camera đo chuyển động (tùy chọn), tự cập nhật. Thư viện `radar/` Kotlin thuần có kiểm thử riêng |
 | `packages/ui-tokens` | Bộ màu 4 giao diện (Trang nhã, A Sông nước mặc định, B Vườn trái, C Đêm hội), kiểm thử tương phản WCAG 2.2 AA |
+| `packages/huong-dan` | Nội dung hướng dẫn sử dụng 6 vai trò dạng dữ liệu, theo tên gọi từng đơn vị; dùng chung mục Hướng dẫn trong trang quản trị (`#/huong-dan`, nút Hướng dẫn theo trang) và trang công khai cho người dân `/huong-dan` |
 | `infra/` | Compose dịch vụ ứng dụng, mẫu Caddy, realm Keycloak mẫu, hướng dẫn vận hành nhiều xã phường |
 
 Lý do màn hình tại ấp dùng giao diện web trong WebView thay cho giao diện Android riêng: một mã giao diện cho màn hình, điện thoại và

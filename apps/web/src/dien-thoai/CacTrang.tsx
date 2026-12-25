@@ -36,7 +36,7 @@ export function DauTrang({ tieuDe, phu, quayLai = true, them }: { tieuDe: string
   );
 }
 
-function NutNgonNgu() {
+export function NutNgonNgu() {
   const { n, t, doi } = useNgonNgu();
   return <button type="button" className="nut-tron nut-chu" onClick={doi} aria-label={t('doiNgonNgu')} lang={n === 'vi' ? 'en' : 'vi'}>{n === 'vi' ? 'EN' : 'VI'}</button>;
 }
@@ -157,7 +157,10 @@ export function TrangChu({ dv }: { dv: DonVi }) {
           </ul>
         )}</KhungTai>
       </section>
-      <footer className="dt-chan"><p>{dv.ten}{dv.tinh ? `, ${dv.tinh}` : ''}</p></footer>
+      <footer className="dt-chan">
+        <p><Lien href="/huong-dan" className="lien-hd"><BieuTuong ten="hoiDap" co={18} /> {t('huongDan')}</Lien></p>
+        <p>{dv.ten}{dv.tinh ? `, ${dv.tinh}` : ''}</p>
+      </footer>
     </div>
   );
 }

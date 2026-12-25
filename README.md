@@ -13,6 +13,7 @@ Toàn bộ thành phần là mã nguồn mở. Mã nguồn thuộc phạm vi bà
 | Thư mục | Nội dung |
 |---|---|
 | `packages/ui-tokens` | Bộ màu 4 giao diện (A Sông nước mặc định), kiểm thử tương phản WCAG 2.2 AA |
+| `packages/huong-dan` | Nội dung hướng dẫn sử dụng theo vai trò gắn trong phần mềm (trang quản trị `#/huong-dan`, trang công khai `/huong-dan`), theo tên gọi từng xã phường |
 | `apps/api` | API Fastify + TypeScript, PostgreSQL, xác thực token Keycloak; OpenAPI 3.1 tại `/api/v1/openapi.json` |
 | `apps/admin` | Trang quản trị React (đăng nhập OIDC + PKCE): danh sách nội dung, hàng chờ duyệt |
 | `infra/` | Realm Keycloak `apvhs`, compose dịch vụ ứng dụng, mẫu Caddy |

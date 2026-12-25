@@ -7,11 +7,13 @@ RUN corepack enable
 WORKDIR /src
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY packages/ui-tokens/package.json packages/ui-tokens/
+COPY packages/huong-dan/package.json packages/huong-dan/
 COPY apps/web/package.json apps/web/
 RUN pnpm install --frozen-lockfile --filter @apvhs/web...
 COPY packages/ui-tokens packages/ui-tokens
+COPY packages/huong-dan packages/huong-dan
 COPY apps/web apps/web
-RUN pnpm --filter @apvhs/ui-tokens build && pnpm --filter @apvhs/web exec vite build
+RUN pnpm --filter @apvhs/ui-tokens build && pnpm --filter @apvhs/huong-dan build && pnpm --filter @apvhs/web exec vite build
 
 FROM caddy:2-alpine
 RUN apk add --no-cache libcap && setcap -r /usr/bin/caddy && apk del libcap
