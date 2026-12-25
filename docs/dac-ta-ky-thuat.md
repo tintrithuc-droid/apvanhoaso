@@ -24,6 +24,7 @@ Một nền tảng, hai phân hệ (Văn hóa số; Bản đồ số và OCOP), 
   - `apps/kiosk-android` – lớp vỏ Android (Kotlin, Android 9+): WebView mở `/man-hinh`, Device Owner/Lock Task, đọc radar qua USB–UART (usb-serial-for-android, mặc định), camera đo chuyển động trên máy (CameraX, tùy chọn), khóa thiết bị trong Android Keystore, tự cập nhật qua `/ung-dung/phien-ban.json`. Thư viện `radar/` (Kotlin thuần) có kiểm thử riêng. Chi tiết: `apps/kiosk-android/README.md`.
     Lý do không viết giao diện riêng bằng Compose: một mã giao diện duy nhất cho màn hình, điện thoại và bản xem thử trên trình duyệt; sửa giao diện không cần phát hành APK; chế độ ngoại tuyến do service worker + IndexedDB đảm nhận.
   - `packages/ui-tokens` – design tokens 4 giao diện (Trang nhã, A Sông nước mặc định, B Vườn trái, C Đêm hội), dùng chung web và Android (xuất JSON → CSS vars / Compose theme).
+  - `packages/huong-dan` – nội dung hướng dẫn sử dụng 6 vai trò dạng dữ liệu, dùng chung trang quản trị (mục Hướng dẫn, nút Hướng dẫn theo trang) và trang công khai cho người dân (/huong-dan).
   - `infra/` – docker-compose, Caddy, Keycloak realm export, sao lưu.
 
 ## 2a. Nhiều xã phường trên một hệ thống (Đợt 1c, anh Trí duyệt phương án C ngày 20/12/2026)

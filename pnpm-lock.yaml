@@ -10,6 +10,9 @@ importers:
 
   apps/admin:
     dependencies:
+      '@apvhs/huong-dan':
+        specifier: workspace:*
+        version: link:../../packages/huong-dan
       '@apvhs/ui-tokens':
         specifier: workspace:*
         version: link:../../packages/ui-tokens
@@ -105,6 +108,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@apvhs/huong-dan':
+        specifier: workspace:*
+        version: link:../../packages/huong-dan
       '@apvhs/ui-tokens':
         specifier: workspace:*
         version: link:../../packages/ui-tokens
@@ -160,6 +166,15 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@22.20.8)(jsdom@31.3.0)(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
+
+  packages/huong-dan:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.0
+        version: 22.20.8
+      typescript:
+        specifier: ^5.7.0
+        version: 5.9.3
 
   packages/ui-tokens:
     devDependencies:

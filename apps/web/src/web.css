@@ -275,3 +275,28 @@ button { font: inherit; color: inherit; }
   .dt-khung { font-size: 1.125rem; }
 }
 .lien-cham { min-height: 44px; display: inline-flex; align-items: center; }
+
+/* ===== Hướng dẫn sử dụng (/huong-dan) ===== */
+.lien-hd { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 600; font-size: 0.95rem; }
+.dt-huong-dan { line-height: 1.6; }
+.hd-ds-muc { display: grid; gap: 10px; }
+.hd-muc { background: var(--be-mat); border-radius: 18px; box-shadow: var(--bong); overflow: hidden; }
+.hd-muc summary { list-style: none; cursor: pointer; min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; }
+.hd-muc summary::-webkit-details-marker { display: none; }
+.hd-muc summary::after { content: '+'; font-size: 1.4rem; font-weight: 600; color: var(--nhan); }
+.hd-muc[open] summary::after { content: '−'; }
+.hd-muc summary h2 { font-size: 1.02rem; margin: 0; }
+.hd-than { padding: 0 16px 14px; }
+.hd-than p { margin: 8px 0; }
+.hd-buoc, .hd-ds { margin: 8px 0; padding-left: 22px; }
+.hd-buoc li, .hd-ds li { margin: 6px 0; }
+.hd-buoc li::marker { font-weight: 700; color: var(--nhan); }
+.hd-luu-y { margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: #FFF4E0; color: #6B3D00; }
+.hd-luu-y p { margin: 4px 0 0; }
+.hd-nhan { text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.04em; }
+.hd-hoi-dap { margin: 8px 0; display: grid; gap: 10px; }
+.hd-hoi-dap div { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--nhan) 6%, var(--be-mat)); }
+.hd-hoi-dap dt { font-weight: 600; }
+.hd-hoi-dap dd { margin: 4px 0 0; }
+.hd-en { background: var(--be-mat); border-radius: 18px; padding: 12px 16px; margin-bottom: 12px; }
+.hd-en h2 { font-size: 1.05rem; margin: 0; }

@@ -19,6 +19,8 @@ const TU = {
   sanPham: ['sản phẩm', 'products'],
   cacAp: ['Các ấp', 'Hamlets'],
   quayLai: ['Quay lại', 'Back'],
+  huongDan: ['Hướng dẫn sử dụng', 'How to use'],
+  huongDanMoTa: ['Cách dùng màn hình tại nhà văn hóa và trang trên điện thoại. Không cần tài khoản.', 'How to use the touch screen at the community house and this site on your phone. No account needed.'],
   chiaSe: ['Chia sẻ', 'Share'],
   ngheDoc: ['Nghe đọc', 'Listen'],
   dungDoc: ['Dừng đọc', 'Stop'],
