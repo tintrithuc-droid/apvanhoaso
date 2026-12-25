@@ -46,6 +46,10 @@ class CaiDat(private val ctx: Context) {
     var soLanSaiPin: Int
         get() = sp.getInt("pin_sai", 0)
         set(v) { sp.edit().putInt("pin_sai", v).apply() }
+    /** Số lượt đã bị khóa vì sai PIN liên tiếp (tăng thời gian khóa); về 0 khi nhập đúng. */
+    var soLanKhoaPin: Int
+        get() = sp.getInt("pin_so_lan_khoa", 0)
+        set(v) { sp.edit().putInt("pin_so_lan_khoa", v).apply() }
     var khoaPinDen: Long
         get() = sp.getLong("pin_khoa_den", 0L)
         set(v) { sp.edit().putLong("pin_khoa_den", v).apply() }
@@ -72,6 +76,11 @@ class CaiDat(private val ctx: Context) {
     var cauHinhCamBien: String?
         get() = sp.getString("cau_hinh_cam_bien", null)
         set(v) { sp.edit().putString("cau_hinh_cam_bien", v).apply() }
+
+    /** Cấu hình cổng radar kỹ thuật viên lưu tại máy (JSON của [CauHinhCong]); khóa nào quản trị đặt thì quản trị thắng. */
+    var cauHinhCongTaiMay: String?
+        get() = sp.getString("cau_hinh_cong_tai_may", null)
+        set(v) { sp.edit().putString("cau_hinh_cong_tai_may", v).apply() }
 
     // ---- Khóa thiết bị (mã hóa) ----
     fun luuKhoa(khoa: String) {

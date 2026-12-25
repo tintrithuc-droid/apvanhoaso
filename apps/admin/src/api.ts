@@ -1,10 +1,19 @@
 import type {
   CauHinhManHinh, DeNghi, DongLenh, LenhManHinh, LichPhat, LichPhatVao, ManHinh, MucCuaToi, ThongKe, Tuyen, TuyenVao,
-  Ap, Diem, DiemVao, DongNhatKy, HoSoAp, MucCho, NoiDung, NoiDungVao, SanPham, SanPhamVao, Toi, TongQuan, TrangSach, TrangThai,
+  Ap, Diem, DiemVao, DongNhatKy, HoSoAp, KetQuaThuDuong, MucCho, NoiDung, NoiDungVao, SanPham, SanPhamVao, Toi, TongQuan, TrangSach, TrangThai,
 } from './kieu';
 
 export class LoiGoiApi extends Error {
   constructor(public status: number, public ma: string, thongBao: string) { super(thongBao); }
+}
+export const KHONG_KET_NOI = 'Không kết nối được máy chủ. Anh/chị kiểm tra mạng rồi bấm Thử lại.';
+/** fetch báo "Failed to fetch" khi mất mạng: đổi thành lỗi tiếng Việt dễ hiểu. */
+export async function layMang(dau: string, tc?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(dau, tc);
+  } catch {
+    throw new LoiGoiApi(0, 'mat_mang', KHONG_KET_NOI);
+  }
 }
 export type LayToken = () => Promise<string | null>;
 type Loc = Record<string, string | number | boolean | undefined>;
@@ -12,7 +21,7 @@ type Loc = Record<string, string | number | boolean | undefined>;
 export function taoApi(layToken: LayToken, goc = '/api/v1') {
   async function goi<T>(method: string, duong: string, body?: unknown): Promise<T> {
     const token = await layToken();
-    const r = await fetch(goc + duong, {
+    const r = await layMang(goc + duong, {
       method,
       headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -53,6 +62,8 @@ export function taoApi(layToken: LayToken, goc = '/api/v1') {
     noiDung: quyTrinh<NoiDung, NoiDungVao>('noi-dung'),
     diem: quyTrinh<Diem, DiemVao>('diem'),
     sanPham: quyTrinh<SanPham, SanPhamVao>('san-pham'),
+    /** Thử đường đi từ nhà văn hóa ấp đến tọa độ đang nhập (chưa cần lưu điểm). */
+    thuChiDuong: (b: { ap_id: number; vi_do: number; kinh_do: number; kieu: 'xe_may' | 'di_bo' }) => goi<KetQuaThuDuong>('POST', '/quan-tri/thu-chi-duong', b),
     trangSach: (id: number) => goi<TrangSach[]>('GET', `/quan-tri/noi-dung/${id}/trang`),
     // ---- Vận hành ----
     manHinh: () => goi<ManHinh[]>('GET', '/quan-tri/man-hinh'),
@@ -82,14 +93,14 @@ export function taoApi(layToken: LayToken, goc = '/api/v1') {
     /** Tải tệp có đăng nhập (QR, xuất dữ liệu): trả Blob để lưu hoặc hiển thị. */
     taiTep: async (duong: string) => {
       const token = await layToken();
-      const r = await fetch(goc + duong, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      const r = await layMang(goc + duong, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
       if (!r.ok) { const du = await r.json().catch(() => ({})); throw new LoiGoiApi(r.status, du.loi ?? 'loi', du.thong_bao ?? 'Không tải được tệp'); }
       return { blob: await r.blob(), duongDan: r.headers.get('X-Duong-Dan') };
     },
     /** Tải ảnh (đã thu nhỏ ở trình duyệt) lên máy chủ, trả đường dẫn dùng cho anh_bia hoặc ảnh trang sách. */
     taiAnh: async (anh: Blob) => {
       const token = await layToken();
-      const r = await fetch(`${goc}/quan-tri/tep`, {
+      const r = await layMang(`${goc}/quan-tri/tep`, {
         method: 'POST', body: anh,
         headers: { 'Content-Type': anh.type, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       });

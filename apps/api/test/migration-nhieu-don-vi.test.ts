@@ -21,7 +21,7 @@ describe('nâng cấp hệ thống một đơn vị lên nhiều đơn vị', ()
       INSERT INTO noi_dung (loai, tieu_de, ap_id, nguoi_gui) VALUES ('tin', 'Bài cũ', 1, 'u1');
       INSERT INTO nhat_ky (nguoi, hanh_dong, doi_tuong) VALUES ('u1', 'them', 'noi_dung:1');`);
     await rm(tam, { recursive: true });
-    expect(await chayMigration(pool)).toEqual(['003_nhieu_don_vi.sql', '004_danh_sach_ten_mien.sql', '005_may_tram_ocop_thong_ke.sql', '006_tep_anh.sql']);
+    expect(await chayMigration(pool)).toEqual(['003_nhieu_don_vi.sql', '004_danh_sach_ten_mien.sql', '005_may_tram_ocop_thong_ke.sql', '006_tep_anh.sql', '007_rang_buoc_anh_nhat_ky.sql', '008_gioi_thieu_diem.sql']);
     const dv = (await pool.query('SELECT id, ma, realm, trang_thai FROM don_vi')).rows;
     expect(dv).toEqual([{ id: 1, ma: 'chau-thanh', realm: 'apvhs', trang_thai: 'chay_thu' }]);
     for (const b of ['ap', 'nguoi_dung', 'noi_dung', 'nhat_ky']) {

@@ -14,6 +14,8 @@ import { laDiaChiNoiBo } from './dia-chi.js';
 import { tuyenMayTram } from './routes/may-tram.js';
 import type { CapPhatRealm } from './keycloak-cap-phat.js';
 import { LoiApi } from './loi.js';
+import type { CauHinhChiDuong } from './chi-duong.js';
+import { tuyenChiDuong } from './routes/chi-duong.js';
 import { tuyenCongKhai } from './routes/cong-khai.js';
 import { tuyenNhaSanXuat } from './routes/nha-san-xuat.js';
 import { tuyenQuanTri } from './routes/quan-tri.js';
@@ -44,11 +46,15 @@ export interface TuyChonUngDung {
   donVi?: CauHinhDonVi;
   capPhat: CapPhatRealm;
   corsOrigins?: string[];
+  /** Công bố tài liệu OpenAPI (/api/v1/openapi.json). Mặc định bật; máy chủ chạy thật tắt trừ khi đặt MO_TAI_LIEU_API=1. */
+  taiLieuApi?: boolean;
   logger?: boolean | { level: string };
   /** Số yêu cầu tối đa mỗi phút cho một địa chỉ. */
   gioiHanMoiPhut?: number;
   /** Tin cậy proxy phía trước (Caddy) để lấy đúng IP người dùng. */
   trustProxy?: boolean | string;
+  /** Bộ tìm đường OSRM cho từng kiểu đi; thiếu thì chỉ đường trả đường chim bay. */
+  chiDuong?: CauHinhChiDuong;
 }
 
 export async function taoUngDung(tc: TuyChonUngDung): Promise<FastifyInstance> {
@@ -108,9 +114,14 @@ export async function taoUngDung(tc: TuyChonUngDung): Promise<FastifyInstance> {
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof LoiApi) return reply.status(err.status).send({ loi: err.ma, thong_bao: err.message });
     const e = err as { validation?: unknown; statusCode?: number; message: string; code?: string };
-    if (e.validation) return reply.status(400).send({ loi: 'du_lieu_khong_hop_le', thong_bao: e.message });
+    if (e.validation) {
+      // Mã QR in sai/đọc sai: đưa người dân về trang chủ thay vì hiện lỗi kỹ thuật.
+      if (req.url.startsWith('/api/v1/qr/')) return reply.redirect('/', 302);
+      return reply.status(400).send({ loi: 'du_lieu_khong_hop_le', thong_bao: thongBaoKiemTra(e.validation) });
+    }
     if (e.statusCode === 429) return reply.status(429).send({ loi: 'qua_nhieu_yeu_cau', thong_bao: 'Vui lòng thử lại sau ít phút' });
-    if (e.code === '23514' || e.code === '22P02' || e.code === '23503') {
+    // 22003: số vượt giới hạn kiểu cột; 22021: chuỗi có ký tự NUL; 22001: chuỗi dài hơn cột.
+    if (['23514', '22P02', '23503', '22003', '22021', '22001'].includes(e.code ?? '')) {
       return reply.status(400).send({ loi: 'du_lieu_khong_hop_le', thong_bao: 'Dữ liệu không hợp lệ' });
     }
     if (e.statusCode && e.statusCode < 500) return reply.status(e.statusCode).send({ loi: 'yeu_cau_khong_hop_le', thong_bao: e.message });
@@ -127,7 +138,7 @@ export async function taoUngDung(tc: TuyChonUngDung): Promise<FastifyInstance> {
       return reply.status(503).send({ trang_thai: 'loi_csdl' });
     }
   });
-  app.get('/api/v1/openapi.json', { schema: { hide: true } }, async () => app.swagger());
+  if (tc.taiLieuApi ?? true) app.get('/api/v1/openapi.json', { schema: { hide: true } }, async () => app.swagger());
 
   // Caddy hỏi trước khi tự cấp chứng chỉ cho một tên miền (on-demand TLS): chỉ đồng ý tên miền thuộc một đơn vị.
   app.get<{ Querystring: { domain: string } }>('/api/v1/kiem-ten-mien', {
@@ -167,6 +178,7 @@ export async function taoUngDung(tc: TuyChonUngDung): Promise<FastifyInstance> {
       if (req.cheDo !== 'don_vi') throw new LoiApi(404, 'khong_tim_thay_don_vi', 'Không xác định được xã, phường theo địa chỉ truy cập');
     });
     await con.register(tuyenCongKhai);
+    await con.register(tuyenChiDuong, { chiDuong: tc.chiDuong ?? {} });
     await con.register(tuyenQuanTri, { prefix: '/quan-tri' });
     await con.register(tuyenMayTram, { prefix: '/may-tram' });
   }, { prefix: '/api/v1' });
@@ -178,3 +190,23 @@ export async function taoUngDung(tc: TuyChonUngDung): Promise<FastifyInstance> {
   }, { prefix: '/api/v1/nsx' });
   return app;
 }
+
+/** Thông báo lỗi kiểm tra dữ liệu bằng tiếng Việt (không trả nguyên văn tiếng Anh của bộ kiểm tra). */
+function thongBaoKiemTra(v: unknown): string {
+  const loi = (Array.isArray(v) ? v[0] : undefined) as { keyword?: string; instancePath?: string; params?: Record<string, unknown> } | undefined;
+  const truong = (loi?.instancePath ?? '').split('/').filter(Boolean).pop()
+    ?? (typeof loi?.params?.missingProperty === 'string' ? loi.params.missingProperty : '');
+  const o = truong ? ` ở trường "${truong}"` : '';
+  switch (loi?.keyword) {
+    case 'required': return `Thiếu thông tin bắt buộc "${String(loi.params?.missingProperty ?? '')}"`;
+    case 'minLength': return `Nội dung${o} quá ngắn (tối thiểu ${String(loi.params?.limit)} ký tự)`;
+    case 'maxLength': return `Nội dung${o} quá dài (tối đa ${String(loi.params?.limit)} ký tự)`;
+    case 'minimum': case 'maximum': case 'exclusiveMinimum': case 'exclusiveMaximum': return `Giá trị${o} nằm ngoài khoảng cho phép`;
+    case 'pattern': case 'format': return `Giá trị${o} không đúng định dạng`;
+    case 'enum': return `Giá trị${o} không thuộc danh sách cho phép`;
+    case 'type': return `Kiểu dữ liệu${o} không đúng`;
+    case 'additionalProperties': return `Có trường không được phép "${String(loi.params?.additionalProperty ?? '')}"`;
+    default: return `Dữ liệu${o} không hợp lệ`;
+  }
+}
+

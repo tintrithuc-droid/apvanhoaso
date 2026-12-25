@@ -48,7 +48,7 @@ export function TongQuanXa() {
         <TheSo nhan="Sản phẩm" gia={so(t.san_pham_da_dang)} bieuTuong="sanPham" mau="o6" href="#/san-pham" phu={`${so(t.ocop_da_dang)} sản phẩm OCOP`} />
       </div>
 
-      <div className="the khung-bang">
+      <div className="the khung-bang" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang được">
         <div className="the-dau">
           <h2>Tình hình dữ liệu theo {TG.coSo}</h2>
           <p className="phu">{daDu}/{tq.ap.length} {TG.coSo} đạt đủ 5 tiêu chí hoàn thiện dữ liệu. Bấm tên {TG.coSo} để xem hồ sơ.</p>

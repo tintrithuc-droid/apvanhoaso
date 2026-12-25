@@ -3,7 +3,11 @@ import { ngayGioVN, thuVN } from '../tien-ich';
 
 // ======================= Kiểu dữ liệu đồng bộ =======================
 export interface CauHinhMay {
-  nhan_biet: { nguon: 'radar' | 'camera' | 'tat'; khoang_cach_m: number; giu_giay: number; do_nhay: number };
+  nhan_biet: {
+    nguon: 'radar' | 'camera' | 'tat'; khoang_cach_m: number; giu_giay: number; do_nhay: number;
+    // Kết nối radar, chuyển nguyên cho ứng dụng Android (rỗng/0 = tự dò).
+    cong?: string; baud?: number; giao_thuc?: string; lenh_hoi_hex?: string; chu_ky_hoi_ms?: number; mau_co_hex?: string; mau_khong_hex?: string;
+  };
   cho_sau_giay: number; gio_bat: string; gio_tat: string; am_luong: number; doc_tu_dong: boolean; giao_dien: MaGiaoDien | null;
 }
 export const CAU_HINH_MAC_DINH: CauHinhMay = {

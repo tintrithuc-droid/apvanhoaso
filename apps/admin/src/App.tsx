@@ -8,12 +8,14 @@ import { TrangDiem, TrangNoiDung, TrangSachDienTu, TrangSanPham } from './CacTra
 import { layToken, quanLyDangNhap } from './dang-nhap';
 import { den, useTuyen } from './dinh-tuyen';
 import { HangCho } from './HangCho';
+import { TrangHuongDan } from './HuongDan';
 import { DanhMucAp, HoSoMotAp } from './HoSoAp';
 import { NhatKy } from './NhatKy';
 import { Rong } from './ThanhPhan';
 import { ApCuaToi, TongQuanXa } from './TongQuan';
 import { TrangCuaToi, TrangDeNghi, TrangGiaoDien, TrangLichPhat, TrangManHinh, TrangThongKe, TrangTuyen } from './VanHanh';
 import { laNguoiDuyet, TEN_VAI_TRO, type Toi } from './kieu';
+import { mucChoTrang } from '@apvhs/huong-dan';
 
 interface MucMenu { duong: string; nhan: string; bt: TenBieuTuong; dem?: number }
 interface NhomMenu { ten: string; muc: MucMenu[] }
@@ -77,8 +79,9 @@ export function trangMacDinh(toi: Toi): string {
 function NoiDungTrang({ tuyen, toi }: { tuyen: string; toi: Toi }): ReactNode {
   const duyet = laNguoiDuyet(toi);
   const coVaiTro = (t: Toi, ...ds: Toi['vai_tro']) => ds.some((x) => t.vai_tro.includes(x));
-  const [goc, thamSo] = tuyen.split('/');
+  const [goc, thamSo, ...conLai] = tuyen.split('/');
   switch (goc) {
+    case 'huong-dan': return <TrangHuongDan toi={toi} thamSo={[thamSo ?? '', ...conLai]} />;
     case 'tong-quan': return duyet ? <TongQuanXa /> : null;
     case 'hang-cho': return duyet ? <HangCho /> : null;
     case 'ap': {
@@ -152,7 +155,7 @@ export function App() {
           <span className="logo lon" aria-hidden="true"><BieuTuong ten="ap" co={30} /></span>
           <p className="phu">Ấp văn hóa số – không gian tri thức</p>
           <h1>Quản trị nội dung</h1>
-          {loi && <p role="alert" className="bao-loi">{loi}</p>}
+          {loi && <BaoLoiThuLai loi={loi} />}
           <button type="button" className="nut chinh lon" onClick={() => quanLyDangNhap.signinRedirect()}>Đăng nhập</button>
           {tg.donVi && <p><strong>{tg.donVi}</strong></p>}
           <p className="phu nho-chu">Tài khoản do quản trị {tg.capTren} cấp; có xác thực hai lớp.</p>
@@ -160,9 +163,11 @@ export function App() {
       </main>
     );
   }
-  if (!toi) return <main className="giua">{loi ? <p role="alert" className="bao-loi">{loi}</p> : <p className="dang-tai">Đang tải…</p>}</main>;
+  if (!toi) return <main className="giua">{loi ? <BaoLoiThuLai loi={loi} /> : <p className="dang-tai">Đang tải…</p>}</main>;
 
-  const menu = menuTheoVaiTro(toi, choDuyet, tg, deNghi);
+  const menuVaiTro = menuTheoVaiTro(toi, choDuyet, tg, deNghi);
+  // Mục Hướng dẫn luôn ở cuối menu, mỗi vai trò thấy hướng dẫn của mình.
+  const menu: NhomMenu[] = menuVaiTro.length ? [...menuVaiTro, { ten: 'Trợ giúp', muc: [{ duong: 'huong-dan', nhan: 'Hướng dẫn', bt: 'hoiDap' }] }] : [];
   const macDinh = trangMacDinh(toi);
   const hienTai = tuyen || macDinh;
   const goc = hienTai.split('/')[0];
@@ -170,7 +175,10 @@ export function App() {
   // Kỹ thuật viên, chủ thể OCOP không gắn ấp làm việc ở phạm vi xã.
   const phamVi = capXa ? `Cấp ${tg.capTren}` : toi.ap_ten ? `Cấp ${tg.coSo} · ${toi.ap_ten}` : toi.vai_tro.includes('can_bo_ap') ? `Cấp ${tg.coSo}` : `Cấp ${tg.capTren}`;
   const vaiTro = toi.vai_tro.map((v) => TEN_VAI_TRO[v]).filter(Boolean).join(', ');
-  const trang = menu.length ? NoiDungTrang({ tuyen: hienTai, toi }) : null;
+  const trang = menu.length || goc === 'huong-dan' ? NoiDungTrang({ tuyen: hienTai, toi }) : null;
+  // Nút Hướng dẫn trên thanh trên mở đúng phần hướng dẫn của trang đang xem.
+  const hd = mucChoTrang(goc ?? '', toi.vai_tro);
+  const lienHd = `#/huong-dan/${hd.cuon}${hd.muc ? `/${hd.muc}` : ''}`;
 
   return (
     <ApiContext.Provider value={{ api, toi }}>
@@ -186,6 +194,7 @@ export function App() {
           </a>
           <span className={`pham-vi ${capXa ? 'xa' : 'ap'}`}>{phamVi}</span>
           <span className="gian" />
+          <a className="nut-bt nut-hd" href={lienHd} aria-label="Hướng dẫn cho trang này" title="Hướng dẫn cho trang này"><BieuTuong ten="hoiDap" /><span className="nhan-nut-hd">Hướng dẫn</span></a>
           <div className="tai-khoan">
             <span className="avatar" aria-hidden="true">{toi.ho_ten.trim().split(/\s+/).pop()?.[0] ?? '?'}</span>
             <span className="tai-khoan-chu"><strong>{toi.ho_ten}</strong><span className="phu nho-chu">{vaiTro || 'Chưa phân quyền'}</span></span>
@@ -213,7 +222,12 @@ export function App() {
           </nav>
         )}
         <main id="noi-dung-chinh" className="khung" tabIndex={-1}>
-          {menu.length === 0 && <Rong tieuDe="Tài khoản chưa được phân quyền quản lý nội dung." moTa={`Liên hệ quản trị ${tg.capTren} để được cấp vai trò phù hợp.`} />}
+          {menu.length === 0 && goc !== 'huong-dan' && (
+            <Rong tieuDe="Tài khoản chưa được phân quyền quản lý nội dung." moTa={`Liên hệ quản trị ${tg.capTren} để được cấp vai trò phù hợp.`}>
+              <a className="nut phu-nut" href="#/huong-dan">Xem hướng dẫn bắt đầu</a>
+            </Rong>
+          )}
+          {menu.length === 0 && goc === 'huong-dan' && trang}
           {menu.length > 0 && (trang ?? (
             <Rong tieuDe="Không tìm thấy trang này hoặc tài khoản không có quyền xem." moTa="Chọn một mục trên menu bên trái.">
               <button type="button" className="nut chinh" onClick={() => den(macDinh)}>Về trang chính</button>
@@ -222,5 +236,16 @@ export function App() {
         </main>
       </div>
     </ApiContext.Provider>
+  );
+}
+
+/** Báo lỗi tải trang kèm nút Thử lại (mất mạng ở ấp là chuyện thường gặp). */
+function BaoLoiThuLai({ loi }: { loi: string }) {
+  const thongBao = /failed to fetch|networkerror|load failed/i.test(loi) ? 'Không kết nối được máy chủ. Anh/chị kiểm tra mạng rồi bấm Thử lại.' : loi;
+  return (
+    <div role="alert" className="bao-loi">
+      <p>{thongBao}</p>
+      <button type="button" className="nut chinh" onClick={() => window.location.reload()}>Thử lại</button>
+    </div>
   );
 }

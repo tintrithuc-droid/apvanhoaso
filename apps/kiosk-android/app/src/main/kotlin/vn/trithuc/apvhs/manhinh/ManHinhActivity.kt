@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.hardware.usb.UsbManager
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -53,6 +54,10 @@ class ManHinhActivity : ComponentActivity() {
     private val ud get() = application as UngDung
     private var ngayTaiLaiDem = -1
     private var demCham = 0
+    /** Đường dẫn trang chính đang mở (cập nhật khi điều hướng), để cầu nối JS chỉ phục vụ trang /man-hinh. */
+    @Volatile var duongDanChinh: String = ""
+        private set
+    private var dangHienThi = false
     private var lanChamDau = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,9 +78,8 @@ class ManHinhActivity : ComponentActivity() {
         setContentView(khung)
         anThanhHeThong()
 
-        if (ud.caiDat.diaChiManHinh == null || !ud.caiDat.coPin) {
-            startActivity(Intent(this, CaiDatActivity::class.java)); return
-        }
+        // Chưa cấu hình: onResume mở màn hình Cài đặt (một lần, không mở chồng hai màn).
+        if (ud.caiDat.diaChiManHinh == null || !ud.caiDat.coPin) return
         taoWebView()
         khung.addView(lopToi, FrameLayout.LayoutParams(-1, -1))
         ud.camBien.baoThayDoi = { co, kc -> guiCamBien(co, kc) }
@@ -108,6 +112,8 @@ class ManHinhActivity : ComponentActivity() {
                 val u = r.url
                 return !(u.scheme == "https" && u.host == tenMien) // chặn mọi trang ngoài tên miền của xã
             }
+            override fun onPageStarted(v: WebView, url: String, favicon: android.graphics.Bitmap?) { duongDanChinh = Uri.parse(url).path ?: "" }
+            override fun doUpdateVisitedHistory(v: WebView, url: String, isReload: Boolean) { duongDanChinh = Uri.parse(url).path ?: "" }
             override fun onPageFinished(v: WebView, url: String) { thongBao.visibility = View.GONE }
             override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) {
                 if (r.isForMainFrame) {
@@ -170,17 +176,23 @@ class ManHinhActivity : ComponentActivity() {
         val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val dangKhoa = am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
         val tamMo = System.currentTimeMillis() < ud.caiDat.tamMoKhoaDen
-        if (!dangKhoa && !tamMo && QuanTriThietBi.laChuThietBi(this)) runCatching { startLockTask() }
+        if (dangKhoa || tamMo || !QuanTriThietBi.laChuThietBi(this)) return
+        // Hết thời gian tạm mở: khóa gỡ lỗi lại; nếu kỹ thuật viên bỏ dở ở Cài đặt Android thì đưa màn hình chính lên trước rồi khóa.
+        if (ud.caiDat.tamMoKhoaDen != 0L) { ud.caiDat.tamMoKhoaDen = 0; QuanTriThietBi.apDungChinhSach(this) }
+        if (dangHienThi) runCatching { startLockTask() } else moLai(this)
     }
 
     override fun onResume() {
         super.onResume()
+        dangHienThi = true
+        // Chưa cấu hình xong (kỹ thuật viên bấm Quay lại ở màn hình Cài đặt lần đầu): mở lại Cài đặt, không để màn hình trống bị khóa.
+        if (ud.caiDat.diaChiManHinh == null || !ud.caiDat.coPin) { startActivity(Intent(this, CaiDatActivity::class.java)); return }
         anThanhHeThong()
         vaoCheDoKhoa()
         web?.onResume()
     }
 
-    override fun onPause() { web?.onPause(); super.onPause() }
+    override fun onPause() { dangHienThi = false; web?.onPause(); super.onPause() }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -219,19 +231,26 @@ class ManHinhActivity : ComponentActivity() {
     }
 
     private fun hoiPin() {
-        if (System.currentTimeMillis() < ud.caiDat.khoaPinDen) {
-            AlertDialog.Builder(this).setMessage("Nhập sai nhiều lần. Thử lại sau 5 phút.").setPositiveButton("Đóng", null).show(); return
+        val conKhoa = ud.caiDat.khoaPinDen - System.currentTimeMillis()
+        if (conKhoa > 0) {
+            val phut = (conKhoa + 59_999) / 60_000
+            AlertDialog.Builder(this).setMessage("Nhập sai nhiều lần. Thử lại sau $phut phút.").setPositiveButton("Đóng", null).show(); return
         }
         val o = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD; hint = "Mã PIN kỹ thuật viên"
         }
         AlertDialog.Builder(this).setTitle("Cài đặt màn hình").setView(o)
             .setPositiveButton("Mở") { _, _ ->
-                if (ud.caiDat.dungPin(o.text.toString())) { ud.caiDat.soLanSaiPin = 0; startActivity(Intent(this, CaiDatActivity::class.java)) }
-                else {
+                if (ud.caiDat.dungPin(o.text.toString())) {
+                    ud.caiDat.soLanSaiPin = 0; ud.caiDat.soLanKhoaPin = 0; startActivity(Intent(this, CaiDatActivity::class.java))
+                } else {
                     val sai = ud.caiDat.soLanSaiPin + 1
-                    if (sai >= 5) { ud.caiDat.soLanSaiPin = 0; ud.caiDat.khoaPinDen = System.currentTimeMillis() + 5 * 60_000 }
-                    else ud.caiDat.soLanSaiPin = sai
+                    if (sai >= 5) {
+                        // Thời gian khóa tăng dần: 5 phút, 30 phút, rồi 24 giờ cho mỗi lượt 5 lần sai tiếp theo.
+                        val lan = ud.caiDat.soLanKhoaPin
+                        val ms = when (lan) { 0 -> 5 * 60_000L; 1 -> 30 * 60_000L; else -> 24 * 60 * 60_000L }
+                        ud.caiDat.soLanSaiPin = 0; ud.caiDat.soLanKhoaPin = lan + 1; ud.caiDat.khoaPinDen = System.currentTimeMillis() + ms
+                    } else ud.caiDat.soLanSaiPin = sai
                     AlertDialog.Builder(this).setMessage("Mã PIN không đúng.").setPositiveButton("Đóng", null).show()
                 }
             }

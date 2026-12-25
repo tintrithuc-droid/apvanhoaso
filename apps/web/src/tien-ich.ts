@@ -1,3 +1,4 @@
+import type { AnhDiem, Diem, KieuDi } from './kieu';
 /** Ngày giờ theo giờ Việt Nam, dù máy đặt múi giờ nào. */
 const MUI_GIO = 'Asia/Ho_Chi_Minh';
 export function ngayVN(iso: string | null | undefined, kieu: 'ngan' | 'dai' = 'ngan', n: 'vi' | 'en' = 'vi') {
@@ -27,8 +28,127 @@ export function ngayGioVN(d: Date) {
 /** Tách thân bài thành đoạn văn (mỗi dòng một đoạn). */
 export const doanVan = (s: string) => s.split(/\n+/).map((x) => x.trim()).filter(Boolean);
 
-/** Đường dẫn chỉ đường: ứng dụng bản đồ trên điện thoại tự mở. */
-export const duongChiDuong = (vi: number, kinh: number) => `https://www.google.com/maps/dir/?api=1&destination=${vi},${kinh}`;
+/**
+ * Mở Google Maps (ứng dụng trên điện thoại tự mở) để dẫn đường bằng giọng nói. Không gửi kèm điểm xuất phát:
+ * Google Maps tự lấy vị trí hiện tại của máy. Đường dẫn của Google chỉ có kiểu lái xe/đi bộ; người dùng chọn "xe máy" trong ứng dụng.
+ */
+export const duongChiDuong = (vi: number, kinh: number, kieu: KieuDi = 'xe_may') =>
+  `https://www.google.com/maps/dir/?api=1&destination=${vi},${kinh}&travelmode=${kieu === 'di_bo' ? 'walking' : 'driving'}`;
+
+// ---------------- Khoảng cách, thời gian đi ----------------
+/** Khoảng cách theo đường chim bay (mét) giữa hai tọa độ [kinh độ, vĩ độ]. */
+export function khoangCachM(a: [number, number], b: [number, number]): number {
+  const R = 6_371_008.8;
+  const rad = Math.PI / 180;
+  const dLat = (b[1] - a[1]) * rad;
+  const dLon = (b[0] - a[0]) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+/** Tốc độ trung bình đường làng (km/giờ), giống máy chủ; đường thật dài hơn đường chim bay khoảng 1,3 lần. */
+export const TOC_DO: Record<KieuDi, number> = { xe_may: 25, di_bo: 4.5 };
+export const uocTinhGiay = (m: number, kieu: KieuDi, heSoVong = 1.3) => Math.round((m * heSoVong / 1000 / TOC_DO[kieu]) * 3600);
+
+export function chuKhoangCach(m: number, n: 'vi' | 'en' = 'vi') {
+  if (m < 1000) return `${Math.max(10, Math.round(m / 10) * 10)} m`;
+  const km = m < 10_000 ? (Math.round(m / 100) / 10).toFixed(1) : String(Math.round(m / 1000));
+  return `${n === 'vi' ? km.replace('.', ',') : km} km`;
+}
+/** Khoảng cách đường chim bay, ghi rõ để không lẫn với quãng đường đi thật. */
+export function chuChimBay(m: number, n: 'vi' | 'en' = 'vi') {
+  return `${chuKhoangCach(m, n)} ${n === 'vi' ? 'chim bay' : 'straight-line'}`;
+}
+export function chuThoiGian(giay: number, n: 'vi' | 'en' = 'vi') {
+  const phut = Math.max(1, Math.round(giay / 60));
+  if (phut < 60) return n === 'vi' ? `${phut} phút` : `${phut} min`;
+  const gio = Math.floor(phut / 60); const du = phut % 60;
+  if (n === 'en') return du ? `${gio} h ${du} min` : `${gio} h`;
+  return du ? `${gio} giờ ${du} phút` : `${gio} giờ`;
+}
+
+/** Ảnh bìa rồi các ảnh thêm (bỏ trùng). */
+export function dsAnhDiem(d: Pick<Diem, 'anh_bia' | 'ds_anh'>): AnhDiem[] {
+  const ds: AnhDiem[] = d.anh_bia ? [{ anh: d.anh_bia }] : [];
+  for (const a of d.ds_anh ?? []) if (!ds.some((x) => x.anh === a.anh)) ds.push(a);
+  return ds;
+}
+/** Điểm nổi bật: mỗi dòng một ý. */
+export const dongNoiBat = (s: string | undefined) => (s ?? '').split(/\n+/).map((x) => x.trim()).filter(Boolean);
+
+// ---------------- Giờ mở cửa ----------------
+export type TrangThaiMoCua =
+  | { loai: 'dang_mo'; den: string | null } | { loai: 'sap_dong'; den: string }
+  | { loai: 'da_dong'; mo_lai: string | null; thu: number | null } | { loai: 'theo_hen' } | { loai: 'nghi_hom_nay'; mo_lai: string | null; thu: number | null };
+type KhungGio = 'nghi' | 'theo_hen' | 'ca_ngay' | [number, number][] | null;
+
+/** Đọc chữ giờ một ngày: "07:00-11:00, 13:30-17:00", "7h - 11h30", "Nghỉ", "Theo hẹn", "Cả ngày". Không hiểu được thì trả null. */
+export function docKhungGio(chu: string | undefined): KhungGio {
+  if (chu === undefined) return 'nghi';
+  const c = boDauThuong(chu);
+  // Khung giờ đọc trước: "07:00-11:00, 13:30-17:00 (nghỉ trưa)" hay "7h-17h, liên hệ trước" vẫn là ngày có mở cửa.
+  const phut = (g: string, p?: string) => Number(g) * 60 + Number(p ?? 0);
+  const khung: [number, number][] = [];
+  const re = /(\d{1,2})\s*(?:[:hg.]\s*(\d{2})?)?\s*(?:-|–|—|den|toi)\s*(\d{1,2})\s*(?:[:hg.]\s*(\d{2})?)?/g;
+  for (const m of c.matchAll(re)) {
+    const a = phut(m[1]!, m[2]); const b = phut(m[3]!, m[4]);
+    if (a < 24 * 60 && b <= 24 * 60 && b > a) khung.push([a, b]);
+  }
+  if (khung.length) return khung.sort((x, y) => x[0] - y[0]);
+  if (!c || /nghi|dong cua|khong mo/.test(c)) return 'nghi';
+  if (/theo hen|hen truoc|lien he/.test(c)) return 'theo_hen';
+  if (/ca ngay|24\/24|24 ?gio|24h/.test(c)) return 'ca_ngay';
+  return null;
+}
+const boDauThuong = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
+const hh = (p: number) => `${String(Math.floor(p / 60)).padStart(2, '0')}:${String(p % 60).padStart(2, '0')}`;
+
+/** Đang mở hay đã đóng theo giờ Việt Nam. Không có giờ theo ngày, hoặc chữ giờ không đọc được: null (hiện nguyên chữ). */
+export function trangThaiMoCua(gioTheoNgay: Record<string, string> | null | undefined, bay = new Date()): TrangThaiMoCua | null {
+  if (!gioTheoNgay || !Object.keys(gioTheoNgay).length) return null;
+  const thu = thuVN(bay);
+  const { gio } = ngayGioVN(bay);
+  const nay = Number(gio.slice(0, 2)) * 60 + Number(gio.slice(3));
+  const homNay = docKhungGio(gioTheoNgay[String(thu)]);
+  if (homNay === null) return null;
+  if (homNay === 'theo_hen') return { loai: 'theo_hen' };
+  if (homNay === 'ca_ngay') return { loai: 'dang_mo', den: null };
+  if (Array.isArray(homNay)) {
+    const dang = homNay.find(([a, b]) => nay >= a && nay < b);
+    if (dang) return dang[1] - nay <= 30 ? { loai: 'sap_dong', den: hh(dang[1] % (24 * 60)) } : { loai: 'dang_mo', den: hh(dang[1] % (24 * 60)) };
+    const sau = homNay.find(([a]) => a > nay);
+    if (sau) return { loai: 'da_dong', mo_lai: hh(sau[0]), thu: null };
+  }
+  // Tìm ngày mở kế tiếp trong tuần.
+  for (let k = 1; k <= 7; k++) {
+    const t = ((thu - 1 + k) % 7) + 1;
+    const kg = docKhungGio(gioTheoNgay[String(t)]);
+    if (Array.isArray(kg) && kg.length) return { loai: homNay === 'nghi' ? 'nghi_hom_nay' : 'da_dong', mo_lai: hh(kg[0]![0]), thu: k === 1 ? 0 : t };
+    if (kg === 'ca_ngay') return { loai: homNay === 'nghi' ? 'nghi_hom_nay' : 'da_dong', mo_lai: '00:00', thu: k === 1 ? 0 : t };
+  }
+  return { loai: homNay === 'nghi' ? 'nghi_hom_nay' : 'da_dong', mo_lai: null, thu: null };
+}
+
+const TEN_THU = { vi: ['', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'], en: ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] };
+/** Chữ ngắn cho trạng thái mở cửa; mau: mo (xanh), dong (đỏ cam), trung (xám). thu = 0 nghĩa là ngày mai. */
+export function chuMoCua(tt: TrangThaiMoCua, n: 'vi' | 'en' = 'vi'): { chu: string; mau: 'mo' | 'dong' | 'trung' } {
+  const vi = n === 'vi';
+  const khiNao = (gio: string | null, thu: number | null) => {
+    if (!gio) return '';
+    if (thu === null) return vi ? ` · mở lại ${gio}` : ` · reopens ${gio}`;
+    if (thu === 0) return vi ? ` · mở ${gio} ngày mai` : ` · opens ${gio} tomorrow`;
+    return vi ? ` · mở ${gio} ${TEN_THU.vi[thu]}` : ` · opens ${TEN_THU.en[thu]} ${gio}`;
+  };
+  switch (tt.loai) {
+    case 'dang_mo': return { chu: vi ? `Đang mở${tt.den ? ` · đến ${tt.den}` : ' cả ngày'}` : `Open${tt.den ? ` · until ${tt.den}` : ' 24 hours'}`, mau: 'mo' };
+    case 'sap_dong': return { chu: vi ? `Sắp đóng cửa · ${tt.den}` : `Closing soon · ${tt.den}`, mau: 'dong' };
+    case 'theo_hen': return { chu: vi ? 'Theo hẹn, gọi trước khi đến' : 'By appointment', mau: 'trung' };
+    case 'nghi_hom_nay': return { chu: (vi ? 'Hôm nay nghỉ' : 'Closed today') + khiNao(tt.mo_lai, tt.thu), mau: 'dong' };
+    default: return { chu: (vi ? 'Đã đóng cửa' : 'Closed') + khiNao(tt.mo_lai, tt.thu), mau: 'dong' };
+  }
+}
+/** Bảng giờ cả tuần để hiện (Thứ Hai trước). */
+export const bangGio = (g: Record<string, string> | null | undefined, n: 'vi' | 'en' = 'vi') =>
+  g && Object.keys(g).length ? [1, 2, 3, 4, 5, 6, 7].map((t) => ({ thu: t, ten: TEN_THU[n][t]!, gio: g[String(t)] ?? (n === 'vi' ? 'Nghỉ' : 'Closed') })) : [];
 
 /** Video: chỉ nhúng tệp video trực tiếp (mp4, webm) cùng máy chủ hoặc https; trang ngoài thì mở liên kết. */
 export function timVideo(thanBai: string): { tep?: string; lien?: string } {

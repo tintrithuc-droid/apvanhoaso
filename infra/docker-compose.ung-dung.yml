@@ -16,6 +16,10 @@ services:
       KC_CAP_PHAT_CLIENT_ID: ${KC_CAP_PHAT_CLIENT_ID:-}
       KC_CAP_PHAT_SECRET: ${KC_CAP_PHAT_SECRET:-}
       LOG_LEVEL: info
+      MO_TAI_LIEU_API: ${MO_TAI_LIEU_API:-0}
+      # Bộ tìm đường OSRM (hồ sơ chi-duong bên dưới). Bỏ trống: API vẽ đường chim bay, người dân dùng nút Mở Google Maps.
+      CHI_DUONG_XE_MAY_URL: ${CHI_DUONG_XE_MAY_URL:-}
+      CHI_DUONG_DI_BO_URL: ${CHI_DUONG_DI_BO_URL:-}
     ports: ["127.0.0.1:3101:3000"]
     read_only: true
     cap_drop: [ALL]
@@ -51,5 +55,35 @@ services:
       - ${THU_MUC_UNG_DUNG:-/home/ap-van-hoa-so/data/ung-dung}:/ung-dung:ro
     read_only: true
     tmpfs: [/config, /data]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # ---------------- Tìm đường (OSRM), chỉ chạy khi bật hồ sơ chi-duong ----------------
+  # Dữ liệu đường sá OpenStreetMap vùng Cần Thơ và lân cận, dựng bằng infra/chi-duong/chuan-bi-du-lieu.sh.
+  # Bật: thêm --profile chi-duong vào lệnh docker compose và đặt hai biến CHI_DUONG_*_URL trong .env (xem infra/chi-duong/README.md).
+  # Chỉ mở trong mạng nội bộ của dự án: không có cổng ra máy chủ, chỉ API gọi tới.
+  osrm-xe-may:
+    image: ghcr.io/project-osrm/osrm-backend:${OSRM_PHIEN_BAN:-v26.11.0-debian}
+    profiles: [chi-duong]
+    restart: unless-stopped
+    command: ["osrm-routed", "--verbosity", "WARNING", "--algorithm", "mld", "--max-viaroute-size", "3", "--max-nearest-size", "1", "--max-alternatives", "0", "/du-lieu/vung.osrm"]
+    volumes: ["${THU_MUC_CHI_DUONG:-/home/ap-van-hoa-so/data/chi-duong}/xe-may:/du-lieu:ro"]
+    # Không ghi từng yêu cầu (đường dẫn có tọa độ người dân): chỉ cảnh báo, lỗi; nhật ký nhỏ, xoay vòng.
+    logging: { driver: json-file, options: { max-size: "1m", max-file: "2" } }
+    mem_limit: ${OSRM_RAM:-600m}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  osrm-di-bo:
+    image: ghcr.io/project-osrm/osrm-backend:${OSRM_PHIEN_BAN:-v26.11.0-debian}
+    profiles: [chi-duong]
+    restart: unless-stopped
+    command: ["osrm-routed", "--verbosity", "WARNING", "--algorithm", "mld", "--max-viaroute-size", "3", "--max-nearest-size", "1", "--max-alternatives", "0", "/du-lieu/vung.osrm"]
+    volumes: ["${THU_MUC_CHI_DUONG:-/home/ap-van-hoa-so/data/chi-duong}/di-bo:/du-lieu:ro"]
+    # Không ghi từng yêu cầu (đường dẫn có tọa độ người dân): chỉ cảnh báo, lỗi; nhật ký nhỏ, xoay vòng.
+    logging: { driver: json-file, options: { max-size: "1m", max-file: "2" } }
+    mem_limit: ${OSRM_RAM:-600m}
+    read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

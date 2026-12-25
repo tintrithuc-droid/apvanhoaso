@@ -12,7 +12,11 @@
   "failureFactor": 5,
   "waitIncrementSeconds": 60,
   "maxFailureWaitSeconds": 900,
-  "passwordPolicy": "length(14) and notUsername and notEmail and passwordHistory(10)",
+  "passwordPolicy": "length(14) and digits(1) and lowerCase(1) and upperCase(1) and notUsername and notEmail and passwordHistory(10)",
+  "eventsEnabled": true,
+  "eventsExpiration": 7776000,
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": true,
   "accessTokenLifespan": 300,
   "ssoSessionIdleTimeout": 900,
   "ssoSessionMaxLifespan": 28800,
@@ -59,16 +63,14 @@
       "rootUrl": "https://quantri.apvanhoaso.trithucsoft.vn",
       "baseUrl": "/quan-tri/",
       "redirectUris": [
-        "https://quantri.apvanhoaso.trithucsoft.vn/quan-tri/*",
-        "http://localhost:5173/quan-tri/*"
+        "https://quantri.apvanhoaso.trithucsoft.vn/quan-tri/*"
       ],
       "webOrigins": [
-        "https://quantri.apvanhoaso.trithucsoft.vn",
-        "http://localhost:5173"
+        "https://quantri.apvanhoaso.trithucsoft.vn"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "https://quantri.apvanhoaso.trithucsoft.vn/quan-tri/*##http://localhost:5173/quan-tri/*"
+        "post.logout.redirect.uris": "https://quantri.apvanhoaso.trithucsoft.vn/quan-tri/*"
       },
       "fullScopeAllowed": true,
       "protocolMappers": [

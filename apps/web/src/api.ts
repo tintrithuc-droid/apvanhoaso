@@ -1,10 +1,11 @@
-import type { Ap, CauHinh, Diem, HoSoAp, LoaiDiem, LoaiNoiDung, NoiDung, SanPham, TrangSach, Tuyen } from './kieu';
+import type { Ap, CauHinh, Diem, HoSoAp, KetQuaChiDuong, KieuDi, LoaiDiem, LoaiNoiDung, NoiDung, SanPham, TrangSach, Tuyen } from './kieu';
 
 export class LoiTai extends Error {
-  constructor(public status: number, thongBao: string) { super(thongBao); }
+  constructor(public status: number, thongBao: string, public ma?: string) { super(thongBao); }
 }
 
 const GOC = '/api/v1';
+export const KHONG_KET_NOI = 'Không kết nối được máy chủ. Anh/chị kiểm tra mạng rồi bấm Thử lại.';
 /** Bộ nhớ ngắn hạn trong phiên: quay lại trang trước không phải tải lại. */
 const nho = new Map<string, { luc: number; du: Promise<unknown> }>();
 const GIU_MS = 60_000;
@@ -13,7 +14,13 @@ async function lay<T>(duong: string): Promise<T> {
   const c = nho.get(duong);
   if (c && Date.now() - c.luc < GIU_MS) return c.du as Promise<T>;
   const du = (async () => {
-    const r = await fetch(GOC + duong, { headers: { Accept: 'application/json' } });
+    let r: Response;
+    try {
+      r = await fetch(GOC + duong, { headers: { Accept: 'application/json' } });
+    } catch {
+      // Mất mạng / không tới được máy chủ: trình duyệt chỉ báo "Failed to fetch", thay bằng lời dễ hiểu.
+      throw new LoiTai(0, KHONG_KET_NOI);
+    }
     if (!r.ok) {
       const j = await r.json().catch(() => ({}));
       throw new LoiTai(r.status, j.thong_bao ?? (r.status === 404 ? 'Không tìm thấy' : 'Không tải được dữ liệu'));
@@ -51,6 +58,18 @@ export const api = {
   motSanPham: (id: number) => lay<SanPham>(`/san-pham/${id}`),
   tuyen: () => lay<Tuyen[]>('/tuyen'),
   motTuyen: (id: number) => lay<Tuyen>(`/tuyen/${id}`),
+  /** Không giữ trong bộ nhớ: vị trí người dùng thay đổi, và không lưu lại vị trí. */
+  chiDuong: async (than: { den_diem: number; kieu: KieuDi; tu?: { vi_do: number; kinh_do: number }; tu_ap?: string }) => {
+    let r: Response;
+    try {
+      r = await fetch(`${GOC}/chi-duong`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(than) });
+    } catch {
+      throw new LoiTai(0, KHONG_KET_NOI);
+    }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new LoiTai(r.status, j.thong_bao ?? 'Không tìm được đường đi', j.loi);
+    return j as KetQuaChiDuong;
+  },
 };
 
 export type LoaiSuKien = 'mo_trang' | 'xem_noi_dung' | 'xem_diem' | 'xem_san_pham' | 'nghe_doc';

@@ -47,7 +47,7 @@ class CaiDatActivity : Activity() {
             hint = "vd: chau-thanh.apvanhoaso.trithucsoft.vn"; inputType = InputType.TYPE_TEXT_VARIATION_URI; textSize = 20f
             setText(ud.caiDat.tenMien ?: "")
         }.also { cot.addView(it) }
-        nhan(if (ud.caiDat.coPin) "Đổi mã PIN kỹ thuật viên (để trống nếu giữ nguyên)" else "Đặt mã PIN kỹ thuật viên (4–8 chữ số)")
+        nhan(if (ud.caiDat.coPin) "Đổi mã PIN kỹ thuật viên (để trống nếu giữ nguyên)" else "Đặt mã PIN kỹ thuật viên (6–8 chữ số)")
         oPin = EditText(this).apply { hint = "Mã PIN mới"; inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD; textSize = 20f }.also { cot.addView(it) }
         oPin2 = EditText(this).apply { hint = "Nhập lại mã PIN"; inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD; textSize = 20f }.also { cot.addView(it) }
 
@@ -61,9 +61,11 @@ class CaiDatActivity : Activity() {
             val tm = ud.caiDat.tenMien
             trangThai.text = if (tm == null) "Chưa có tên miền." else "Đang kiểm tra bản cập nhật (${CapNhat.batDau(this, tm)})…"
         }
+        nut("Thử cổng radar (serial trên bo mạch hoặc USB)") { startActivity(Intent(this, ThuCongActivity::class.java)) }
         nut("Mở hỗ trợ từ xa (AnyDesk)") { moHoTroTuXa() }
         nut("Tạm mở khóa 15 phút và mở Cài đặt Android") {
             ud.caiDat.tamMoKhoaDen = System.currentTimeMillis() + 15 * 60_000
+            QuanTriThietBi.apDungChinhSach(this) // mở tạm gỡ lỗi USB trong 15 phút; hết hạn màn hình chính tự khóa lại
             runCatching { stopLockTask() }
             startActivity(Intent(Settings.ACTION_SETTINGS))
         }
@@ -74,7 +76,16 @@ class CaiDatActivity : Activity() {
                     trangThai.text = "Đã xóa kích hoạt."
                 }.setNegativeButton("Hủy", null).show()
         }
-        if (ud.caiDat.diaChiManHinh != null && ud.caiDat.coPin) nut("Quay lại màn hình") { ud.caiDat.tamMoKhoaDen = 0; ManHinhActivity.moLai(this); finish() }
+        nut("Thu hồi quyền chủ thiết bị (trước khi gỡ ứng dụng)") {
+            AlertDialog.Builder(this)
+                .setMessage("Màn hình sẽ thoát chế độ một ứng dụng và gỡ mọi hạn chế (khôi phục gốc, gỡ lỗi…). Chỉ làm khi cần gỡ ứng dụng để cài bản ký khóa khác hoặc thu hồi thiết bị. Tiếp tục?")
+                .setPositiveButton("Thu hồi") { _, _ ->
+                    runCatching { stopLockTask() }
+                    trangThai.text = if (QuanTriThietBi.thuHoiChuThietBi(this)) "Đã thu hồi quyền chủ thiết bị. Có thể gỡ ứng dụng trong Cài đặt Android."
+                    else "Không thu hồi được (máy chưa đặt ứng dụng làm chủ thiết bị?)."
+                }.setNegativeButton("Hủy", null).show()
+        }
+        if (ud.caiDat.diaChiManHinh != null && ud.caiDat.coPin) nut("Quay lại màn hình") { ud.caiDat.tamMoKhoaDen = 0; QuanTriThietBi.apDungChinhSach(this); ManHinhActivity.moLai(this); finish() }
 
         setContentView(ScrollView(this).apply { setBackgroundColor(Color.parseColor("#EAF7F7")); addView(cot) })
         capNhatTrangThai()
@@ -98,11 +109,14 @@ class CaiDatActivity : Activity() {
         trangThai.text = buildString {
             appendLine("Phiên bản ứng dụng: ${BuildConfig.VERSION_NAME}")
             appendLine("Chế độ một ứng dụng (Device Owner): ${if (QuanTriThietBi.laChuThietBi(this@CaiDatActivity)) "đã bật" else "CHƯA bật – xem hướng dẫn lắp đặt"}")
+            QuanTriThietBi.loiChinhSach.takeIf { it.isNotEmpty() }?.let { appendLine("Chính sách thiết bị chưa áp dụng được: ${it.joinToString()}") }
+            appendLine("Trình duyệt hệ thống (WebView): ${phienBanWebView()}")
             appendLine("Tên miền: ${ud.caiDat.tenMien ?: "chưa đặt"}")
             val hoTro = ud.caiDat.goiHoTro.firstOrNull { packageManager.getLaunchIntentForPackage(it) != null }
             appendLine("Hỗ trợ từ xa: ${hoTro ?: "chưa cài (${ud.caiDat.goiHoTro.joinToString()})"}")
             appendLine("Kích hoạt: ${if (ud.caiDat.docKhoa().isNotEmpty()) "đã kích hoạt" else "chưa kích hoạt"}")
             append("Cảm biến: nguồn ${ch.optString("nguon")}, ${if (ch.optBoolean("ket_noi")) "đang nhận dữ liệu" else "chưa nhận dữ liệu"}")
+            ch.optString("mo_ta").takeIf { it.isNotEmpty() }?.let { append(" – $it") }
             ch.optString("loi").takeIf { it.isNotEmpty() }?.let { append(" ($it)") }
         }
     }
@@ -128,7 +142,10 @@ class CaiDatActivity : Activity() {
         if (tm == null) { trangThai.text = "Tên miền không hợp lệ."; return }
         val p = oPin.text.toString()
         if (p.isNotEmpty() || !ud.caiDat.coPin) {
-            if (!Regex("^\\d{4,8}$").matches(p)) { trangThai.text = "Mã PIN phải gồm 4–8 chữ số."; return }
+            if (!Regex("^\\d{6,8}$").matches(p)) { trangThai.text = "Mã PIN phải gồm 6–8 chữ số."; return }
+            if (Regex("^(\\d)\\1+$").matches(p) || "0123456789".contains(p) || "9876543210".contains(p)) {
+                trangThai.text = "Mã PIN quá dễ đoán (toàn số giống nhau hoặc dãy liên tiếp)."; return
+            }
             if (p != oPin2.text.toString()) { trangThai.text = "Hai lần nhập mã PIN không khớp."; return }
             ud.caiDat.datPin(p)
         }
@@ -136,6 +153,7 @@ class CaiDatActivity : Activity() {
         ud.caiDat.tenMien = tm
         if (doiTenMien) { ud.caiDat.luuKhoa(""); WebStorage.getInstance().deleteAllData() } // khóa cũ thuộc xã khác
         ud.caiDat.tamMoKhoaDen = 0
+        QuanTriThietBi.apDungChinhSach(this)
         ManHinhActivity.moLai(this)
         finish()
     }

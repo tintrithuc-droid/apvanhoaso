@@ -9,9 +9,16 @@
     <link rel="icon" href="/bieu-tuong.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/bieu-tuong-192.png" />
     <title>Ấp văn hóa số</title>
+    <style>
+      .tai-dau { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font: 600 1rem system-ui, sans-serif; color: #0B6E79; background: #EAF7F7; }
+      .tai-dau-vong { width: 36px; height: 36px; border-radius: 50%; border: 4px solid #b9e2e2; border-top-color: #0B6E79; animation: tai-dau-xoay 0.9s linear infinite; }
+      @keyframes tai-dau-xoay { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .tai-dau-vong { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="goc"></div>
+    <!-- Hiện ngay khi trang mở (mạng chậm vẫn thấy đang tải); React thay thế khi vẽ xong. -->
+    <div id="goc"><div class="tai-dau" role="status"><span class="tai-dau-vong" aria-hidden="true"></span>Đang tải…</div></div>
     <noscript>Trang cần bật JavaScript để hiển thị.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

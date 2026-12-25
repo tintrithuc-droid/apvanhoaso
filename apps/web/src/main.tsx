@@ -29,8 +29,16 @@ async function chay() {
     goc.render(<StrictMode><ManHinhTaiAp /></StrictMode>);
     return;
   }
+  if (window.location.pathname.replace(/\/+$/, '') === '/thu-radar') {
+    await import('./thu-radar/thu-radar.css');
+    const { TrangThuRadar } = await import('./thu-radar/ThuRadar');
+    document.title = 'Môi trường thử radar';
+    goc.render(<StrictMode><TrangThuRadar /></StrictMode>);
+    return;
+  }
   const ch = await api.cauHinh();
-  if (ch.che_do !== 'don_vi') throw new Error('Địa chỉ này dành cho trang quản trị nhà sản xuất.');
+  // Tên miền của nhà sản xuất (quantri.<gốc>) không có trang công khai: đưa thẳng vào cổng quản trị (đăng nhập Superadmin).
+  if (ch.che_do !== 'don_vi') { window.location.replace('/quan-tri/'); return; }
   datTenGoi(ch.don_vi);
   if (ch.don_vi.giao_dien) document.documentElement.dataset.giaoDien = ch.don_vi.giao_dien;
   document.title = ch.don_vi.ten;
@@ -42,7 +50,7 @@ chay().catch((e: Error) => {
   goc.render(
     <main className="giua">
       <div className="khung-loi" role="alert">
-        <p>{e.message || 'Không tải được trang.'}</p>
+        <p>{e instanceof TypeError || !e.message ? 'Không tải được trang. Anh/chị kiểm tra mạng rồi bấm Thử lại.' : e.message}</p>
         <button type="button" className="nut nut-chinh" onClick={() => window.location.reload()}>Thử lại</button>
       </div>
     </main>,

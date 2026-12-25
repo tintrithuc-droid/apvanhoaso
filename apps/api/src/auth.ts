@@ -33,6 +33,9 @@ export interface NguoiDungNsx { id: string; hoTen: string; vaiTro: VaiTroNsx[] }
  * Mỗi đơn vị một realm: token chỉ hợp lệ khi issuer đúng realm của đơn vị đang truy cập,
  * nên token của xã này không dùng được ở xã khác hay ở cổng nhà sản xuất.
  */
+const CLIENT_XA = ['apvhs-admin'];
+const CLIENT_NSX = ['apvhs-nsx'];
+
 export function taoXacThuc(tc: TuyChonXacThuc) {
   const boKhoa = new Map<string, JWTVerifyGetKey>();
   const khoaCua = (issuer: string) => {
@@ -56,11 +59,17 @@ export function taoXacThuc(tc: TuyChonXacThuc) {
         audience: tc.audience,
         algorithms: ['RS256', 'PS256', 'ES256'],
         clockTolerance: 30,
+        // Keycloak luôn đặt exp/iat/sub: token thiếu các trường này (không bao giờ hết hạn) bị từ chối.
+        requiredClaims: ['exp', 'iat', 'sub'],
       }));
     } catch {
       throw new LoiApi(401, 'token_khong_hop_le', 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn');
     }
     if (typeof payload.sub !== 'string' || !payload.sub) throw new LoiApi(401, 'token_khong_hop_le', 'Thiếu định danh');
+    // Token phải do đúng trang quản trị cấp (client apvhs-admin của xã, apvhs-nsx của nhà sản xuất), không nhận token của client khác trong realm.
+    const azp = payload.azp;
+    const choPhep = realm === REALM_NHA_SAN_XUAT ? CLIENT_NSX : CLIENT_XA;
+    if (azp !== undefined && !choPhep.includes(String(azp))) throw new LoiApi(401, 'token_khong_hop_le', 'Phiên đăng nhập không thuộc trang quản trị');
     const ra = payload.realm_access as { roles?: unknown } | undefined;
     const ds: unknown[] = Array.isArray(ra?.roles) ? ra.roles : [];
     const hoTen = typeof payload.name === 'string' ? payload.name : typeof payload.preferred_username === 'string' ? payload.preferred_username : '';

@@ -57,4 +57,76 @@ class RadarTest {
         loc.kiemHet(10_300)
         assertEquals(listOf(true, false), su)
     }
+    @Test fun hexDocVaViet() {
+        assertEquals("F0", Hex.viet(Hex.doc("f0")!!))
+        assertEquals("FD FC 01", Hex.viet(Hex.doc("0xFD,0xfc 01")!!))
+        assertEquals(null, Hex.doc("F"))
+        assertEquals(null, Hex.doc("ZZ"))
+        assertEquals(0, Hex.doc("")!!.size)
+        assertEquals(2, Hex.docNhieu("01 01 | AA 01 | sai | ").size)
+    }
+
+    @Test fun mauHexNhanCoVaKhongNguoiKeCaKhiBiCatDoi() {
+        val bd = BoDocMauHex(Hex.docNhieu("A5 01"), Hex.docNhieu("A5 00"))
+        assertTrue(bd.nap(b(0x00, 0xA5)).isEmpty())
+        assertEquals(listOf(KetQuaRadar(true)), bd.nap(b(0x01)))
+        assertEquals(listOf(KetQuaRadar(false), KetQuaRadar(true)), bd.nap(b(0xA5, 0x00, 0x13, 0xA5, 0x01)))
+    }
+
+    @Test fun tuDoChotGiaoThucLd2410() {
+        val bd = BoDocTuDo()
+        assertEquals(null, bd.daChot)
+        assertEquals(listOf(KetQuaRadar(true, 0.9, 60)), bd.nap(khung(3, 150, 60, 90, 40)))
+        assertEquals("ld2410", bd.daChot)
+    }
+
+    @Test fun tuDoUuTienMauHexDaKhaiBao() {
+        val bd = BoDocTuDo(mauCo = "F0 01", mauKhong = "F0 00")
+        assertEquals(listOf(KetQuaRadar(false)), bd.nap(b(0xF0, 0x00)))
+        assertEquals("mau_hex", bd.daChot)
+    }
+
+    @Test fun tuDoDongChu() {
+        val bd = BoDocTuDo()
+        assertEquals(listOf(KetQuaRadar(true, 1.2)), bd.nap("ON 120cm\r\n".toByteArray()))
+        assertEquals("dong_chu", bd.daChot)
+    }
+
+    @Test fun chiDinhGiaoThucThiChotNgay() {
+        assertEquals("ld2410", BoDocTuDo("ld2410").daChot)
+    }
+
+    @Test fun mauChongNhauThiChonMauDaiNhat() {
+        val bd = BoDocMauHex(Hex.docNhieu("01"), Hex.docNhieu("F0 01"))
+        assertEquals(listOf(KetQuaRadar(false)), bd.nap(b(0xF0, 0x01)))
+    }
+
+    @Test fun hexBoTienTo0xDungCach() {
+        assertEquals(listOf(0xF0, 0x01), Hex.doc("0xF0 0x01")!!.map { it.toInt() and 0xFF })
+        assertEquals(listOf(0x10, 0xF0), Hex.doc("10 F0")!!.map { it.toInt() and 0xFF })
+    }
+
+    @Test fun khongChoDongChuKhiQuetCong() {
+        val bd = BoDocTuDo(choDongChu = false)
+        assertTrue(bd.nap("ON 120cm\r\n".toByteArray()).isEmpty())
+        assertEquals(null, bd.daChot)
+    }
+
+    @Test
+    fun `dòng chữ module màn hình 55 inch - R cm P và alarm`() {
+        val bo = BoDocDongChu()
+        val du = "2,R:228cm,P:35\r\nhave alarm\r\n0,R:0cm,P:0\r\nno alarm\r\n".toByteArray()
+        val kq = bo.nap(du)
+        assertEquals(listOf(KetQuaRadar(true, 2.28, 35), KetQuaRadar(true), KetQuaRadar(false), KetQuaRadar(false)), kq)
+    }
+
+    @Test
+    fun `tự dò cổng chưa chỉ định nhận dạng R cm nhưng bỏ dòng 0 1`() {
+        val tuDo = BoDocTuDo(choDongChu = false)
+        assertTrue(tuDo.nap("1\r\n0\r\nON\r\n".toByteArray()).isEmpty())
+        assertEquals(null, tuDo.daChot)
+        val kq = tuDo.nap("2,R:150cm,P:60\r\n".toByteArray())
+        assertEquals(listOf(KetQuaRadar(true, 1.5, 60)), kq)
+        assertEquals("dong_chu", tuDo.daChot)
+    }
 }

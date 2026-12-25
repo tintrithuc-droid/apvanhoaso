@@ -12,8 +12,10 @@ import {
 const THU_MUC_ANH_MAU = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../seed/anh');
 const KIEU_ANH: Record<string, string> = { svg: 'image/svg+xml', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
-const COT_ND = `n.id, n.loai, n.tieu_de, n.tom_tat, n.than_bai, a.ma AS ap_ma, n.ngay_duyet, n.ngon_ngu, n.ai_ho_tro, n.anh_bia,
+/** Danh sách không trả thân bài (nặng); trang chi tiết trả đủ. */
+const COT_ND_DS = `n.id, n.loai, n.tieu_de, n.tom_tat, a.ma AS ap_ma, n.ngay_duyet, n.ngon_ngu, n.ai_ho_tro, n.anh_bia,
   n.nguon, n.du_lieu_mau, (SELECT count(*)::int FROM sach_trang s WHERE s.noi_dung_id = n.id) AS so_trang`;
+const COT_ND = `${COT_ND_DS.replace('n.tom_tat,', 'n.tom_tat, n.than_bai,')}`;
 const DANG_HIEN = `n.trang_thai = 'da_duyet'
   AND (n.lich_dang IS NULL OR n.lich_dang <= now())
   AND (n.lich_go IS NULL OR n.lich_go > now())`;
@@ -22,7 +24,8 @@ const ma = { type: 'string', pattern: '^[a-z0-9-]{2,40}$' } as const;
 /** Liên hệ chỉ công khai khi chủ cơ sở đồng ý. */
 const LIEN_HE = `CASE WHEN x.cong_khai_lien_he THEN x.lien_he ELSE NULL END AS lien_he`;
 const COT_DIEM = `x.id, x.loai, x.ten, x.mo_ta, x.ap_id, a.ma AS ap_ma, a.ten AS ap_ten, x.dia_chi, x.vi_do::float8 AS vi_do,
-  x.kinh_do::float8 AS kinh_do, x.gio_mo_cua, x.anh_bia, x.nguon, x.du_lieu_mau, ${LIEN_HE}`;
+  x.kinh_do::float8 AS kinh_do, x.gio_mo_cua, x.anh_bia, x.nguon, x.du_lieu_mau, ${LIEN_HE},
+  x.ds_anh, x.noi_bat, x.phi_tham_quan, x.gui_xe, x.loi_xe_lan, x.gio_theo_ngay, x.duong_vao, x.ngay_duyet AS ngay_cap_nhat`;
 const COT_SP = `x.id, x.ten, x.chu_the, x.ap_id, a.ma AS ap_ma, a.ten AS ap_ten, d.id AS diem_id, d.ten AS diem_ten, x.hang_sao, x.nam_cong_nhan,
   x.mua_vu, x.mo_ta, x.gia_tham_khao, x.anh_bia, x.nguon, x.du_lieu_mau, ${LIEN_HE}`;
 
@@ -63,7 +66,7 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
     if (loai) { ts.push(loai); dk.push(`n.loai = $${ts.length}`); }
     ts.push(so_luong, (trang - 1) * so_luong);
     return (await req.db.query(
-      `SELECT ${COT_ND} FROM noi_dung n LEFT JOIN ap a ON a.id = n.ap_id
+      `SELECT ${COT_ND_DS} FROM noi_dung n LEFT JOIN ap a ON a.id = n.ap_id
        WHERE ${dk.join(' AND ')} ORDER BY n.ngay_duyet DESC, n.id DESC
        LIMIT $${ts.length - 1} OFFSET $${ts.length}`, ts)).rows;
   });
@@ -165,7 +168,7 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
 
   // ---- Lượt xem từ trang điện thoại (đếm theo ngày, không lưu địa chỉ IP hay định danh) ----
   app.post<{ Body: { loai: string; doi_tuong_id?: number; ap?: string } }>('/thong-ke/su-kien', {
-    config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
+    config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
     schema: {
       ...tag, summary: 'Ghi một lượt xem từ trang điện thoại',
       body: {
@@ -179,21 +182,46 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
     },
   }, async (req, reply) => {
     const apId = req.body.ap ? (await req.db.query<{ id: number }>('SELECT id FROM ap WHERE ma = $1', [req.body.ap])).rows[0]?.id ?? 0 : 0;
+    // Chỉ đếm lượt xem của dữ liệu đang công khai: số liệu không bị bơm bằng mã bất kỳ.
+    const loai = req.body.loai;
+    let doiTuong = loai === 'mo_trang' ? 0 : req.body.doi_tuong_id ?? 0;
+    if (doiTuong) {
+      const sql = loai === 'xem_diem' ? `SELECT 1 FROM diem WHERE id = $1 AND trang_thai = 'da_duyet'`
+        : loai === 'xem_san_pham' ? `SELECT 1 FROM san_pham WHERE id = $1 AND trang_thai = 'da_duyet'`
+          : loai === 'nghe_doc'
+            // Nút nghe đọc có ở trang bài viết, điểm và sản phẩm: nhận mã của bất kỳ mục công khai nào.
+            ? `SELECT 1 FROM noi_dung n WHERE n.id = $1 AND ${DANG_HIEN} UNION ALL SELECT 1 FROM diem WHERE id = $1 AND trang_thai = 'da_duyet'
+               UNION ALL SELECT 1 FROM san_pham WHERE id = $1 AND trang_thai = 'da_duyet'`
+            : `SELECT 1 FROM noi_dung n WHERE n.id = $1 AND ${DANG_HIEN}`;
+      if (!(await req.db.query(sql, [doiTuong])).rowCount) return reply.status(204).send();
+    } else if (loai !== 'mo_trang') {
+      doiTuong = 0;
+    }
     const ngay = (await req.db.query<{ d: string }>(`SELECT (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date::text AS d`)).rows[0]!.d;
-    await ghiThongKe(req.db, [{ ngay, ap_id: apId, nguon: 'dien_thoai', loai: req.body.loai, doi_tuong_id: req.body.doi_tuong_id ?? 0, so_luong: 1 }], 1);
+    await ghiThongKe(req.db, [{ ngay, ap_id: apId, nguon: 'dien_thoai', loai, doi_tuong_id: doiTuong, so_luong: 1 }], 1);
     return reply.status(204).send();
   });
 
   // ---- Mã QR dán tại điểm, sản phẩm, nhà văn hóa: /d/<mã> (Caddy chuyển về đây) ----
   app.get<{ Params: { ma: string } }>('/qr/:ma', {
-    schema: { ...tag, summary: 'Chuyển mã QR tới trang tương ứng và đếm lượt quét', params: { type: 'object', required: ['ma'], properties: { ma: { type: 'string', pattern: '^[dsna][a-z0-9-]{1,40}$' } } } },
+    schema: { ...tag, summary: 'Chuyển mã QR tới trang tương ứng và đếm lượt quét', params: { type: 'object', required: ['ma'], properties: { ma: { type: 'string', pattern: '^[dsnac][a-z0-9-]{1,60}$' } } } },
   }, async (req, reply) => {
     const loai = req.params.ma[0]!;
     const phan = req.params.ma.slice(1);
     let dich = '/';
     let doiTuong = 0;
     let apId = 0;
-    if (loai === 'a') {
+    // c<id điểm>-<mã ấp>: mã QR "mang đường đi theo" trên màn hình tại ấp, mở chỉ đường từ nhà văn hóa ấp đó.
+    const cd = loai === 'c' ? /^(\d{1,15})(?:-([a-z0-9-]{2,40}))?$/.exec(phan) : null;
+    if (cd) {
+      const r = (await req.db.query<{ ap_id: number | null }>(`SELECT ap_id FROM diem WHERE id = $1 AND trang_thai = 'da_duyet'`, [Number(cd[1])])).rows[0];
+      if (r) {
+        // Lượt quét tính cho ấp đặt màn hình (nơi người dân quét); mã ấp không có thì bỏ, mở chỉ đường từ vị trí người dùng.
+        const ap = cd[2] ? (await req.db.query<{ id: number }>('SELECT id FROM ap WHERE ma = $1', [cd[2]])).rows[0] : undefined;
+        dich = `/chi-duong/${cd[1]}${ap ? `?tu=${cd[2]}&` : '?'}`;
+        doiTuong = Number(cd[1]); apId = ap?.id ?? r.ap_id ?? 0;
+      }
+    } else if (loai === 'a') {
       const a = (await req.db.query<{ id: number }>('SELECT id FROM ap WHERE ma = $1', [phan])).rows[0];
       if (a) { dich = `/ap/${phan}`; apId = a.id; doiTuong = a.id; }
     } else if (/^\d{1,15}$/.test(phan)) {
@@ -206,7 +234,7 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
       const ngay = (await req.db.query<{ d: string }>(`SELECT (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date::text AS d`)).rows[0]!.d;
       await ghiThongKe(req.db, [{ ngay, ap_id: apId, nguon: 'dien_thoai', loai: 'quet_qr', doi_tuong_id: doiTuong, so_luong: 1 }], 1);
     }
-    return reply.header('Cache-Control', 'no-store').redirect(`${dich}?qr=1`, 302);
+    return reply.header('Cache-Control', 'no-store').redirect(`${dich}${dich.includes('?') ? '' : '?'}qr=1`, 302);
   });
 
   // Ảnh minh họa của bộ dữ liệu mẫu (tên tệp kiểm tra chặt, chỉ đọc trong thư mục ảnh mẫu).

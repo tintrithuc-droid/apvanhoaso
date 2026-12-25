@@ -30,8 +30,8 @@
    "ma": "nga-sau",
    "ten": "Ấp Ngã Sáu",
    "thu_tu": 1,
-   "vi_do": 9.931,
-   "kinh_do": 105.807,
+   "vi_do": 9.9322,
+   "kinh_do": 105.806,
    "anh_bia": "/api/v1/anh-mau/nga-sau-sau-dong-kenh.svg",
    "dia_chi_nvh": "Nhà văn hóa ấp Ngã Sáu, xã Châu Thành (địa chỉ cụ thể cập nhật sau khảo sát)",
    "gioi_thieu": "Ấp Ngã Sáu nằm ở khu vực trung tâm cũ của thị trấn Ngã Sáu, nơi sáu dòng kênh Cái Dầu, Xẻo Chồi, Cái Muồng Nhỏ, Cái Muồng Lớn, Kinh Xáng và Long Thạnh gặp nhau. Tên gọi Ngã Sáu gắn với nét đặc trưng sông nước ấy.\n\nThị trấn Ngã Sáu được thành lập ngày 10/7/2001 trên cơ sở một phần xã Đông Phước và từng là trung tâm hành chính của huyện Châu Thành. Từ ngày 01/7/2025, thị trấn Ngã Sáu, thị trấn Mái Dầm và xã Đông Phú hợp thành xã Châu Thành, thành phố Cần Thơ.\n\nẤp Ngã Sáu là một trong bốn ấp của xã không còn hộ nghèo (số liệu cuối năm 2026)."
@@ -325,6 +325,19 @@
    "anh_bia": "/api/v1/anh-mau/nha-van-hoa-ap.svg",
    "mo_ta": "Nơi họp ấp, sinh hoạt câu lạc bộ, đọc sách và tra cứu thông tin trên màn hình cảm ứng.",
    "gio_mo_cua": "Thứ Hai - thứ Bảy: 7:00 - 11:00, 13:30 - 17:00",
+   "gio_theo_ngay": {
+    "1": "07:00-11:00, 13:30-17:00",
+    "2": "07:00-11:00, 13:30-17:00",
+    "3": "07:00-11:00, 13:30-17:00",
+    "4": "07:00-11:00, 13:30-17:00",
+    "5": "07:00-11:00, 13:30-17:00",
+    "6": "07:00-11:00, 13:30-17:00",
+    "7": "Nghỉ"
+   },
+   "noi_bat": "Màn hình cảm ứng tra cứu tin tức, bản đồ, sản phẩm của ấp\nTủ sách và góc đọc cho thiếu nhi\nNơi họp ấp, sinh hoạt câu lạc bộ",
+   "gui_xe": "Sân trước nhà văn hóa",
+   "loi_xe_lan": "co",
+   "phi_tham_quan": "Miễn phí",
    "nguon": "Giả lập minh họa cho bản trình diễn, cần thay bằng dữ liệu khảo sát thực tế"
   },
   {
@@ -369,6 +382,27 @@
    "anh_bia": "/api/v1/anh-mau/vuon-trai-cay.svg",
    "mo_ta": "Vườn bưởi, chanh, mít canh tác theo hướng sinh học; nhận khách tham quan theo hẹn.",
    "gio_mo_cua": "Theo hẹn",
+   "ds_anh": [
+    {
+     "anh": "/api/v1/anh-mau/buoi-nam-roi.svg",
+     "chu_thich": "Bưởi Năm Roi",
+     "tac_gia": "Ảnh minh họa"
+    },
+    {
+     "anh": "/api/v1/anh-mau/chanh-khong-hat.svg",
+     "chu_thich": "Chanh không hạt",
+     "tac_gia": "Ảnh minh họa"
+    },
+    {
+     "anh": "/api/v1/anh-mau/mit-thai.svg",
+     "chu_thich": "Mít Thái",
+     "tac_gia": "Ảnh minh họa"
+    }
+   ],
+   "noi_bat": "Bưởi Năm Roi, chanh không hạt, mít Thái trồng theo hướng sinh học\nĂn trái cây tại vườn, mua mang về làm quà\nGần điểm dừng chân miệt vườn, có thể đi xuồng ngắm kênh",
+   "duong_vao": "[Mô tả đoạn đường cuối do ấp ghi, ví dụ: qua cầu, rẽ trái đi thêm 100 m theo đường đất, cổng vườn có bảng xanh]",
+   "gui_xe": "Có chỗ gửi xe máy trong vườn",
+   "loi_xe_lan": "mot_phan",
    "lien_he": "[Số điện thoại chủ vườn]",
    "cong_khai_lien_he": false,
    "nguon": "Giả lập minh họa cho bản trình diễn, cần thay bằng dữ liệu khảo sát thực tế"

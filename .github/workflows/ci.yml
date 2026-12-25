@@ -78,12 +78,13 @@ jobs:
           path: apps/kiosk-android/app/build/outputs/apk/debug/*.apk
           retention-days: 30
       - name: Phát hành bản cài thử nghiệm (tải công khai, chỉ khi đẩy lên nhánh)
-        if: github.event_name == 'push' && env.APVHS_KHOA_THU_NGHIEM_TEP != ''
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk ap-van-hoa-so-thu-nghiem.apk
-          ghi="Bản gỡ lỗi để thử trên màn hình thật, dựng từ ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. Ký bằng khóa thử nghiệm cố định; chạy chính thức dùng bản ký khóa phát hành."
+          if [ -n "${APVHS_KHOA_THU_NGHIEM_TEP:-}" ]; then khoa="Ký bằng khóa thử nghiệm cố định"; else khoa="CHƯA có khóa thử nghiệm: ký bằng khóa tạm, bản sau khác chữ ký phải gỡ ra cài lại"; fi
+          ghi="Bản gỡ lỗi để thử trên màn hình thật, dựng từ ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. ${khoa}; chạy chính thức dùng bản ký khóa phát hành."
           gh release view man-hinh-thu-nghiem >/dev/null 2>&1 || gh release create man-hinh-thu-nghiem --prerelease --title "Màn hình tại ấp – bản thử nghiệm" --notes "$ghi" --target "$GITHUB_SHA"
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/man-hinh-thu-nghiem" -f sha="$GITHUB_SHA" -F force=true >/dev/null
           gh release edit man-hinh-thu-nghiem --notes "$ghi"

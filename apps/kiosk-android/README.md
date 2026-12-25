@@ -57,7 +57,10 @@ Module `app` chỉ được thêm vào bản dựng khi máy có Android SDK (`A
   **Settings › Secrets and variables › Actions**:
   - `APVHS_KHOA_THU_NGHIEM`: nội dung tệp khóa `.jks` (PKCS12) mã hóa base64 một dòng (`base64 -w0 thu-nghiem.jks`).
   - `APVHS_MAT_KHAU_THU_NGHIEM`: mật khẩu, dùng chung cho kho khóa và khóa; bí danh khóa phải là `thu-nghiem`.
-- Chưa có hai bí mật này thì CI vẫn dựng và lưu artifact (khóa gỡ lỗi ngẫu nhiên) nhưng KHÔNG đăng Release.
+- Ngày 23/12/2026 khóa này được chốt là khóa chính thức của ứng dụng. Dấu SHA-256 chứng chỉ:
+  `8F:B1:14:34:96:57:F3:0E:A8:0C:B1:90:76:FA:7F:4E:59:1A:A3:7B:28:53:18:7A:09:AE:89:BF:90:56:B2:6F`.
+  Trước khi đăng bản lên máy chủ, chạy `tao-phien-ban.sh` với `VAN_TAY_KHOA_SHA256` bằng dấu này. Khi cần đổi khóa, dùng xoay khóa APK Signature Scheme v3 (Android 9+), không phải gỡ cài.
+- Chưa có hai bí mật này thì CI vẫn dựng và đăng Release nhưng ký bằng khóa tạm (mỗi lần dựng một khóa khác; ghi rõ trong ghi chú Release).
 - Màn hình đã cài bản ký khóa khác (ví dụ bản đầu tiên ngày 21/12/2026) phải gỡ ứng dụng, cài bản mới một lần,
   rồi kích hoạt lại bằng mã mới (cổng nhà sản xuất › Màn hình các xã › Cấp lại mã).
 
@@ -77,7 +80,7 @@ Chế độ Device Owner chỉ đặt được trên máy **vừa khôi phục c
    - đặt mã PIN kỹ thuật viên (4–8 chữ số);
    - bấm *Lưu và mở màn hình*.
 5. Màn hình hiện ô *Mã kích hoạt*. Nhập mã do cán bộ xã tạo trong trang quản trị (mục Màn hình tại ấp).
-6. Cắm radar: lần đầu Android hỏi quyền USB. Tích *Luôn dùng cho thiết bị này* rồi bấm *OK*.
+6. Radar: cắm vào cổng serial trên bo mạch (không cần cấp quyền) hoặc qua bộ chuyển USB–UART (lần đầu Android hỏi quyền USB, tích *Luôn dùng cho thiết bị này*). Chưa nhận thì dùng *Thử cổng radar* trong Cài đặt.
 7. Tắt *Gỡ lỗi USB*.
 
 Từ đây ứng dụng tự mở khi bật máy. Thanh hệ thống và màn hình khóa bị ẩn. Android chỉ tự cập nhật hệ điều hành trong khung 02:00–04:00.
@@ -95,6 +98,14 @@ Từ đây ứng dụng tự mở khi bật máy. Thanh hệ thống và màn h�
 
 ## Cảm biến người đến
 
+**Kết nối radar** (`CongNoiTiep.kt`, `RadarNoiTiep.kt`): cổng serial gắn trên bo mạch (`/dev/ttyS*`… qua thư viện JNI
+`com.licheedev:android-serialport`, cần quyền đọc ghi cổng, thường 0666 trên bo công nghiệp) hoặc bộ chuyển USB–UART
+(`usb-serial-for-android`). Mặc định tự dò: các cổng trên bo đọc ghi được (bỏ ttyFIQ), rồi USB; tốc độ 9600, 115200, 256000;
+giao thức LD2410, dòng chữ, hoặc mẫu hex khai báo (`BoDocTuDo` trong `radar/`). Module chỉ trả lời khi được hỏi thì đặt
+`lenh_hoi_hex` (ví dụ `F0`) và `chu_ky_hoi_ms`. Các khóa `cong`, `baud`, `giao_thuc`, `lenh_hoi_hex`, `chu_ky_hoi_ms`,
+`mau_co_hex`, `mau_khong_hex` nằm trong `nhan_biet` của cấu hình màn hình (trang quản trị) hoặc lưu tại máy từ màn hình
+*Thử cổng radar* (chọn cổng, baud, gửi hex, xem byte nhận về; ô *Khi chạy, hỏi module định kỳ bằng lệnh này* quyết định có lưu lệnh hỏi hay không). Ô nào đã điền trên trang quản trị thì ô đó được ưu tiên; ô để trống (hoặc "Tự dò") dùng giá trị lưu tại máy. Khi tự dò, trên mỗi cổng bo mạch ứng dụng gửi lệnh hỏi đã khai báo (để trống thì gửi `F0`); trên USB chỉ gửi khi có khai báo `lenh_hoi_hex`. Cổng có trả lời mà không nhận dạng được thì báo `co_tra_loi_chua_nhan_dang: <cổng>`. Ứng dụng không bao giờ tự đổi quyền cổng (không gọi su): cổng thiếu quyền đọc ghi thì báo `khong_co_quyen_doc_ghi`. Khi module được hỏi định kỳ hoặc là LD2410 mà im quá 30 giây, tình trạng cảm biến báo `mat_du_lieu_30_giay`.
+
 Cảm biến được cấu hình trong trang quản trị, mục Màn hình → Cấu hình, gồm:
 - nguồn: radar, camera hoặc tắt;
 - khoảng cách;
@@ -106,6 +117,7 @@ Cảm biến được cấu hình trong trang quản trị, mục Màn hình →
 - **Radar (mặc định):**
   - Nối module qua bộ chuyển USB–UART (TX module → RX bộ chuyển, RX → TX, GND chung, nguồn 5 V).
   - Ứng dụng tự dò: khung LD2410 ở 256000 baud, rồi dòng chữ ở 115200 và 9600 baud.
+  - Module gắn bo màn hình 55" (đo ngày 23/12/2026): cổng `/dev/ttyS1`, 115200 baud, gửi dòng `2,R:228cm,P:35` (trạng thái, khoảng cách, mức tín hiệu) và `have alarm` khoảng 0,1 giây một lần khi có người. Ứng dụng nhận dạng được dạng này cả khi tự dò; hết dòng báo có người quá thời gian giữ thì coi là không còn người.
   - Chỉ tính người trong phạm vi khoảng cách đã đặt.
 - **Camera (tùy chọn):**
   - Mỗi khung hình chỉ lấy độ sáng trung bình của lưới 32×24 ô để so với khung trước.

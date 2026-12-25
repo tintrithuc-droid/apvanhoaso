@@ -1,6 +1,6 @@
 import pg from 'pg';
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose';
-import { taoUngDung } from '../src/app.js';
+import { taoUngDung, type TuyChonUngDung } from '../src/app.js';
 import { csdlDonVi, kiemTaiKhoanCsdl } from '../src/csdl.js';
 import { LoiKhongCoTaiKhoan, LoiTrungTaiKhoan, type CapPhatRealm, type TaiKhoanDonVi, type YeuCauTaiKhoan, type YeuCauTaoRealm } from '../src/keycloak-cap-phat.js';
 import { chayMigration } from '../src/migrate.js';
@@ -12,7 +12,7 @@ export const TEN_MIEN_GOC = 'apvanhoaso.test';
 /** Tài khoản CSDL thường của API trong kiểm thử: không superuser, không BYPASSRLS, nên RLS có hiệu lực. */
 const VAI_UNG_DUNG = 'apvhs_ung_dung_kt';
 
-export async function dungMoiTruong() {
+export async function dungMoiTruong(them: Pick<TuyChonUngDung, 'chiDuong'> = {}) {
   const url = process.env.TEST_DATABASE_URL ?? 'postgres://apvhs@localhost:5432/apvhs_test';
   const pool = new pg.Pool({ connectionString: url });
   await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
@@ -76,6 +76,7 @@ export async function dungMoiTruong() {
     xacThuc: { oidcGoc: OIDC_GOC, audience: AUD, khoa: createLocalJWKSet({ keys: [jwk] }) },
     donVi: { tenMienGoc: TEN_MIEN_GOC, donViMacDinh: 'chau-thanh' },
     capPhat,
+    ...them,
   });
   app.addHook('onClose', async () => { await poolUngDung.end(); });
   const khac = await generateKeyPair('RS256');
@@ -87,7 +88,14 @@ export async function dungMoiTruong() {
       .setIssuedAt().setExpirationTime(tc.het ?? '5m')
       .sign(tc.khoaLa ? khac.privateKey : privateKey);
   }
+  /** Token tùy biến trường (azp…) hoặc không có hạn, để thử các ca xác thực đặc biệt. */
+  async function tokenTuy(them: Record<string, unknown>, tc: { khongHan?: boolean } = {}) {
+    let j = new SignJWT({ realm_access: { roles: ['quan_tri_xa'] }, name: 'Người tùy biến', ...them })
+      .setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setSubject('tuy-bien').setIssuer(ISSUER).setAudience(AUD).setIssuedAt();
+    if (!tc.khongHan) j = j.setExpirationTime('5m');
+    return j.sign(privateKey);
+  }
   /** Kết nối trong phạm vi Châu Thành (dùng để nạp dữ liệu mẫu qua RLS). */
   const db = csdlDonVi(poolUngDung, idDonVi['chau-thanh']);
-  return { app, pool, poolUngDung, db, idDonVi, capPhat, token };
+  return { app, pool, poolUngDung, db, idDonVi, capPhat, token, tokenTuy };
 }

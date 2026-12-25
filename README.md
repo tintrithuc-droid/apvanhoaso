@@ -13,6 +13,7 @@ Toàn bộ thành phần là mã nguồn mở. Mã nguồn thuộc phạm vi bà
 | Thư mục | Nội dung |
 |---|---|
 | `packages/ui-tokens` | Bộ màu 4 giao diện (A Sông nước mặc định), kiểm thử tương phản WCAG 2.2 AA |
+| `packages/huong-dan` | Nội dung hướng dẫn sử dụng theo vai trò gắn trong phần mềm (trang quản trị `#/huong-dan`, trang công khai `/huong-dan`), theo tên gọi từng xã phường |
 | `apps/api` | API Fastify + TypeScript, PostgreSQL, xác thực token Keycloak; OpenAPI 3.1 tại `/api/v1/openapi.json` |
 | `apps/admin` | Trang quản trị React (đăng nhập OIDC + PKCE): danh sách nội dung, hàng chờ duyệt |
 | `infra/` | Realm Keycloak `apvhs`, compose dịch vụ ứng dụng, mẫu Caddy |
@@ -34,7 +35,7 @@ Chạy trang quản trị: `pnpm --filter @apvhs/admin dev` (chuyển tiếp `/a
 
 `nhap` → gửi duyệt → `cho_duyet` → duyệt → `da_duyet` (hiện công khai trong khung lịch đăng/gỡ)
 `cho_duyet` → trả lại kèm lý do → `tra_lai` → sửa, gửi lại.
-`da_duyet` → gỡ kèm lý do → `go` → sửa, gửi lại.
+`da_duyet` → gỡ kèm lý do → `go` → người duyệt hoặc quản trị xã sửa (cán bộ ấp không sửa được bài đã gỡ, chỉ gửi duyệt lại nguyên bài) → gửi lại.
 
 Cán bộ ấp chỉ thao tác trong ấp được phân công (thuộc tính `ap_ma` trên Keycloak). Người tạo hoặc người sửa sau cùng
-không tự duyệt nội dung đó; đang chờ duyệt thì không sửa, người duyệt trả lại kèm lý do. Mọi thao tác ghi vào `nhat_ky`, bảng này chỉ được thêm.
+không tự duyệt nội dung đó; người duyệt đã từng tạo hoặc sửa nội dung kể từ lần duyệt trước cũng không tự duyệt (tra `nhat_ky`); đang chờ duyệt thì không sửa, người duyệt trả lại kèm lý do. Mọi thao tác ghi vào `nhat_ky`, bảng này chỉ được thêm.

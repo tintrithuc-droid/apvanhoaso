@@ -49,6 +49,10 @@ interface KcNguoiDung {
   attributes?: Record<string, string[]>; requiredActions?: string[]; createdTimestamp?: number;
 }
 
+/** Tên luồng đăng nhập luôn hỏi mã xác thực hai lớp (cùng tên với luồng đã cấu hình tay trên realm apvhs, nha-san-xuat). */
+export const LUONG_OTP = 'browser-otp-bat-buoc';
+interface KcBuoc { id: string; requirement: string; level: number; index: number; providerId?: string; authenticationFlow?: boolean; displayName?: string }
+
 const CHU_MAT_KHAU = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
 /** Mật khẩu tạm 14 ký tự (đủ chính sách độ dài 12 của realm), luôn có chữ hoa, chữ thường, chữ số. */
 export function taoMatKhauTam(): string {
@@ -221,11 +225,45 @@ export function taoCapPhatKeycloak(ch: CauHinhCapPhat): CapPhatRealm {
     },
   };
 
+  /**
+   * Luôn hỏi mã xác thực hai lớp khi đăng nhập: chép luồng "browser" mặc định (chỉ hỏi OTP khi người dùng đã cài),
+   * đặt bước OTP Form là bắt buộc, tắt điều kiện "đã cài", rồi dùng luồng mới. Người dùng tự xóa OTP ở trang tài khoản
+   * thì lần đăng nhập sau buộc cài lại, không đăng nhập chỉ bằng mật khẩu được.
+   */
+  async function batBuocOtp(r: string) {
+    await goi('POST', `/${r}/authentication/flows/browser/copy`, { newName: LUONG_OTP });
+    const luong = encodeURIComponent(LUONG_OTP);
+    const ds = (await (await goi('GET', `/${r}/authentication/flows/${luong}/executions`)).json()) as KcBuoc[];
+    const i = ds.findIndex((e) => e.providerId === 'auth-otp-form');
+    if (i < 0) throw new LoiCapPhat('Luồng đăng nhập của Keycloak không có bước OTP Form');
+    const otp = ds[i]!;
+    const doiMuc = (e: KcBuoc, requirement: string) => goi('PUT', `/${r}/authentication/flows/${luong}/executions`, { ...e, requirement });
+    // Nhánh con chứa OTP (mặc định CONDITIONAL) và mọi nhánh cha của nó thành REQUIRED; điều kiện "đã cài" bị tắt.
+    let muc = otp.level;
+    for (let j = i - 1; j >= 0 && muc > 0; j--) {
+      const e = ds[j]!;
+      if (e.level === muc - 1 && e.authenticationFlow) {
+        if (e.requirement === 'CONDITIONAL') await doiMuc(e, 'REQUIRED');
+        muc = e.level;
+        if (e.level <= 1) break;
+      }
+    }
+    for (let j = i - 1; j >= 0 && ds[j]!.level >= otp.level; j--) {
+      if (ds[j]!.level === otp.level && ds[j]!.providerId === 'conditional-user-configured') await doiMuc(ds[j]!, 'DISABLED');
+    }
+    await doiMuc(otp, 'REQUIRED');
+    await goi('PUT', `/${r}`, { browserFlow: LUONG_OTP });
+    // Tắt việc người dùng tự xóa thông tin đăng nhập (gồm thiết bị OTP) ở trang tài khoản; realm cũ không có mục này thì Keycloak trả 404, bỏ qua.
+    await goi('PUT', `/${r}/authentication/required-actions/delete_credential`,
+      { alias: 'delete_credential', name: 'Delete Credential', providerId: 'delete_credential', enabled: false, defaultAction: false, priority: 100, config: {} });
+  }
+
   async function hoanTatRealm(yc: YeuCauTaoRealm): Promise<KetQuaTaoRealm> {
       const r = encodeURIComponent(yc.realm);
       // Bắt buộc xác thực hai lớp với mọi tài khoản mới của đơn vị.
       await goi('PUT', `/${r}/authentication/required-actions/CONFIGURE_TOTP`,
         { alias: 'CONFIGURE_TOTP', name: 'Configure OTP', providerId: 'CONFIGURE_TOTP', enabled: true, defaultAction: true, priority: 10, config: {} });
+      await batBuocOtp(r);
       const tao = await goi('POST', `/${r}/users`, {
         username: yc.quanTri.email, email: yc.quanTri.email, enabled: true, emailVerified: false,
         ...tachHoTen(yc.quanTri.hoTen),

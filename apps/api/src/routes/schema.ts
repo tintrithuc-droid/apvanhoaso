@@ -75,7 +75,7 @@ export const noiDungDauVao = {
 export const idParams = {
   type: 'object',
   required: ['id'],
-  properties: { id: { type: 'integer', minimum: 1 } },
+  properties: { id: { type: 'integer', minimum: 1, maximum: 9007199254740991 } },
 } as const;
 
 export const lyDoDauVao = {
@@ -110,14 +110,27 @@ const quyTrinh = {
 } as const;
 
 export const LOAI_DIEM = ['di_tich', 'diem_van_hoa', 'nha_van_hoa', 'du_lich', 'co_so_ocop', 'cho_dich_vu', 'co_quan'] as const;
+export const LOI_XE_LAN = ['co', 'mot_phan', 'khong', 'chua_ro'] as const;
+/** Giờ mở cửa từng ngày: khóa "1" (Thứ Hai) … "7" (Chủ nhật), giá trị chữ ngắn ("07:00-11:00, 13:30-17:00", "Nghỉ", "Theo hẹn"). */
+const gioTheoNgayDauVao = {
+  type: ['object', 'null'], additionalProperties: false, default: null,
+  patternProperties: { '^[1-7]$': { type: 'string', maxLength: 100 } },
+} as const;
 
 const diemChung = {
   id: { type: 'integer' }, loai: { type: 'string', enum: LOAI_DIEM }, ten: { type: 'string' }, mo_ta: { type: 'string' },
   ap_id: { type: ['integer', 'null'] }, ap_ma: { type: ['string', 'null'] }, ap_ten: { type: ['string', 'null'] },
   dia_chi: { type: 'string' }, vi_do: { type: 'number' }, kinh_do: { type: 'number' },
   gio_mo_cua: { type: 'string' }, anh_bia: { type: ['string', 'null'] }, nguon: { type: 'string' }, du_lieu_mau: { type: 'boolean' },
+  ds_anh: { type: 'array', items: { type: 'object', properties: { anh: { type: 'string' }, chu_thich: { type: 'string' }, tac_gia: { type: 'string' } } } },
+  noi_bat: { type: 'string' }, phi_tham_quan: { type: 'string' }, gui_xe: { type: 'string' },
+  loi_xe_lan: { type: 'string', enum: LOI_XE_LAN },
+  gio_theo_ngay: { type: ['object', 'null'], additionalProperties: { type: 'string' } },
+  duong_vao: { type: 'string' },
 } as const;
-export const diemCongKhaiSchema = { type: 'object', properties: { ...diemChung, lien_he: { type: ['string', 'null'] } } } as const;
+export const diemCongKhaiSchema = {
+  type: 'object', properties: { ...diemChung, lien_he: { type: ['string', 'null'] }, ngay_cap_nhat: ngay },
+} as const;
 /** Tài khoản chủ thể OCOP được giao tự đề nghị cập nhật thông tin. */
 const chuSoHuu = { chu_so_huu: { type: ['string', 'null'] }, chu_so_huu_ten: { type: ['string', 'null'] } } as const;
 export const diemQuanTriSchema = {
@@ -139,6 +152,23 @@ export const diemDauVao = {
     cong_khai_lien_he: { type: 'boolean', default: false },
     anh_bia: { type: ['string', 'null'], maxLength: 300, pattern: ANH, default: null },
     nguon: { type: 'string', maxLength: 2000, default: '' },
+    ds_anh: {
+      type: 'array', maxItems: 9, default: [],
+      items: {
+        type: 'object', additionalProperties: false, required: ['anh'],
+        properties: {
+          anh: { type: 'string', maxLength: 300, pattern: ANH },
+          chu_thich: { type: 'string', maxLength: 300, default: '' },
+          tac_gia: { type: 'string', maxLength: 200, default: '' },
+        },
+      },
+    },
+    noi_bat: { type: 'string', maxLength: 1500, default: '' },
+    phi_tham_quan: { type: 'string', maxLength: 200, default: '' },
+    gui_xe: { type: 'string', maxLength: 200, default: '' },
+    loi_xe_lan: { type: 'string', enum: LOI_XE_LAN, default: 'chua_ro' },
+    gio_theo_ngay: gioTheoNgayDauVao,
+    duong_vao: { type: 'string', maxLength: 1000, default: '' },
   },
 } as const;
 

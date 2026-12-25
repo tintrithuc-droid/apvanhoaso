@@ -6,7 +6,11 @@ import { LatSach } from '../LatSach';
 import { useNgonNgu } from '../ngon-ngu';
 import { TG } from '../ten-goi';
 import { Anh, BieuTuong, KhungTai, NhanSao, useTai, type TenBieuTuong } from '../thanh-phan';
-import { coTheDoc, docTo, doanVan, dungDoc, duongChiDuong, ngayVN, timVideo } from '../tien-ich';
+import {
+  bangGio, chuChimBay, chuMoCua, coTheDoc, docTo, doanVan, dongNoiBat, dsAnhDiem, dungDoc, khoangCachM, ngayVN, thuVN, timVideo, trangThaiMoCua,
+} from '../tien-ich';
+import { useViTri } from '../vi-tri';
+import { BaoViTri, ChuCach, khoangCachToi, NutViTri } from './ChiDuong';
 
 const BanDo = lazy(() => import('../BanDo').then((m) => ({ default: m.BanDo })));
 
@@ -17,7 +21,7 @@ const TEN_LOAI_ND: Record<LoaiNoiDung, [string, string]> = {
 const KHOA_AP = 'apvhs.ap';
 const apDaChon = () => { try { return localStorage.getItem(KHOA_AP); } catch { return null; } };
 
-function DauTrang({ tieuDe, phu, quayLai = true, them }: { tieuDe: string; phu?: string; quayLai?: boolean; them?: ReactNode }) {
+export function DauTrang({ tieuDe, phu, quayLai = true, them }: { tieuDe: string; phu?: string; quayLai?: boolean; them?: ReactNode }) {
   const { t } = useNgonNgu();
   useEffect(() => { document.title = `${tieuDe} – ${TG.donVi || 'Ấp văn hóa số'}`; }, [tieuDe]);
   return (
@@ -32,12 +36,12 @@ function DauTrang({ tieuDe, phu, quayLai = true, them }: { tieuDe: string; phu?:
   );
 }
 
-function NutNgonNgu() {
+export function NutNgonNgu() {
   const { n, t, doi } = useNgonNgu();
   return <button type="button" className="nut-tron nut-chu" onClick={doi} aria-label={t('doiNgonNgu')} lang={n === 'vi' ? 'en' : 'vi'}>{n === 'vi' ? 'EN' : 'VI'}</button>;
 }
 
-function NutChiaSe({ tieuDe }: { tieuDe: string }) {
+export function NutChiaSe({ tieuDe }: { tieuDe: string }) {
   const { t } = useNgonNgu();
   const [daChep, setDaChep] = useState(false);
   async function chia() {
@@ -55,7 +59,7 @@ function NutChiaSe({ tieuDe }: { tieuDe: string }) {
   );
 }
 
-function NutNghe({ vanBan, id }: { vanBan: string; id: number }) {
+export function NutNghe({ vanBan, id }: { vanBan: string; id: number }) {
   const { t } = useNgonNgu();
   const [dang, setDang] = useState(false);
   useEffect(() => () => dungDoc(), []);
@@ -103,6 +107,8 @@ export function TrangChu({ dv }: { dv: DonVi }) {
         <BieuTuong ten="tim" co={20} />
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('goiYTim')} aria-label={t('timKiem')} enterKeyHint="search" />
       </form>
+      {/* Giữ chỗ cho thẻ tin nổi bật khi đang tải: các khối bên dưới không bị đẩy xuống khi người dân đang đọc/chạm. */}
+      {tin.du === undefined && !tin.loi && <div className="the-noi-bat the-giu-cho" aria-hidden="true" />}
       {noiBat && (
         <Lien href={`/noi-dung/${noiBat.id}`} className="the-noi-bat">
           <Anh src={noiBat.anh_bia} alt="" className="anh-phu-kin" />
@@ -122,7 +128,7 @@ export function TrangChu({ dv }: { dv: DonVi }) {
       </div>
       <section aria-labelledby="h-dac-san">
         <div className="hang-tieu-de"><h2 id="h-dac-san">{t('dacSan')}</h2><Lien href="/san-pham">{t('xemTatCa')}</Lien></div>
-        <KhungTai tai={sp}>{(ds) => ds.length === 0 ? <p className="phu">{t('khongCo')}</p> : (
+        <KhungTai tai={sp} giuCho={196}>{(ds) => ds.length === 0 ? <p className="phu">{t('khongCo')}</p> : (
           <ul className="cuon-ngang">
             {ds.slice(0, 10).map((s) => (
               <li key={s.id}><Lien href={`/san-pham/${s.id}`} className="the-sp-nho">
@@ -141,7 +147,7 @@ export function TrangChu({ dv }: { dv: DonVi }) {
       </Lien>
       <section aria-labelledby="h-tin">
         <div className="hang-tieu-de"><h2 id="h-tin">{t('tinTuc')}</h2><Lien href="/tin">{t('xemTatCa')}</Lien></div>
-        <KhungTai tai={tin}>{(ds) => <DsNoiDung ds={ds.filter((n) => n.id !== noiBat?.id).slice(0, 4)} />}</KhungTai>
+        <KhungTai tai={tin} giuCho={330}>{(ds) => <DsNoiDung ds={ds.filter((n) => n.id !== noiBat?.id).slice(0, 4)} />}</KhungTai>
       </section>
       <section aria-labelledby="h-ap">
         <h2 id="h-ap">{`${TG.CoSo === 'Ấp' ? t('cacAp') : `Các ${TG.coSo}`}`}</h2>
@@ -151,7 +157,10 @@ export function TrangChu({ dv }: { dv: DonVi }) {
           </ul>
         )}</KhungTai>
       </section>
-      <footer className="dt-chan"><p>{dv.ten}{dv.tinh ? `, ${dv.tinh}` : ''}</p></footer>
+      <footer className="dt-chan">
+        <p><Lien href="/huong-dan" className="lien-hd"><BieuTuong ten="hoiDap" co={18} /> {t('huongDan')}</Lien></p>
+        <p>{dv.ten}{dv.tinh ? `, ${dv.tinh}` : ''}</p>
+      </footer>
     </div>
   );
 }
@@ -265,7 +274,7 @@ export function ChiTietNoiDung({ id }: { id: number }) {
 }
 
 // ======================= Sản phẩm =======================
-function DsSanPham({ ds }: { ds: SanPham[] }) {
+export function DsSanPham({ ds }: { ds: SanPham[] }) {
   const { t } = useNgonNgu();
   if (ds.length === 0) return <p className="phu">{t('khongCo')}</p>;
   return (
@@ -336,7 +345,7 @@ export function ChiTietSanPham({ id }: { id: number }) {
           </div>
           <div className="thanh-hanh-dong">
             {s.lien_he && <a className="nut nut-phu" href={`tel:${s.lien_he.replace(/[^\d+]/g, '')}`}><BieuTuong ten="dienThoai" co={20} /> {t('goiDien')}</a>}
-            {noiSx.du && <a className="nut nut-chinh" href={duongChiDuong(noiSx.du.vi_do, noiSx.du.kinh_do)} target="_blank" rel="noopener noreferrer"><BieuTuong ten="dinhVi" co={20} /> {t('chiDuong')}</a>}
+            {noiSx.du && <Lien className="nut nut-chinh" href={`/chi-duong/${noiSx.du.id}`}><BieuTuong ten="dieuHuong" co={20} /> {t('chiDuong')}</Lien>}
           </div>
         </article>
       )}</KhungTai>
@@ -345,9 +354,13 @@ export function ChiTietSanPham({ id }: { id: number }) {
 }
 
 // ======================= Điểm, bản đồ, tuyến =======================
-function DsDiem({ ds, onChon, chon }: { ds: Diem[]; onChon?: (id: number) => void; chon?: number | null }) {
+function DsDiem({ ds, onChon, chon, cach }: { ds: Diem[]; onChon?: (id: number) => void; chon?: number | null; cach?: Map<number, number> }) {
   const { t, n } = useNgonNgu();
   if (ds.length === 0) return <p className="phu">{t('khongCo')}</p>;
+  const phu = (d: Diem) => {
+    const m = cach?.get(d.id);
+    return <span className="phu">{m != null ? <><b className="cach"><ChuCach m={m} n={n} /></b> · </> : null}{TEN_LOAI_DIEM[d.loai][n]}{d.ap_ten ? ` · ${d.ap_ten}` : ''}</span>;
+  };
   return (
     <ul className="ds-the">
       {ds.map((d) => (
@@ -355,12 +368,12 @@ function DsDiem({ ds, onChon, chon }: { ds: Diem[]; onChon?: (id: number) => voi
           {onChon ? (
             <button type="button" className={`the-dong${chon === d.id ? ' the-chon' : ''}`} aria-pressed={chon === d.id} onClick={() => onChon(d.id)}>
               <span className="cham" style={{ background: TEN_LOAI_DIEM[d.loai].mau }} aria-hidden="true" />
-              <span className="the-dong-chu"><strong>{d.ten}</strong><span className="phu">{TEN_LOAI_DIEM[d.loai][n]}{d.ap_ten ? ` · ${d.ap_ten}` : ''}</span></span>
+              <span className="the-dong-chu"><strong>{d.ten}</strong>{phu(d)}</span>
             </button>
           ) : (
             <Lien href={`/diem/${d.id}`} className="the-dong">
               <span className="cham" style={{ background: TEN_LOAI_DIEM[d.loai].mau }} aria-hidden="true" />
-              <span className="the-dong-chu"><strong>{d.ten}</strong><span className="phu">{TEN_LOAI_DIEM[d.loai][n]}{d.ap_ten ? ` · ${d.ap_ten}` : ''}</span></span>
+              <span className="the-dong-chu"><strong>{d.ten}</strong>{phu(d)}</span>
             </Lien>
           )}
         </li>
@@ -373,11 +386,24 @@ export function TrangBanDo({ ap, diemChon }: { ap: string | null; diemChon: numb
   const { t, n } = useNgonNgu();
   const tai = useTai(() => api.diem({ ap: ap ?? undefined }), [ap]);
   const tuyen = useTai(() => api.tuyen(), []);
+  const v = useViTri();
   const [lop, setLop] = useState<LoaiDiem | null>(null);
   const [chon, setChon] = useState<number | null>(diemChon);
-  const ds = useMemo(() => (tai.du ?? []).filter((d) => !lop || d.loai === lop), [tai.du, lop]);
+  const [dem, setDem] = useState(0);
+  // Có vị trí thì tính khoảng cách và xếp điểm gần nhất lên đầu.
+  const cach = useMemo(() => {
+    const m = new Map<number, number>();
+    for (const d of tai.du ?? []) { const c = khoangCachToi(v, d); if (c != null) m.set(d.id, c); }
+    return m;
+  }, [tai.du, v]);
+  const ds = useMemo(() => {
+    const loc = (tai.du ?? []).filter((d) => !lop || d.loai === lop);
+    return cach.size ? [...loc].sort((a, b) => cach.get(a.id)! - cach.get(b.id)!) : loc;
+  }, [tai.du, lop, cach]);
   const coLop = useMemo(() => [...new Set((tai.du ?? []).map((d) => d.loai))], [tai.du]);
   const dangChon = ds.find((d) => d.id === chon);
+  const cachChon = dangChon ? cach.get(dangChon.id) : undefined;
+  const tt = dangChon ? trangThaiMoCua(dangChon.gio_theo_ngay) : null;
   return (
     <div className="dt-trang dt-ban-do">
       <DauTrang tieuDe={t('banDo')} phu={TG.donVi} quayLai={false} them={<NutNgonNgu />} />
@@ -389,14 +415,25 @@ export function TrangBanDo({ ap, diemChon }: { ap: string | null; diemChon: numb
           </button>
         ))}
       </div>
-      <Suspense fallback={<div className="ban-do-khung"><div className="ban-do dang-tai">{t('dangTai')}</div></div>}>
-        <BanDo diem={ds} chon={chon} onChon={setChon} nhan={`${t('banDo')} ${TG.donVi}`} />
-      </Suspense>
+      <div className="ban-do-boc">
+        <Suspense fallback={<div className="ban-do-khung"><div className="ban-do dang-tai">{t('dangTai')}</div></div>}>
+          <BanDo diem={ds} chon={chon} onChon={setChon} nhan={`${t('banDo')} ${TG.donVi}`} viTri={v.loai === 'co' ? v.toa_do : null} dem={dem} />
+        </Suspense>
+        <div className="ban-do-nut-vi-tri"><NutViTri onCo={() => setDem((x) => x + 1)} /></div>
+      </div>
+      <BaoViTri />
       {dangChon && (
         <div className="the-noi" role="region" aria-label={dangChon.ten}>
           <Anh src={dangChon.anh_bia} alt="" className="anh-dong" />
-          <div className="the-dong-chu"><strong>{dangChon.ten}</strong><span className="phu">{TEN_LOAI_DIEM[dangChon.loai][n]}</span></div>
-          <Lien href={`/diem/${dangChon.id}`} className="nut nut-chinh nho">Xem</Lien>
+          <div className="the-dong-chu">
+            <strong>{dangChon.ten}</strong>
+            <span className="phu">{cachChon != null ? <><b className="cach"><ChuCach m={cachChon} n={n} /></b> · </> : null}{TEN_LOAI_DIEM[dangChon.loai][n]}</span>
+            {tt && <span className={`mo-cua mo-cua-${chuMoCua(tt, n).mau}`}>{chuMoCua(tt, n).chu}</span>}
+          </div>
+          <div className="the-noi-nut">
+            <Lien href={`/chi-duong/${dangChon.id}`} className="nut nut-chinh nho" aria-label={`${t('chiDuong')}: ${dangChon.ten}`}><BieuTuong ten="dieuHuong" co={18} /> {t('chiDuong')}</Lien>
+            <Lien href={`/diem/${dangChon.id}`} className="nut nut-phu nho">Xem</Lien>
+          </div>
         </div>
       )}
       {tuyen.du && tuyen.du.length > 0 && (
@@ -410,8 +447,8 @@ export function TrangBanDo({ ap, diemChon }: { ap: string | null; diemChon: numb
           ))}</ul>
         </section>
       )}
-      <section aria-labelledby="h-ds-diem"><h2 id="h-ds-diem">{t('danhSach')}</h2>
-        <KhungTai tai={tai}>{() => <DsDiem ds={ds} onChon={(id) => { setChon(id); window.scrollTo({ top: 0, behavior: 'smooth' }); }} chon={chon} />}</KhungTai>
+      <section aria-labelledby="h-ds-diem"><h2 id="h-ds-diem">{cach.size ? t('ganBanNhat') : t('danhSach')}</h2>
+        <KhungTai tai={tai}>{() => <DsDiem ds={ds} cach={cach} onChon={(id) => { setChon(id); window.scrollTo({ top: 0, behavior: 'smooth' }); }} chon={chon} />}</KhungTai>
       </section>
     </div>
   );
@@ -444,37 +481,127 @@ export function TrangTuyen({ id }: { id: number }) {
   );
 }
 
+/** Ảnh của điểm: vuốt ngang, có số thứ tự và chú thích, tác giả. */
+function BoAnh({ d }: { d: Diem }) {
+  const { t } = useNgonNgu();
+  const ds = dsAnhDiem(d);
+  const [dang, setDang] = useState(0);
+  if (ds.length <= 1) return <Anh src={ds[0]?.anh ?? null} alt={d.ten} className="anh-lon" />;
+  return (
+    <div className="bo-anh">
+      <ul className="bo-anh-cuon" aria-label={`${t('moTaAnh')} ${d.ten}`}
+        onScroll={(e) => { const el = e.currentTarget; setDang(Math.round(el.scrollLeft / Math.max(1, el.clientWidth))); }}>
+        {ds.map((a, k) => (
+          <li key={a.anh}>
+            <figure>
+              <Anh src={a.anh} alt={a.chu_thich || `${d.ten} – ${t('anhThu')} ${k + 1}`} className="anh-lon" />
+              {(a.chu_thich || a.tac_gia) && <figcaption>{a.chu_thich}{a.tac_gia ? <span> · {a.tac_gia}</span> : null}</figcaption>}
+            </figure>
+          </li>
+        ))}
+      </ul>
+      <span className="bo-anh-so" aria-hidden="true">{Math.min(dang, ds.length - 1) + 1}/{ds.length}</span>
+    </div>
+  );
+}
+
+const TEN_XE_LAN = { co: 'xeLanCo', mot_phan: 'xeLanMotPhan', khong: 'xeLanKhong' } as const;
+
 export function ChiTietDiem({ id }: { id: number }) {
   const { t, n } = useNgonNgu();
   const tai = useTai(() => api.motDiem(id), [id]);
   const sp = useTai(() => api.sanPham(), []);
+  const tatCa = useTai(() => api.diem(), []);
+  const v = useViTri();
   useEffect(() => { if (tai.du) ghiSuKien('xem_diem', id, tai.du.ap_ma ?? undefined); }, [tai.du, id]);
   return (
     <div className="dt-trang dt-chi-tiet">
       <KhungTai tai={tai}>{(d) => {
         const spTai = (sp.du ?? []).filter((s) => s.diem_id === d.id);
+        const tt = trangThaiMoCua(d.gio_theo_ngay);
+        const mc = tt ? chuMoCua(tt, n) : null;
+        const gio = bangGio(d.gio_theo_ngay, n);
+        const noiBat = dongNoiBat(d.noi_bat);
+        const cach = khoangCachToi(v, d);
+        const ganDay = (tatCa.du ?? []).filter((x) => x.id !== d.id)
+          .map((x) => ({ x, m: khoangCachM([d.kinh_do, d.vi_do], [x.kinh_do, x.vi_do]) }))
+          .filter((o) => o.m < 15_000).sort((a, b) => a.m - b.m).slice(0, 3);
+        const vanBan = [d.ten, noiBat.join('. '), d.mo_ta].filter(Boolean).join('. ');
         return (
           <article>
             <div className="anh-lon-khung">
-              <Anh src={d.anh_bia} alt={d.ten} className="anh-lon" />
+              <BoAnh d={d} />
               <div className="nut-noi">
                 <button type="button" className="nut-tron" aria-label={t('quayLai')} onClick={() => (window.history.length > 1 ? window.history.back() : dieuHuong('/ban-do'))}><BieuTuong ten="trai" /></button>
                 <NutChiaSe tieuDe={d.ten} />
               </div>
             </div>
             <div className="the-noi-dung">
-              <div className="hang-nhan"><span className="nhan" style={{ background: TEN_LOAI_DIEM[d.loai].mau, color: '#fff' }}>{TEN_LOAI_DIEM[d.loai][n]}</span></div>
+              <div className="hang-nhan">
+                <span className="nhan" style={{ background: TEN_LOAI_DIEM[d.loai].mau, color: '#fff' }}>{TEN_LOAI_DIEM[d.loai][n]}</span>
+                {mc && <span className={`mo-cua mo-cua-${mc.mau}`}>{mc.chu}</span>}
+              </div>
               <h1>{d.ten}</h1>
               {d.dia_chi && <p className="dong-bt"><BieuTuong ten="dinhVi" co={20} /> {d.dia_chi}</p>}
-              {d.gio_mo_cua && <p className="dong-bt"><BieuTuong ten="dongHo" co={20} /> {t('moCua')}: {d.gio_mo_cua}</p>}
-              <div className="hang-nut"><NutNghe vanBan={`${d.ten}. ${d.mo_ta}`} id={d.id} /></div>
-              {doanVan(d.mo_ta).map((p, k) => <p key={k}>{p}</p>)}
+              <div className="luoi-nhanh" aria-label={t('thongTinNhanh')}>
+                <div className="o-nhanh">
+                  <BieuTuong ten="dieuHuong" co={20} />
+                  <span>{t('cachBan')}</span>
+                  {cach != null ? <strong><ChuCach m={cach} n={n} /></strong> : <NutViTri />}
+                </div>
+                {(gio.length > 0 || d.gio_mo_cua) && (
+                  <div className="o-nhanh"><BieuTuong ten="dongHo" co={20} /><span>{t('gioMoCua')}</span>
+                    <strong>{gio.length ? gio.find((g) => g.thu === thuVN(new Date()))?.gio : d.gio_mo_cua}</strong></div>
+                )}
+                {d.phi_tham_quan && <div className="o-nhanh"><BieuTuong ten="tien" co={20} /><span>{t('phiThamQuan')}</span><strong>{d.phi_tham_quan}</strong></div>}
+                {d.gui_xe && <div className="o-nhanh"><BieuTuong ten="xe" co={20} /><span>{t('guiXe')}</span><strong>{d.gui_xe}</strong></div>}
+                {d.loi_xe_lan && d.loi_xe_lan !== 'chua_ro' && (
+                  <div className="o-nhanh"><BieuTuong ten="xeLan" co={20} /><span>{t('xeLan')}</span><strong>{t(TEN_XE_LAN[d.loi_xe_lan])}</strong></div>
+                )}
+              </div>
+              <BaoViTri />
+              <div className="hang-nut"><NutNghe vanBan={vanBan} id={d.id} /></div>
+              {noiBat.length > 0 && (
+                <section aria-labelledby="h-noi-bat"><h2 id="h-noi-bat">{t('noiBat')}</h2>
+                  <ul className="ds-noi-bat">{noiBat.map((x, k) => <li key={k}>{x}</li>)}</ul>
+                </section>
+              )}
+              {d.mo_ta && <section aria-labelledby="h-gt-diem"><h2 id="h-gt-diem">{t('gioiThieu')}</h2>{doanVan(d.mo_ta).map((p, k) => <p key={k}>{p}</p>)}</section>}
+              {gio.length > 0 && (
+                <details className="bang-gio">
+                  <summary>{t('xemGioCaTuan')}</summary>
+                  <table><tbody>{gio.map((g) => (
+                    <tr key={g.thu} className={g.thu === thuVN(new Date()) ? 'hom-nay' : undefined}><th scope="row">{g.ten}</th><td>{g.gio}</td></tr>
+                  ))}</tbody></table>
+                </details>
+              )}
+              {d.duong_vao && (
+                <section className="the-duong-vao" aria-labelledby="h-dv-diem">
+                  <h2 id="h-dv-diem"><BieuTuong ten="co" co={20} /> {t('duongVao')}</h2>
+                  {doanVan(d.duong_vao).map((p, k) => <p key={k}>{p}</p>)}
+                </section>
+              )}
               {spTai.length > 0 && <section aria-labelledby="h-sp-tai"><h2 id="h-sp-tai">{t('dacSan')}</h2><DsSanPham ds={spTai} /></section>}
-              <p><Lien href={`/ban-do?diem=${d.id}${d.ap_ma ? `&ap=${d.ap_ma}` : ''}`}>{t('xemTrenBanDo')}</Lien></p>
+              {ganDay.length > 0 && (
+                <section aria-labelledby="h-gan-day"><h2 id="h-gan-day">{t('ganDay')}</h2>
+                  <ul className="ds-the">{ganDay.map(({ x, m }) => (
+                    <li key={x.id}><Lien href={`/diem/${x.id}`} className="the-dong">
+                      <Anh src={x.anh_bia} alt="" className="anh-dong" />
+                      <span className="the-dong-chu"><strong>{x.ten}</strong><span className="phu">{chuChimBay(m, n)} · {TEN_LOAI_DIEM[x.loai][n]}</span></span>
+                    </Lien></li>
+                  ))}</ul>
+                </section>
+              )}
+              <p><Lien className="lien-cham" href={`/ban-do?diem=${d.id}${d.ap_ma ? `&ap=${d.ap_ma}` : ''}`}>{t('xemTrenBanDo')}</Lien></p>
+              {(d.nguon || d.ngay_cap_nhat) && (
+                <p className="phu nguon-cap-nhat">
+                  {d.nguon ? `${t('nguon')}: ${d.nguon}` : ''}{d.nguon && d.ngay_cap_nhat ? ' · ' : ''}{d.ngay_cap_nhat ? `${t('capNhat')} ${ngayVN(d.ngay_cap_nhat, 'ngan', n)}` : ''}
+                </p>
+              )}
             </div>
             <div className="thanh-hanh-dong">
               {d.lien_he && <a className="nut nut-phu" href={`tel:${d.lien_he.replace(/[^\d+]/g, '')}`}><BieuTuong ten="dienThoai" co={20} /> {t('goiDien')}</a>}
-              <a className="nut nut-chinh" href={duongChiDuong(d.vi_do, d.kinh_do)} target="_blank" rel="noopener noreferrer"><BieuTuong ten="dinhVi" co={20} /> {t('chiDuong')}</a>
+              <Lien className="nut nut-chinh" href={`/chi-duong/${d.id}`}><BieuTuong ten="dieuHuong" co={20} /> {t('chiDuong')}</Lien>
             </div>
           </article>
         );

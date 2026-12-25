@@ -10,7 +10,7 @@ export interface CauNoiAndroid {
   khoiDongLai(): void;                   // khởi động lại ứng dụng
   capNhatUngDung(): string;              // tải và cài bản mới (Device Owner); trả "dang_cap_nhat" | "khong_co_ban_moi" | lỗi
   datCamBien(cauHinhJson: string): void; // nguồn, khoảng cách, độ nhạy, thời gian giữ
-  trangThaiCamBien(): string;            // JSON {nguon, ket_noi, loi}
+  trangThaiCamBien(): string;            // JSON {nguon, ket_noi, loi, mo_ta}
   dungLuongTrongMb(): number;
   datAmLuong(phanTram: number): void;
   luuKhoa(khoa: string): void;           // lưu khóa thiết bị vào kho mã hóa của Android
@@ -35,7 +35,7 @@ export const cauNoi = {
   khoiDongLai: () => (an()?.khoiDongLai ? thu(() => an()!.khoiDongLai!(), undefined) : window.location.reload()),
   capNhatUngDung: () => thu(() => an()?.capNhatUngDung?.() ?? 'khong_ho_tro', 'loi'),
   datCamBien: (ch: unknown) => thu(() => an()?.datCamBien?.(JSON.stringify(ch)), undefined),
-  trangThaiCamBien(): { nguon?: string; ket_noi?: boolean; loi?: string } | undefined {
+  trangThaiCamBien(): { nguon?: string; ket_noi?: boolean; loi?: string; mo_ta?: string } | undefined {
     const s = thu(() => an()?.trangThaiCamBien?.(), undefined);
     return s ? thu(() => JSON.parse(s), undefined) : undefined;
   },

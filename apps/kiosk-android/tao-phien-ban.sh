@@ -6,8 +6,29 @@
 set -euo pipefail
 apk="${1:?Thiếu đường dẫn tệp APK}"; dich="${2:?Thiếu thư mục đích}"
 cd "$(dirname "$0")"
-ma=$(grep -oP 'versionCode\s*=\s*\K[0-9]+' app/build.gradle.kts)
-ten=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+# Đọc mã phiên bản từ chính tệp APK (không từ mã nguồn đang mở, có thể khác bản đã dựng).
+aapt=$(command -v aapt2 || ls "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/nonexistent}}"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 || true)
+if [[ -n "$aapt" ]]; then
+  badging=$("$aapt" dump badging "$apk")
+  ma=$(grep -oP "versionCode='\K[0-9]+" <<<"$badging" | head -1)
+  ten=$(grep -oP "versionName='\K[^']+" <<<"$badging" | head -1)
+else
+  echo "Cảnh báo: không có aapt2 (Android SDK build-tools), đọc phiên bản từ app/build.gradle.kts – hãy chắc APK dựng từ đúng mã này." >&2
+  ma=$(grep -oP 'versionCode\s*=\s*\K[0-9]+' app/build.gradle.kts)
+  ten=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+fi
+[[ "$ma" =~ ^[0-9]+$ ]] || { echo "Không đọc được versionCode của APK" >&2; exit 1; }
+# Không đăng bản gỡ lỗi (debuggable) cho màn hình tại hiện trường, trừ khi chủ động cho phép.
+if [[ -n "$aapt" ]] && grep -q "application-debuggable" <<<"$badging" && [[ "${CHO_PHEP_BAN_GO_LOI:-0}" != "1" ]]; then
+  echo "APK là bản gỡ lỗi (debuggable). Dùng bản release; nếu chỉ thử nghiệm, đặt CHO_PHEP_BAN_GO_LOI=1." >&2; exit 1
+fi
+# Kiểm vân tay chứng thư ký nếu đã khai báo (VAN_TAY_KHOA_SHA256 = SHA-256 chứng thư khóa phát hành).
+if [[ -n "${VAN_TAY_KHOA_SHA256:-}" ]]; then
+  apksigner=$(command -v apksigner || ls "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/nonexistent}}"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)
+  [[ -n "$apksigner" ]] || { echo "Cần apksigner để kiểm chữ ký" >&2; exit 1; }
+  vt=$("$apksigner" verify --print-certs "$apk" | grep -oiP 'SHA-256 digest: \K[0-9a-f]+' | head -1)
+  [[ "${vt,,}" == "${VAN_TAY_KHOA_SHA256,,}" ]] || { echo "APK không ký bằng khóa phát hành (vân tay $vt)" >&2; exit 1; }
+fi
 [[ "$ten" =~ ^[0-9A-Za-z.\-]+$ ]] || { echo "versionName không hợp lệ: $ten" >&2; exit 1; }
 mkdir -p "$dich"
 tep="ap-van-hoa-so-$ten.apk"

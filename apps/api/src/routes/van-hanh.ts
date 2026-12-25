@@ -5,7 +5,7 @@ import { donViCua } from '../don-vi.js';
 import { LoiApi } from '../loi.js';
 import { CAU_HINH_MAC_DINH, bam, hopNhatCauHinh, taoMaKichHoat } from './may-tram.js';
 import { ghiNhatKy, giaoDich, laNguoiDuyet, nguoi } from './duyet-chung.js';
-import { idParams } from './schema.js';
+import { ANH, idParams } from './schema.js';
 
 /**
  * Vận hành trong trang quản trị xã: màn hình tại ấp, lệnh từ xa, lịch phát, giao diện, thống kê,
@@ -27,6 +27,14 @@ const cauHinhManHinh = {
         khoang_cach_m: { type: 'number', minimum: 0.3, maximum: 6 },
         giu_giay: { type: 'integer', minimum: 5, maximum: 600 },
         do_nhay: { type: 'integer', minimum: 1, maximum: 9 },
+        // Kết nối radar (để trống: màn hình tự dò hoặc dùng cấu hình kỹ thuật viên lưu tại máy).
+        cong: { type: 'string', pattern: '^(|usb|/dev/tty(S|ACM|USB|WCH|GS|HS|AMA|MSM)[0-9]{1,3})$' },
+        baud: { type: 'integer', enum: [0, 9600, 19200, 38400, 57600, 115200, 230400, 256000, 460800] },
+        giao_thuc: { type: 'string', enum: ['tu_dong', 'ld2410', 'dong_chu', 'mau_hex'] },
+        lenh_hoi_hex: { type: 'string', maxLength: 120, pattern: '^ *([0-9A-Fa-f]{2} *)*$' },
+        chu_ky_hoi_ms: { type: 'integer', minimum: 200, maximum: 10000 },
+        mau_co_hex: { type: 'string', maxLength: 200, pattern: '^[ |]*([0-9A-Fa-f]{2}[ |]*)*$' },
+        mau_khong_hex: { type: 'string', maxLength: 200, pattern: '^[ |]*([0-9A-Fa-f]{2}[ |]*)*$' },
       },
     },
     cho_sau_giay: { type: 'integer', minimum: 15, maximum: 1800 },
@@ -52,7 +60,7 @@ const csv = (cot: string[], dong: Record<string, unknown>[]) =>
   `\uFEFF${[cot.map(oCsv).join(','), ...dong.map((d) => cot.map((c) => oCsv(d[c])).join(','))].join('\r\n')}\r\n`;
 
 const TRUONG_DE_NGHI: Record<'diem' | 'san_pham', string[]> = {
-  diem: ['mo_ta', 'dia_chi', 'gio_mo_cua', 'lien_he', 'cong_khai_lien_he', 'anh_bia'],
+  diem: ['mo_ta', 'dia_chi', 'gio_mo_cua', 'lien_he', 'cong_khai_lien_he', 'anh_bia', 'noi_bat', 'phi_tham_quan', 'gui_xe', 'duong_vao'],
   san_pham: ['mo_ta', 'mua_vu', 'gia_tham_khao', 'lien_he', 'cong_khai_lien_he', 'anh_bia'],
 };
 
@@ -459,6 +467,7 @@ export const tuyenVanHanh: FastifyPluginAsync = async (app) => {
     canVaiTro(nd, 'chu_the_ocop');
     const diem = (await req.db.query(
       `SELECT x.id, x.ten, x.loai, x.mo_ta, x.dia_chi, x.gio_mo_cua, x.lien_he, x.cong_khai_lien_he, x.anh_bia, x.trang_thai,
+         x.noi_bat, x.phi_tham_quan, x.gui_xe, x.duong_vao,
          (SELECT row_to_json(d) FROM (SELECT id, trang_thai, ngay_tao, ly_do FROM de_nghi_cap_nhat WHERE diem_id = x.id ORDER BY id DESC LIMIT 1) d) AS de_nghi_cuoi
        FROM diem x WHERE x.chu_so_huu = $1 ORDER BY x.ten`, [nd.id])).rows;
     const sanPham = (await req.db.query(
@@ -482,7 +491,9 @@ export const tuyenVanHanh: FastifyPluginAsync = async (app) => {
               mo_ta: { type: 'string', maxLength: 20000 }, dia_chi: { type: 'string', maxLength: 300 }, gio_mo_cua: { type: 'string', maxLength: 200 },
               mua_vu: { type: 'string', maxLength: 200 }, gia_tham_khao: { type: 'string', maxLength: 100 },
               lien_he: { type: 'string', maxLength: 300 }, cong_khai_lien_he: { type: 'boolean' },
-              anh_bia: { type: ['string', 'null'], maxLength: 500 },
+              anh_bia: { type: ['string', 'null'], maxLength: 300, pattern: ANH },
+              noi_bat: { type: 'string', maxLength: 1500 }, phi_tham_quan: { type: 'string', maxLength: 200 },
+              gui_xe: { type: 'string', maxLength: 200 }, duong_vao: { type: 'string', maxLength: 1000 },
             },
           },
         },
@@ -524,7 +535,8 @@ export const tuyenVanHanh: FastifyPluginAsync = async (app) => {
     return (await req.db.query(
       `SELECT k.id, k.doi_tuong, coalesce(k.diem_id, k.san_pham_id) AS doi_tuong_id, coalesce(d.ten, s.ten) AS ten, k.du_lieu_moi, k.ghi_chu,
          k.trang_thai, k.ly_do, k.ngay_tao, k.ngay_xu_ly, g.ho_ten AS nguoi_gui_ten, x.ho_ten AS nguoi_xu_ly_ten,
-         CASE k.doi_tuong WHEN 'diem' THEN (SELECT row_to_json(t) FROM (SELECT d.mo_ta, d.dia_chi, d.gio_mo_cua, d.lien_he, d.cong_khai_lien_he, d.anh_bia) t)
+         CASE k.doi_tuong WHEN 'diem' THEN (SELECT row_to_json(t) FROM (SELECT d.mo_ta, d.dia_chi, d.gio_mo_cua, d.lien_he, d.cong_khai_lien_he, d.anh_bia,
+              d.noi_bat, d.phi_tham_quan, d.gui_xe, d.duong_vao) t)
               ELSE (SELECT row_to_json(t) FROM (SELECT s.mo_ta, s.mua_vu, s.gia_tham_khao, s.lien_he, s.cong_khai_lien_he, s.anh_bia) t) END AS hien_tai
        FROM de_nghi_cap_nhat k
        LEFT JOIN diem d ON d.id = k.diem_id LEFT JOIN san_pham s ON s.id = k.san_pham_id

@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.StatFs
 import android.provider.Settings
 import android.webkit.JavascriptInterface
+import android.webkit.WebView
 import org.json.JSONObject
 
 /**
@@ -13,6 +14,8 @@ import org.json.JSONObject
  * Các hàm chạy trên luồng nền của WebView; thao tác giao diện chuyển sang luồng chính qua [mh].
  * WebView chỉ điều hướng trong tên miền của xã (ManHinhActivity.shouldOverrideUrlLoading); trang /man-hinh có CSP
  * default-src 'self' nên không nạp được khung (iframe) của nguồn khác, nhờ đó chỉ mã của xã gọi được cầu nối này.
+ * Các thao tác nhạy cảm (khóa thiết bị, khởi động lại, cập nhật) chỉ phục vụ khi trang chính đang là /man-hinh:
+ * trang khác cùng tên miền (ví dụ /thu-radar nhúng màn hình giả lập) không đọc được khóa.
  */
 class CauNoiJs(private val mh: ManHinhActivity) {
     private val ud = mh.application as UngDung
@@ -23,13 +26,18 @@ class CauNoiJs(private val mh: ManHinhActivity) {
         put("phien_ban_ung_dung", "android-${BuildConfig.VERSION_NAME}")
         put("ma_may", Settings.Secure.getString(mh.contentResolver, Settings.Secure.ANDROID_ID) ?: "")
         put("chu_thiet_bi", QuanTriThietBi.laChuThietBi(mh))
+        put("webview", phienBanWebView())
+        QuanTriThietBi.loiChinhSach.takeIf { it.isNotEmpty() }?.let { put("loi_chinh_sach", it.joinToString("; ").take(300)) }
     }.toString()
+
+    private fun laManHinh() = mh.duongDanChinh.let { it == "/man-hinh" || it.startsWith("/man-hinh/") }
 
     @JavascriptInterface fun datManHinh(bat: Boolean) = mh.runOnUiThread { mh.datManHinh(bat) }
 
-    @JavascriptInterface fun khoiDongLai() = mh.runOnUiThread { mh.khoiDongLaiUngDung() }
+    @JavascriptInterface fun khoiDongLai() { if (laManHinh()) mh.runOnUiThread { mh.khoiDongLaiUngDung() } }
 
     @JavascriptInterface fun capNhatUngDung(): String {
+        if (!laManHinh()) return "loi: khong_phai_man_hinh"
         val tm = ud.caiDat.tenMien ?: return "loi: chua_cai_ten_mien"
         return CapNhat.batDau(mh, tm)
     }
@@ -46,7 +54,11 @@ class CauNoiJs(private val mh: ManHinhActivity) {
         am.setStreamVolume(AudioManager.STREAM_MUSIC, (max * phanTram.coerceIn(0, 100) + 50) / 100, 0)
     }
 
-    @JavascriptInterface fun luuKhoa(khoa: String) = ud.caiDat.luuKhoa(khoa.take(200))
+    @JavascriptInterface fun luuKhoa(khoa: String) { if (laManHinh()) ud.caiDat.luuKhoa(khoa.take(200)) }
 
-    @JavascriptInterface fun docKhoa(): String = ud.caiDat.docKhoa()
+    @JavascriptInterface fun docKhoa(): String = if (laManHinh()) ud.caiDat.docKhoa() else ""
 }
+
+/** Phiên bản WebView hệ thống (máy không có cửa hàng ứng dụng thường giữ bản cũ, cần theo dõi để cập nhật). */
+fun phienBanWebView(): String =
+    runCatching { WebView.getCurrentWebViewPackage()?.let { "${it.packageName} ${it.versionName}" } }.getOrNull() ?: "không rõ"

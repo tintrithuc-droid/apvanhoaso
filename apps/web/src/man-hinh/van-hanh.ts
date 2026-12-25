@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cauNoi } from './cau-noi';
 import { kho } from './kho';
 import {
@@ -100,9 +100,11 @@ export function useVanHanh(khoa: string, onMatKhoa: () => void): TrangThaiVanHan
         phien_ban_ung_dung: (cauNoi.thongTinMay().phien_ban_ung_dung ?? `web-${PHIEN_BAN_WEB}`).slice(0, 30),
         ...(cauNoi.dungLuongTrongMb() !== undefined ? { dung_luong_trong_mb: Math.max(0, Math.floor(cauNoi.dungLuongTrongMb()!)) } : {}),
         man_hinh_bat: !document.hidden,
-        ...(camBien ? { cam_bien: { nguon: camBien.nguon, ket_noi: camBien.ket_noi, ...(camBien.loi ? { loi: camBien.loi.slice(0, 200) } : {}) } } : {}),
+        ...(camBien ? { cam_bien: { nguon: camBien.nguon, ket_noi: camBien.ket_noi, ...(camBien.loi ? { loi: camBien.loi.slice(0, 200) } : {}), ...(camBien.mo_ta ? { mo_ta: camBien.mo_ta.slice(0, 120) } : {}) } } : {}),
         ...(duRef.current ? { lan_dong_bo: duRef.current.moc.slice(0, 40) } : {}),
         so_muc_ngoai_tuyen: Object.keys(demRef.current).length,
+        ...(cauNoi.thongTinMay().webview ? { webview: String(cauNoi.thongTinMay().webview).slice(0, 100) } : {}),
+        loi_chinh_sach: String(cauNoi.thongTinMay().loi_chinh_sach ?? '').slice(0, 300),
       });
       setLoiKetNoi(null);
       if (duRef.current && JSON.stringify(duRef.current.cau_hinh) !== JSON.stringify(r.cau_hinh)) {
@@ -145,3 +147,45 @@ export function useVanHanh(khoa: string, onMatKhoa: () => void): TrangThaiVanHan
 
   return { du, cauHinh, dangDongBo, lanDongBo, loiKetNoi, buocTat, dem, dongBoNgay: () => void dongBo() };
 }
+
+// ======================= Màn hình giả lập (môi trường thử radar) =======================
+/** Sự kiện màn hình giả lập báo ra trang thử (cửa sổ cha đọc qua contentWindow cùng nguồn). */
+export const SU_KIEN_GIA_LAP = 'apvhs:gia-lap';
+/** Trang thử gửi cấu hình ghi đè (khoảng cách, giữ, chờ, giờ bật tắt…) vào màn hình giả lập. */
+export const SU_KIEN_CAU_HINH_GIA_LAP = 'apvhs:gia-lap-cau-hinh';
+export type BaoGiaLap = { loai: 'dem'; dem: LoaiDem } | { loai: 'trang_thai'; che: 'cho' | 'dung' | 'tat'; chao: boolean; man: string } | { loai: 'san_sang'; cau_hinh: CauHinhMay };
+export const baoGiaLap = (b: BaoGiaLap) => window.dispatchEvent(new CustomEvent<BaoGiaLap>(SU_KIEN_GIA_LAP, { detail: b }));
+
+/**
+ * Vận hành của màn hình giả lập: lấy nội dung công khai của ấp một lần, không lưu gì vào máy, không gửi thống kê
+ * hay tình trạng lên máy chủ (lượt đếm chỉ báo ra trang thử).
+ */
+export function useVanHanhGiaLap(apId: number | null): TrangThaiVanHanh {
+  const [goc, setGoc] = useState<DuLieuMay>();
+  const [ghiDe, setGhiDe] = useState<Partial<CauHinhMay>>({});
+  const [loi, setLoi] = useState<string | null>(null);
+  const tai = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/v1/may-tram/gia-lap${apId ? `?ap_id=${apId}` : ''}`, { cache: 'no-store' });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.thong_bao ?? 'Không tải được nội dung');
+      setGoc(hopNhat(undefined, j)); setLoi(null);
+    } catch (e) { setLoi((e as Error).message); }
+  }, [apId]);
+  useEffect(() => { void tai(); }, [tai]);
+  useEffect(() => {
+    const h = (e: Event) => setGhiDe((e as CustomEvent<Partial<CauHinhMay>>).detail ?? {});
+    window.addEventListener(SU_KIEN_CAU_HINH_GIA_LAP, h);
+    return () => window.removeEventListener(SU_KIEN_CAU_HINH_GIA_LAP, h);
+  }, []);
+  const cauHinh = useMemo<CauHinhMay>(() => {
+    const ch = goc?.cau_hinh ?? CAU_HINH_MAC_DINH;
+    return { ...ch, ...ghiDe, nhan_biet: { ...ch.nhan_biet, ...(ghiDe.nhan_biet ?? {}) } };
+  }, [goc, ghiDe]);
+  const du = useMemo(() => (goc ? { ...goc, cau_hinh: cauHinh } : undefined), [goc, cauHinh]);
+  useEffect(() => { if (goc) baoGiaLap({ loai: 'san_sang', cau_hinh: goc.cau_hinh }); }, [goc]);
+  useEffect(() => { cauNoi.datCamBien(cauHinh.nhan_biet); cauNoi.datAmLuong(cauHinh.am_luong); }, [cauHinh.nhan_biet, cauHinh.am_luong]);
+  const dem = useCallback((loai: LoaiDem) => baoGiaLap({ loai: 'dem', dem: loai }), []);
+  return { du, cauHinh, dangDongBo: false, lanDongBo: null, loiKetNoi: loi, buocTat: false, dem, dongBoNgay: () => void tai() };
+}
+

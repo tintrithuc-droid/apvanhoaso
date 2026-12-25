@@ -82,8 +82,13 @@ class BoDocLd2410 : BoDocRadar {
     }
 }
 
-/** Bộ đọc dòng chữ: mỗi dòng một trạng thái; có thể kèm khoảng cách "ON 1.2" (mét) hoặc "ON 120cm". */
-class BoDocDongChu : BoDocRadar {
+/**
+ * Bộ đọc dòng chữ: mỗi dòng một trạng thái; có thể kèm khoảng cách "ON 1.2" (mét) hoặc "ON 120cm".
+ * Nhận cả dạng của module gắn bo màn hình 55" (đo thật 23/12/2026, /dev/ttyS1, 115200 baud):
+ * "2,R:228cm,P:35" (số đầu là trạng thái, 0 = không có người; R = khoảng cách; P = mức tín hiệu) và "have alarm" / "no alarm".
+ * [chiDangManh] = true khi đang tự dò cổng chưa chỉ định: chỉ nhận hai dạng có dấu hiệu rõ đó, bỏ "0"/"1"/"on" dễ nhầm thiết bị khác.
+ */
+class BoDocDongChu(private val chiDangManh: Boolean = false) : BoDocRadar {
     private val sb = StringBuilder()
     private val co = setOf("on", "1", "occupied", "presence", "present", "true", "co")
     private val khong = setOf("off", "0", "vacant", "absent", "none", "false", "khong")
@@ -100,8 +105,19 @@ class BoDocDongChu : BoDocRadar {
         return kq
     }
 
+    private val dangR = Regex("""^(?:(\d+)\s*,\s*)?r\s*:\s*(\d+(?:\.\d+)?)\s*cm(?:\s*,\s*p\s*:\s*(\d+))?$""")
+    private val dangBao = Regex("""^(have|no|not|none)\s+alarm$""")
+
     private fun docDong(dong: String): KetQuaRadar? {
-        val phan = dong.trim().lowercase().split(Regex("[\\s,;:=]+")).filter { it.isNotEmpty() }
+        val t = dong.trim().lowercase()
+        dangR.find(t)?.let { m ->
+            val trangThai = m.groupValues[1].toIntOrNull()
+            if (trangThai == 0) return KetQuaRadar(false)
+            return KetQuaRadar(true, m.groupValues[2].toDouble() / 100, m.groupValues[3].toIntOrNull()?.coerceIn(0, 100))
+        }
+        dangBao.find(t)?.let { m -> return KetQuaRadar(m.groupValues[1] == "have") }
+        if (chiDangManh) return null
+        val phan = t.split(Regex("[\\s,;:=]+")).filter { it.isNotEmpty() }
         if (phan.isEmpty()) return null
         val coNguoi = when (phan[0]) { in co -> true; in khong -> false; else -> return null }
         val kc = phan.getOrNull(1)?.let { s ->
@@ -149,5 +165,88 @@ class BoLocCoNguoi(
     /** Gọi định kỳ (mỗi giây) để báo "đã đi" cả khi module ngừng gửi dữ liệu. */
     fun kiemHet(bayGioMs: Long) {
         if (coNguoi && bayGioMs - lanCoCuoiMs >= giuGiay * 1000L) { coNguoi = false; demCo = 0; baoThayDoi(false) }
+    }
+}
+
+/** Chuyển đổi chuỗi hex ("F0", "fd fc 01", "0xF0,0x01") ⇄ mảng byte, dùng cho lệnh thử và mẫu trả lời. */
+object Hex {
+    /** Trả null nếu chuỗi không phải hex hợp lệ (số chữ số lẻ, ký tự lạ). Chuỗi rỗng ⇒ mảng rỗng. */
+    fun doc(s: String): ByteArray? {
+        val t = s.replace(Regex("\\b0[xX]"), "").replace(Regex("[\\s,;:-]"), "")
+        if (t.length % 2 != 0 || !t.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
+        return ByteArray(t.length / 2) { t.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+    }
+
+    fun viet(b: ByteArray, soByte: Int = b.size): String =
+        (0 until soByte).joinToString(" ") { "%02X".format(b[it].toInt() and 0xFF) }
+
+    /** Nhiều mẫu cách nhau dấu "|" hoặc xuống dòng, ví dụ "01 01 | AA 01". Bỏ mẫu sai hoặc rỗng. */
+    fun docNhieu(s: String): List<ByteArray> =
+        s.split('|', '\n').mapNotNull { doc(it.trim()) }.filter { it.isNotEmpty() }
+}
+
+/**
+ * Bộ đọc theo mẫu byte do kỹ thuật viên khai báo, cho module có giao thức riêng (ví dụ hỏi bằng lệnh F0 ở 9600 baud,
+ * module trả về một chuỗi byte cố định khi có / không có người). Gặp mẫu "có người" ⇒ có người, mẫu "không" ⇒ không.
+ */
+class BoDocMauHex(private val mauCo: List<ByteArray>, private val mauKhong: List<ByteArray>) : BoDocRadar {
+    private val dem = ArrayList<Byte>(256)
+    private val daiNhat = (mauCo + mauKhong).maxOfOrNull { it.size } ?: 0
+
+    val coMau: Boolean get() = daiNhat > 0
+
+    override fun nap(du: ByteArray, soByte: Int): List<KetQuaRadar> {
+        if (!coMau) return emptyList()
+        val kq = mutableListOf<KetQuaRadar>()
+        for (i in 0 until soByte) {
+            dem.add(du[i])
+            // Mẫu dài hơn được ưu tiên, để mẫu này là tiền tố của mẫu kia vẫn phân biệt đúng.
+            val khop = (mauCo.map { it to true } + mauKhong.map { it to false })
+                .filter { cuoiKhop(it.first) }.maxByOrNull { it.first.size }?.second
+            if (khop != null) { kq.add(KetQuaRadar(khop)); dem.clear() }
+            else if (dem.size > daiNhat) dem.removeAt(0)
+        }
+        return kq
+    }
+
+    private fun cuoiKhop(m: ByteArray): Boolean {
+        if (dem.size < m.size) return false
+        val lech = dem.size - m.size
+        return m.indices.all { dem[lech + it] == m[it] }
+    }
+}
+
+/**
+ * Tự dò giao thức: nạp cùng dữ liệu cho mọi bộ đọc ứng viên (mẫu hex nếu có khai báo, LD2410, dòng chữ);
+ * bộ nào ra kết quả trước thì chốt dùng bộ đó. [giaoThuc] khác "tu_dong" thì chỉ dùng đúng bộ đó.
+ */
+class BoDocTuDo(
+    giaoThuc: String = "tu_dong", mauCo: String = "", mauKhong: String = "",
+    /** false khi đang quét cổng chưa chỉ định: dòng chữ "0"/"1" dễ nhận nhầm thiết bị khác. */
+    choDongChu: Boolean = true,
+) : BoDocRadar {
+    private val mau = BoDocMauHex(Hex.docNhieu(mauCo), Hex.docNhieu(mauKhong))
+    private val ungVien: List<Pair<String, BoDocRadar>> = when (giaoThuc) {
+        "ld2410" -> listOf("ld2410" to BoDocLd2410())
+        "dong_chu" -> listOf("dong_chu" to BoDocDongChu())
+        "mau_hex" -> listOf("mau_hex" to mau)
+        else -> buildList {
+            if (mau.coMau) add("mau_hex" to mau)
+            add("ld2410" to BoDocLd2410())
+            add("dong_chu" to BoDocDongChu(chiDangManh = !choDongChu))
+        }
+    }
+
+    /** Tên giao thức đã chốt, null khi chưa nhận dạng được. */
+    var daChot: String? = if (giaoThuc in listOf("ld2410", "dong_chu", "mau_hex")) ungVien[0].first else null
+        private set
+
+    override fun nap(du: ByteArray, soByte: Int): List<KetQuaRadar> {
+        daChot?.let { ten -> return ungVien.first { it.first == ten }.second.nap(du, soByte) }
+        for ((ten, bo) in ungVien) {
+            val kq = bo.nap(du, soByte)
+            if (kq.isNotEmpty()) { daChot = ten; return kq }
+        }
+        return emptyList()
     }
 }

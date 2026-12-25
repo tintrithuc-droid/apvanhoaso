@@ -13,7 +13,7 @@ export function NhanMau() {
 }
 export function Sao({ n }: { n: number | null }) {
   if (n == null) return <span className="phu">Chưa xếp hạng</span>;
-  return <span className="sao" aria-label={`OCOP ${n} sao`}>{Array.from({ length: n }, (_, i) => <BieuTuong key={i} ten="sao" co={16} />)} <span aria-hidden="true">{n} sao</span></span>;
+  return <span className="sao" role="img" aria-label={`OCOP ${n} sao`}>{Array.from({ length: n }, (_, i) => <BieuTuong key={i} ten="sao" co={16} />)} <span aria-hidden="true">{n} sao</span></span>;
 }
 export function DauTrang(p: { tieuDe: string; moTa?: string; children?: ReactNode }) {
   return (
@@ -42,7 +42,14 @@ export function DangTai() {
   return <div className="dang-tai" role="status"><span className="vong" aria-hidden="true" /> Đang tải…</div>;
 }
 export function BaoLoi({ loi }: { loi: string }) {
-  return loi ? <p role="alert" className="bao-loi"><BieuTuong ten="canhBao" co={18} /> {loi}</p> : null;
+  if (!loi) return null;
+  // Mất mạng: kèm nút Thử lại (tải lại trang) đúng như lời nhắn.
+  const matMang = /kiểm tra mạng|failed to fetch/i.test(loi);
+  return (
+    <p role="alert" className="bao-loi"><BieuTuong ten="canhBao" co={18} /> {matMang ? 'Không kết nối được máy chủ. Anh/chị kiểm tra mạng rồi bấm Thử lại.' : loi}
+      {matMang && <> <button type="button" className="nut chinh" onClick={() => window.location.reload()}>Thử lại</button></>}
+    </p>
+  );
 }
 export function ThongBao({ tb }: { tb: string }) {
   return <p role="status" className="thong-bao">{tb}</p>;

@@ -1,4 +1,4 @@
-import { LoiGoiApi, type LayToken } from './api';
+import { LoiGoiApi, layMang, type LayToken } from './api';
 
 export type TrangThaiDonVi = 'dang_dung' | 'chay_thu' | 'chinh_thuc' | 'tam_dung';
 export const TEN_TRANG_THAI_DV: Record<TrangThaiDonVi, string> = {
@@ -61,7 +61,7 @@ export type TaoDonVi = Partial<CauHinhDonVi> & {
 export function taoApiNsx(layToken: LayToken, goc = '/api/v1/nsx') {
   async function goi<T>(method: string, duong: string, body?: unknown): Promise<T> {
     const token = await layToken();
-    const r = await fetch(goc + duong, {
+    const r = await layMang(goc + duong, {
       method,
       headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
