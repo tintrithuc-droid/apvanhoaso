@@ -1,5 +1,5 @@
 import { Fragment, useMemo } from 'react';
-import { cacCuon, TEN_LUU_Y, type Khoi } from '@apvhs/huong-dan';
+import { cuonNguoiDan, TEN_LUU_Y, type Khoi } from '@apvhs/huong-dan';
 import { Lien } from '../dinh-tuyen';
 import { useNgonNgu } from '../ngon-ngu';
 import { TG } from '../ten-goi';
@@ -42,7 +42,7 @@ const EN = [
 /** Trang công khai /huong-dan: hướng dẫn cho người dân, không cần đăng nhập. */
 export function TrangHuongDanDan() {
   const { t, n } = useNgonNgu();
-  const cuon = useMemo(() => cacCuon(TG, window.location.origin).find((c) => c.ma === 'nguoi-dan')!, []);
+  const cuon = useMemo(() => cuonNguoiDan(TG, window.location.origin), []);
   return (
     <div className="dt-trang dt-huong-dan">
       <DauTrang tieuDe={t('huongDan')} phu={TG.donVi} them={<NutNgonNgu />} />

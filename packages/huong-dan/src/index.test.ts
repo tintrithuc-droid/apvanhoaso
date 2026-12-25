@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { boDau, cacCuon, chuCuaMuc, cuonChoVaiTro, mucChoTrang, timTrongHuongDan, type TenGoiHd } from './index.js';
+import { boDau, cacCuon, cuonNguoiDan, chuCuaMuc, cuonChoVaiTro, mucChoTrang, timTrongHuongDan, type TenGoiHd } from './index.js';
 
 const XA: TenGoiHd = { capTren: 'xã', CapTren: 'Xã', coSo: 'ấp', CoSo: 'Ấp' };
 const PHUONG: TenGoiHd = { capTren: 'phường', CapTren: 'Phường', coSo: 'khu vực', CoSo: 'Khu vực' };
@@ -16,12 +16,14 @@ test('đủ bảy cuốn, mã không trùng, mục trong mỗi cuốn không tr�
   }
 });
 
-test('phường: không còn chữ "xã", "ấp" viết cứng (trừ tên tài liệu, tên chương trình OCOP)', () => {
+test('phường: không còn chữ "xã", "ấp" viết cứng (trừ tên tài liệu, tên chương trình OCOP, nhãn cố định trên giao diện)', () => {
   const chu = JSON.stringify(cacCuon(PHUONG, DC))
     .replace(/Hướng dẫn lắp đặt màn hình tại ấp/g, '')
     .replace(/Mỗi xã một sản phẩm/g, '')
     .replace(/Văn hóa – Xã hội/g, '')
-    .replace(/hợp tác xã/g, '');
+    .replace(/hợp tác xã/g, '')
+    // Nhãn đang viết cố định trên màn hình tại chỗ, ô lớp bản đồ và trang thử radar: hướng dẫn ghi đúng như giao diện.
+    .replace(/\*\*(Lịch sử ấp|Bản đồ ấp|Ấp mình|Ấp)\*\*|Nhà văn hóa ấp/g, '');
   assert.doesNotMatch(chu, /(?<!\p{L})(xã|ấp)(?!\p{L})/iu);
   assert.match(chu, /Quản trị phường/);
   assert.match(chu, /Cán bộ khu vực/);
@@ -54,6 +56,10 @@ test('nút Hướng dẫn trên từng trang trỏ tới mục có thật và t�
   }
   assert.deepEqual(mucChoTrang('man-hinh', ['can_bo_ap']), { cuon: 'can-bo-ap', muc: 'man-hinh-ap' });
   assert.deepEqual(mucChoTrang('man-hinh', ['ky_thuat']), { cuon: 'ky-thuat', muc: 'ds-man-hinh' });
+  // Cán bộ duyệt có menu Lịch phát, Tuyến, Hồ sơ, Nhật ký: nút Hướng dẫn phải tới đúng mục, không về đầu cuốn.
+  for (const t of ['lich-phat', 'tuyen', 'ap', 'nhat-ky', 'thong-ke', 'san-pham']) assert.equal(mucChoTrang(t, ['duyet_noi_dung']).cuon, 'duyet', t);
+  assert.deepEqual(mucChoTrang('san-pham', ['quan_tri_xa']), { cuon: 'quan-tri', muc: 'chu-the' });
+  assert.deepEqual(mucChoTrang('lich-phat', ['ky_thuat']), { cuon: 'ky-thuat', muc: 'lich-thong-ke' });
 });
 
 test('tìm không dấu', () => {
@@ -65,4 +71,8 @@ test('tìm không dấu', () => {
   assert.ok(cd.length > 0 && cd.every((k) => boDau(chuCuaMuc(k.muc)).replace(/\s+/g, ' ').includes('chi duong')));
   assert.ok(!cd.some((k) => k.muc.id === 'lich-phat'));
   assert.match(cd[0]!.muc.tieuDe, /chỉ đường/i);
+});
+
+test('cuốn Người dân dùng riêng trùng với cuốn trong bộ đầy đủ', () => {
+  assert.deepEqual(cuonNguoiDan(XA, DC), cacCuon(XA, DC)[1]);
 });

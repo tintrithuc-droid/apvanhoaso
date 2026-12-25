@@ -8,18 +8,10 @@ const LY = (muc: LoaiLuuY, ...ds: string[]): Khoi => ({ loai: 'luu-y', muc, ds }
 const BANG = (cot: string[], dong: string[][]): Khoi => ({ loai: 'bang', cot, dong });
 const M = (id: string, tieuDe: string, ...khoi: Khoi[]): Muc => ({ id, tieuDe, khoi });
 
-/**
- * Nội dung bảy cuốn hướng dẫn, viết theo phần mềm đang chạy và tên gọi của đơn vị đang mở.
- * Nguồn: tài liệu Hướng dẫn sử dụng theo vai trò (bản 2.1, 22/12/2026), cập nhật phần chỉ đường.
- * @param tg tên gọi của đơn vị (xã/phường, ấp/khu vực…)
- * @param diaChi địa chỉ gốc của đơn vị, ví dụ https://chau-thanh.apvanhoaso.trithucsoft.vn
- */
-export function cacCuon(tg: TenGoiHd, diaChi: string): Cuon[] {
-  const { capTren: x, CapTren: X, coSo: a, CoSo: A } = tg;
+function cuonBatDau(tg: TenGoiHd, diaChi: string): Cuon {
+  const { capTren: x, coSo: a } = tg;
   const qt = `${diaChi}/quan-tri/`;
-
-  // ======================= Bắt đầu (chung cho mọi tài khoản) =======================
-  const batDau: Cuon = {
+  return {
     ma: 'bat-dau', ten: 'Bắt đầu', danhCho: 'Mọi cán bộ có tài khoản',
     tomTat: `Đăng nhập, bố cục trang quản trị và quy trình đưa một nội dung lên màn hình ${a}.`,
     muc: [
@@ -32,8 +24,8 @@ export function cacCuon(tg: TenGoiHd, diaChi: string): Cuon[] {
         BANG(['Vai trò', 'Là ai', 'Công việc chính'], [
           ['**Người dân**', 'Người dân, học sinh, du khách', `Xem tin tức, lịch sử ${a}, sách, bản đồ, chỉ đường, sản phẩm OCOP trên màn hình và điện thoại`],
           [`**Cán bộ ${a}**`, `Trưởng ${a}, cán bộ văn hóa ${a}`, `Viết bài, soạn sách, đề xuất điểm bản đồ và sản phẩm của ${a}; theo dõi màn hình ${a} mình`],
-          ['**Cán bộ duyệt nội dung**', `Công chức Văn hóa – Xã hội ${x}`, 'Duyệt, trả lại, gỡ nội dung; xử lý đề nghị của chủ thể OCOP'],
-          [`**Quản trị ${x}**`, `Người được UBND ${x} giao quản trị hệ thống`, `Giao diện, tuyến tham quan, lịch phát, mã QR, gán chủ thể, hồ sơ ${a}, thống kê, nhật ký`],
+          ['**Cán bộ duyệt nội dung**', `Công chức Văn hóa – Xã hội ${x}`, `Duyệt, trả lại, gỡ nội dung; đề nghị của chủ thể OCOP; mã QR, tuyến tham quan, lịch phát, hồ sơ ${a}, thống kê, nhật ký`],
+          [`**Quản trị ${x}**`, `Người được UBND ${x} giao quản trị hệ thống`, 'Mọi việc của cán bộ duyệt, thêm chọn giao diện, giao tài khoản chủ thể OCOP, đề nghị cấp, khóa tài khoản cán bộ'],
           ['**Kỹ thuật viên**', `Cán bộ CNTT của ${x}, đơn vị hỗ trợ`, 'Thêm, kích hoạt, cấu hình màn hình; kết nối và thử radar; gửi lệnh từ xa; xử lý sự cố'],
           ['**Chủ thể OCOP**', 'Chủ cơ sở sản xuất, hợp tác xã', 'Đề nghị cập nhật giá, mùa vụ, liên hệ, ảnh của sản phẩm, cơ sở'],
         ]),
@@ -58,7 +50,7 @@ export function cacCuon(tg: TenGoiHd, diaChi: string): Cuon[] {
           `**Phạm vi làm việc** (góc trên): *Cấp ${x}* hoặc *Cấp ${a} · tên ${a}*. Cán bộ ${a} chỉ thấy và soạn nội dung của ${a} mình.`,
           `**Menu bên trái:** các mục được phép dùng; menu khác nhau theo vai trò. Số cạnh một mục (ví dụ **Hàng chờ duyệt**) là số việc đang chờ. Trên điện thoại, bấm nút ba gạch để mở menu.`,
           '**Góc trên bên phải:** họ tên, vai trò của người đang đăng nhập, nút **Hướng dẫn** (mở đúng phần hướng dẫn của trang đang xem) và nút **Đăng xuất**.',
-          'Mọi danh sách đều có ô **Trạng thái** và ô **Tìm theo tên** để lọc.',
+          'Danh sách bài viết, sách, điểm, sản phẩm có ô **Trạng thái** và ô **Tìm theo tên** để lọc; hàng chờ duyệt lọc theo loại.',
         ),
         LY('meo', 'Mục **Hướng dẫn** ở cuối menu luôn có sẵn. Mỗi người thấy hướng dẫn của vai trò mình; ô **Tìm trong hướng dẫn** giúp tra nhanh một thao tác.'),
       ),
@@ -97,16 +89,18 @@ export function cacCuon(tg: TenGoiHd, diaChi: string): Cuon[] {
       ),
     ],
   };
+}
 
-  // ======================= Người dân =======================
-  const nguoiDan: Cuon = {
+function cuonNguoiDan(tg: TenGoiHd, diaChi: string): Cuon {
+  const { capTren: x, coSo: a, CoSo: A } = tg;
+  return {
     ma: 'nguoi-dan', ten: 'Người dân', danhCho: 'Người dân, học sinh, du khách',
     tomTat: `Xem tin tức, sách, bản đồ, chỉ đường, sản phẩm OCOP trên màn hình tại ${a} và trên điện thoại. Không cần tài khoản.`,
     muc: [
       M('man-hinh-cho', `Màn hình tại nhà văn hóa ${a}: bắt đầu`,
         P('Khi không có ai sử dụng, màn hình lần lượt trình chiếu tin nổi bật. Khi có người đến gần, màn hình hiện lời chào.'),
         DS('**Chạm** vào bất kỳ chỗ nào trên màn hình để bắt đầu.', '**Mã QR** ở góc màn hình: quét bằng điện thoại để xem tiếp trên máy của mình.'),
-        P(`Trang chính có tên ${a}, giờ, tin nổi bật, dòng tin và sáu ô chuyên mục: **Tin chính sách**, **Lịch sử ${a}**, **Thư viện sách**, **Ảnh và video**, **Bản đồ ${a}**, **Sản phẩm OCOP**. Chạm vào ô để mở.`),
+        P(`Trang chính có tên ${a}, giờ, tin nổi bật, dòng tin và sáu ô chuyên mục: **Tin chính sách**, **Lịch sử ấp**, **Thư viện sách**, **Ảnh và video**, **Bản đồ ấp**, **Sản phẩm OCOP**. Chạm vào ô để mở.`),
       ),
       M('man-hinh-xem', `Màn hình tại ${a}: xem một nội dung`,
         DS(
@@ -122,7 +116,7 @@ export function cacCuon(tg: TenGoiHd, diaChi: string): Cuon[] {
       ),
       M('man-hinh-ban-do', `Màn hình tại ${a}: bản đồ và chỉ đường`,
         BUOC(
-          `Chạm ô **Bản đồ ${a}**. Chọn **${A} mình** (các điểm trong ${a}) hoặc **Cả ${x}**.`,
+          `Chạm ô **Bản đồ ấp**. Chọn **Ấp mình** (các điểm trong ${a}) hoặc **Cả ${x}**.`,
           `Chạm tên một điểm trong danh sách. Bản đồ vẽ đường đi từ nhà văn hóa (*Bạn đang ở đây*) đến điểm đó, kèm thời gian, quãng đường ước tính và các bước rẽ.`,
           'Chọn **Xe máy** hoặc **Đi bộ** để xem thời gian theo cách đi.',
           'Quét mã QR **Quét để mang đường đi theo** để mở đúng đường đi đó trên điện thoại rồi đi theo.',
@@ -174,9 +168,11 @@ export function cacCuon(tg: TenGoiHd, diaChi: string): Cuon[] {
       ),
     ],
   };
+}
 
-  // ======================= Cán bộ ấp =======================
-  const canBoAp: Cuon = {
+function cuonCanBoAp(tg: TenGoiHd, diaChi: string): Cuon {
+  const { capTren: x, coSo: a, CoSo: A } = tg;
+  return {
     ma: 'can-bo-ap', ten: `Cán bộ ${a}`, danhCho: `Trưởng ${a}, cán bộ văn hóa ${a}; cán bộ ${x} khi tự soạn nội dung`,
     tomTat: `Soạn nội dung của ${a} mình và gửi lên ${x} duyệt; theo dõi màn hình ${a}.`,
     muc: [
@@ -221,7 +217,7 @@ export function cacCuon(tg: TenGoiHd, diaChi: string): Cuon[] {
       M('them-diem', 'Đề xuất điểm trên bản đồ',
         P('**Đường dẫn:** menu **Bản đồ số › Điểm trên bản đồ › Thêm điểm**.'),
         BUOC(
-          `Chọn **Lớp bản đồ** (Di tích, Điểm văn hóa, Nhà văn hóa ${a}, Điểm du lịch, Cơ sở sản xuất – OCOP, Chợ – dịch vụ, Cơ quan – hành chính công), nhập **Tên điểm**, **Điểm nổi bật**, **Mô tả, giới thiệu**, chọn **Ảnh đại diện**.`,
+          `Chọn **Lớp bản đồ** (Di tích, Điểm văn hóa, Nhà văn hóa ấp, Điểm du lịch, Cơ sở sản xuất, OCOP, Chợ, dịch vụ, Cơ quan, hành chính công), nhập **Tên điểm**, **Điểm nổi bật**, **Mô tả, giới thiệu**, chọn **Ảnh đại diện**.`,
           'Nhập **Vĩ độ** và **Kinh độ**. Cách lấy: mở Google Maps tại điểm, nhấn giữ vào vị trí, chép dãy số hiện ra (số đầu là vĩ độ, số sau là kinh độ). Bấm **Kiểm tra vị trí trên bản đồ** để xem lại.',
           `Bấm **Thử chỉ đường từ nhà văn hóa** (chọn **Xe máy** hoặc **Đi bộ**) để xem đường đi người dân sẽ thấy. Đoạn cuối chưa đúng (hẻm nhỏ, cầu khỉ, cổng sau…) thì ghi rõ ở ô **Đường vào**: rẽ hẻm nào, mốc dễ thấy, chỗ gửi xe, cổng nào.`,
           'Phần **Thông tin cho khách**: **Giờ mở cửa từng ngày** (ghi như 07:00-11:00, 13:30-17:00; hoặc Nghỉ, Theo hẹn, Cả ngày; nút chép giờ Thứ Hai cho các ngày khác), **Phí tham quan**, **Gửi xe**, **Lối đi cho xe lăn**.',
@@ -247,11 +243,13 @@ export function cacCuon(tg: TenGoiHd, diaChi: string): Cuon[] {
       ),
     ],
   };
+}
 
-  // ======================= Cán bộ duyệt nội dung =======================
-  const duyet: Cuon = {
-    ma: 'duyet', ten: 'Duyệt nội dung', danhCho: `Công chức Văn hóa – Xã hội ${x}, người được giao duyệt`,
-    tomTat: `Kiểm tra, duyệt, trả lại, gỡ nội dung của các ${a}; xử lý đề nghị của chủ thể OCOP.`,
+function cuonDuyet(tg: TenGoiHd, diaChi: string): Cuon {
+  const { capTren: x, coSo: a, CoSo: A } = tg;
+  return {
+    ma: 'duyet', ten: 'Duyệt nội dung', danhCho: `Công chức Văn hóa – Xã hội ${x}, người được giao duyệt; quản trị ${x}`,
+    tomTat: `Kiểm tra, duyệt, trả lại, gỡ nội dung của các ${a}; xử lý đề nghị của chủ thể OCOP; mã QR, tuyến tham quan, lịch phát, hồ sơ ${a}, thống kê, nhật ký.`,
     muc: [
       M('tong-quan', `Tổng quan toàn ${x}`,
         P(`Trang mặc định sau khi đăng nhập. Ô **Chờ duyệt** cho biết số mục đang chờ và mục chờ lâu nhất (bấm để mở hàng chờ). Bảng **Tình hình dữ liệu theo ${a}** cho biết mức hoàn thiện, số bài, điểm, sản phẩm, chờ duyệt, bị trả lại của từng ${a}; bấm tên ${a} để xem hồ sơ.`),
@@ -271,47 +269,24 @@ export function cacCuon(tg: TenGoiHd, diaChi: string): Cuon[] {
         ),
       ),
       M('go', 'Gỡ nội dung đang hiển thị',
-        P(`Mở danh sách (**Bài viết**, **Sách điện tử**, **Điểm trên bản đồ** hoặc **Sản phẩm, OCOP**), tìm mục *Đã đăng* và bấm **Gỡ**. Nội dung thôi hiển thị trên điện thoại ngay, trên màn hình ${a} ở lần đồng bộ tiếp theo; nội dung vẫn được lưu với trạng thái *Đã gỡ*.`),
+        P(`Mở danh sách (**Bài viết**, **Sách điện tử**, **Điểm trên bản đồ** hoặc **Sản phẩm, OCOP**), tìm mục *Đã đăng* và bấm **Gỡ**. Hộp thoại *Gỡ khỏi màn hình và điện thoại?* yêu cầu nhập **Lý do gỡ** (tối thiểu 5 ký tự). Nội dung thôi hiển thị trên điện thoại ngay, trên màn hình ${a} ở lần đồng bộ tiếp theo; nội dung vẫn được lưu với trạng thái *Đã gỡ*.`),
       ),
       M('de-nghi', 'Xử lý đề nghị của chủ thể OCOP',
         P('**Đường dẫn:** menu **Điều hành › Đề nghị của chủ thể**. Bảng so sánh thông tin **Hiện tại** và **Đề nghị** của từng mục.'),
-        DS('**Áp dụng**: thông tin mới thay thế thông tin cũ và hiện ngay.', '**Từ chối**: không thay đổi; chủ thể thấy kết quả trên trang của mình.'),
+        DS('**Áp dụng**: thông tin mới thay thế thông tin cũ và hiện ngay.', '**Từ chối**: phải ghi lý do (tối thiểu 5 ký tự); thông tin không thay đổi. Chủ thể thấy kết quả và lý do trên trang của mình.'),
       ),
-      M('soan', 'Tự soạn nội dung',
-        P(`Cán bộ ${x} cũng soạn được bài viết, sách, điểm, sản phẩm (chọn phạm vi **Toàn ${x}** hoặc một ${a}). Cách soạn giống hướng dẫn **Cán bộ ${a}**. Nội dung mình soạn phải do một cán bộ duyệt khác duyệt.`),
-      ),
-    ],
-  };
-
-  // ======================= Quản trị xã =======================
-  const quanTri: Cuon = {
-    ma: 'quan-tri', ten: `Quản trị ${x}`, danhCho: `Người được UBND ${x} giao quản trị hệ thống`,
-    tomTat: `Có mọi chức năng của cán bộ duyệt, thêm giao diện, mã QR, chủ thể, tuyến tham quan, lịch phát, hồ sơ ${a}, thống kê, nhật ký, tài khoản.`,
-    muc: [
-      M('giao-dien', 'Chọn giao diện',
-        P(`**Đường dẫn:** menu **Màn hình ${a} › Giao diện**.`),
-        BUOC(
-          `**Cả ${x}**: chọn một trong bốn bộ màu **A – Sông nước** (mặc định), **B – Vườn trái**, **C – Đêm hội**, **Trang nhã**.`,
-          `**Riêng từng ${a}**: chọn giao diện khác cho ${a} có sự kiện (ví dụ lễ hội); để **Theo ${x}** nếu dùng chung.`,
-          `Bấm **Lưu giao diện**. Màn hình và trang điện thoại đổi màu ở lần đồng bộ tiếp theo.`,
-        ),
-      ),
-      M('ma-qr', 'Mã QR và giao tài khoản chủ thể',
-        P('Ở danh sách **Sản phẩm, OCOP** và **Điểm trên bản đồ**, mục đã đăng có nút **Mã QR** và **Chủ thể**.'),
-        DS(
-          '**Mã QR**: quét thử bằng điện thoại, rồi bấm **Tải tệp để in** (ảnh vector SVG, in rõ ở mọi cỡ; nên in tối thiểu 3 × 3 cm).',
-          '**Chủ thể**: chọn tài khoản có vai trò Chủ thể OCOP, bấm **Lưu**. Từ đây chủ thể thấy mục này trên trang **Cơ sở, sản phẩm của tôi** và tự gửi đề nghị cập nhật.',
-        ),
+      M('ma-qr', 'Mã QR để in',
+        P('Ở danh sách **Sản phẩm, OCOP** và **Điểm trên bản đồ**, mục *Đã đăng* có nút **Mã QR**. Quét thử bằng điện thoại, rồi bấm **Tải tệp để in** (ảnh vector SVG, in rõ ở mọi cỡ; nên in tối thiểu 3 × 3 cm) để dán tại điểm đến, quầy sản phẩm.'),
       ),
       M('tuyen', 'Tuyến tham quan',
-        P('**Đường dẫn:** menu **Bản đồ số › Tuyến tham quan**. Nhập **Tên tuyến**, **Thời lượng gợi ý** (ví dụ nửa ngày), bấm **Thêm điểm đã đăng** lần lượt theo thứ tự đi (đổi thứ tự bằng mũi tên), đánh dấu **Công khai** để tuyến hiện trên màn hình và điện thoại.'),
+        P('**Đường dẫn:** menu **Bản đồ số › Tuyến tham quan**. Nhập **Tên tuyến**, **Thời lượng gợi ý** (ví dụ nửa ngày), chọn lần lượt các điểm ở ô **Thêm điểm đã đăng** theo thứ tự đi (đổi thứ tự bằng mũi tên; tuyến cần ít nhất 2 điểm), đánh dấu **Công khai** để tuyến hiện trên màn hình và điện thoại.'),
       ),
       M('lich-phat', 'Lịch phát',
         P(`Lịch phát ưu tiên một số nội dung theo khung giờ, ngày trong tuần (ví dụ tuyên truyền bầu cử, Tết, lễ hội). Ngoài lịch, màn hình phát nội dung mới nhất của ${a}. **Đường dẫn:** menu **Màn hình ${a} › Lịch phát**.`),
         BUOC(
           `Nhập **Tên lịch**, chọn **Phát ở** (**Mọi ${a}** hoặc một ${a}) và **Cách phát** (**Xen kẽ với nội dung thường** hoặc **Chỉ phát các nội dung này**).`,
           'Đặt **Từ giờ – Đến giờ**, **Từ ngày – Đến ngày** (để trống nếu không giới hạn), bỏ chọn những **Ngày trong tuần** không phát.',
-          'Bấm **Thêm nội dung đã đăng** để chọn bài, sách sẽ phát; đặt **Mức ưu tiên** 0–100 (lịch cao hơn phát trước khi trùng giờ).',
+          'Chọn lần lượt bài, sách sẽ phát ở ô **Thêm nội dung đã đăng**; đặt **Mức ưu tiên** 0–100 (lịch cao hơn phát trước khi trùng giờ).',
           'Đánh dấu **Bật lịch này** (bỏ đánh dấu để tạm dừng mà không xóa), bấm **Lưu lịch**.',
         ),
       ),
@@ -327,6 +302,35 @@ export function cacCuon(tg: TenGoiHd, diaChi: string): Cuon[] {
       M('nhat-ky', 'Nhật ký thao tác',
         P('**Đường dẫn:** menu **Danh mục › Nhật ký thao tác**. Nhật ký ghi 100 thao tác gần nhất: thời điểm, người thực hiện, thao tác, đối tượng. Nhật ký chỉ được ghi thêm, không ai sửa hay xóa được.'),
       ),
+      M('soan', 'Tự soạn nội dung',
+        P(`Cán bộ ${x} cũng soạn được bài viết, sách, điểm, sản phẩm (chọn phạm vi **Toàn ${x}** hoặc một ${a}). Cách soạn giống hướng dẫn **Cán bộ ${a}**. Nội dung mình soạn phải do một cán bộ duyệt khác duyệt.`),
+      ),
+    ],
+  };
+}
+
+function cuonQuanTri(tg: TenGoiHd, diaChi: string): Cuon {
+  const { capTren: x, coSo: a, CoSo: A } = tg;
+  return {
+    ma: 'quan-tri', ten: `Quản trị ${x}`, danhCho: `Người được UBND ${x} giao quản trị hệ thống`,
+    tomTat: `Có mọi chức năng của cán bộ duyệt (xem hướng dẫn Duyệt nội dung), thêm chọn giao diện, giao tài khoản chủ thể OCOP và đề nghị cấp, khóa tài khoản cán bộ.`,
+    muc: [
+      M('giao-dien', 'Chọn giao diện',
+        P(`**Đường dẫn:** menu **Màn hình ${a} › Giao diện**.`),
+        BUOC(
+          `**Cả ${x}**: chọn một trong bốn bộ màu **Sông nước** (mặc định), **Vườn trái**, **Đêm hội**, **Trang nhã**.`,
+          `**Riêng từng ${a}**: chọn giao diện khác cho ${a} có sự kiện (ví dụ lễ hội); để **Theo ${x}** nếu dùng chung.`,
+          `Bấm **Lưu giao diện**. Màn hình và trang điện thoại đổi màu ở lần đồng bộ tiếp theo.`,
+        ),
+      ),
+      M('chu-the', 'Giao tài khoản chủ thể OCOP',
+        P(`Ở danh sách **Sản phẩm, OCOP** và **Điểm trên bản đồ**, quản trị ${x} có thêm nút **Chủ thể** ở từng mục.`),
+        BUOC(
+          'Bấm **Chủ thể**, chọn trong ô **Tài khoản chủ thể** người có vai trò Chủ thể OCOP, bấm **Lưu**.',
+          'Từ đây chủ thể thấy mục này trên trang **Cơ sở, sản phẩm của tôi** và tự gửi đề nghị cập nhật; mọi đề nghị vẫn qua cán bộ duyệt.',
+        ),
+        LY('luu-y', 'Tài khoản chủ thể phải được tạo với vai trò Chủ thể OCOP và người đó đăng nhập ít nhất một lần thì mới hiện trong danh sách để giao.'),
+      ),
       M('tai-khoan', 'Tài khoản cán bộ',
         P(`Tài khoản cán bộ do **đơn vị hỗ trợ (Công ty Cổ phần Tin học Tri Thức)** tạo trên hệ thống đăng nhập tập trung của ${x}. Khi cần thêm cán bộ, đổi vai trò, gắn cán bộ với ${a}, đặt lại mật khẩu hoặc khóa tài khoản người nghỉ việc, quản trị ${x} gửi yêu cầu kèm danh sách:`),
         BANG(['Thông tin', 'Ghi chú'], [
@@ -341,14 +345,16 @@ export function cacCuon(tg: TenGoiHd, diaChi: string): Cuon[] {
           `Người nghỉ việc, chuyển công tác: quản trị ${x} báo ngay để **khóa** tài khoản. Tài khoản bị khóa bị đăng xuất khỏi mọi máy ngay; tên người vẫn giữ trong nhật ký.`,
         ),
       ),
-      M('duyet', 'Duyệt nội dung',
-        P(`Quản trị ${x} duyệt, trả lại, gỡ nội dung và xử lý đề nghị của chủ thể như cán bộ duyệt. Xem hướng dẫn **Duyệt nội dung**.`),
+      M('duyet', 'Các việc dùng chung với cán bộ duyệt',
+        P(`Duyệt, trả lại, gỡ nội dung, đề nghị của chủ thể, mã QR, tuyến tham quan, lịch phát, hồ sơ các ${a}, thống kê và nhật ký thao tác: xem hướng dẫn **Duyệt nội dung**.`),
       ),
     ],
   };
+}
 
-  // ======================= Kỹ thuật viên =======================
-  const kyThuat: Cuon = {
+function cuonKyThuat(tg: TenGoiHd, diaChi: string): Cuon {
+  const { capTren: x, coSo: a, CoSo: A } = tg;
+  return {
     ma: 'ky-thuat', ten: 'Kỹ thuật viên', danhCho: `Cán bộ CNTT của ${x}, đơn vị hỗ trợ`,
     tomTat: `Quản lý màn hình tại các ${a} từ xa: thêm, kích hoạt, cấu hình, kết nối radar, gửi lệnh, xử lý sự cố.`,
     muc: [
@@ -363,7 +369,7 @@ export function cacCuon(tg: TenGoiHd, diaChi: string): Cuon[] {
       M('them-man-hinh', 'Thêm màn hình và lấy mã kích hoạt',
         BUOC(
           'Bấm **Thêm màn hình**.',
-          `Nhập **Tên màn hình** (ví dụ: Màn hình Nhà văn hóa ${a} Tân Hưng) và chọn **Đặt tại ${a}** (quyết định nội dung riêng màn hình sẽ phát).`,
+          `Nhập **Tên màn hình** (ví dụ: Màn hình Nhà văn hóa ${a} Ngã Sáu) và chọn **Đặt tại ${a}** (quyết định nội dung riêng màn hình sẽ phát).`,
           'Bấm **Thêm và lấy mã kích hoạt**. Ghi lại mã và nhập trên màn hình tại chỗ.',
         ),
         LY('luu-y', 'Mã kích hoạt dùng một lần, hết hạn sau 7 ngày và chỉ hiện lúc này. Nếu quên, mở **Chi tiết** và bấm **Cấp lại mã kích hoạt**.'),
@@ -382,9 +388,9 @@ export function cacCuon(tg: TenGoiHd, diaChi: string): Cuon[] {
         DS(
           '**Cổng**: **Tự dò**, **Cổng serial trên bo mạch** (điền thêm **Đường dẫn cổng**, ví dụ /dev/ttyS1) hoặc **Bộ chuyển USB–UART**.',
           '**Tốc độ (baud)**: tốc độ truyền của module, ví dụ 115200.',
-          '**Giao thức**: **HLK-LD2410** (khung nhị phân), **Dòng chữ** (module gửi dòng chữ như ON/OFF, 1/0 hoặc “1,R:228cm”), hoặc **Theo mẫu hex**.',
+          '**Giao thức**: **HLK-LD2410 (khung nhị phân)**, **Dòng chữ (ON/OFF, 1/0…)** (cả dạng “1,R:228cm”), hoặc **Theo mẫu hex bên dưới**.',
           '**Lệnh hỏi định kỳ (hex)** và **Chu kỳ hỏi (ms)**: cho module chỉ trả lời khi được hỏi.',
-          '**Mẫu trả lời (hex)** khi **CÓ** và **KHÔNG** có người: dùng với giao thức Theo mẫu hex.',
+          '**Mẫu trả lời khi CÓ người (hex)** và **Mẫu trả lời khi KHÔNG có người (hex)** (nhiều mẫu cách nhau dấu |): dùng với giao thức Theo mẫu hex.',
         ),
         LY('luu-y',
           'Ô điền ở đây được ưu tiên hơn giá trị đã lưu trên màn hình; ô để trống hoặc **Tự dò** thì màn hình dùng giá trị đã lưu tại máy.',
@@ -392,7 +398,7 @@ export function cacCuon(tg: TenGoiHd, diaChi: string): Cuon[] {
         ),
       ),
       M('lenh-tu-xa', 'Lệnh từ xa',
-        P('Trong **Chi tiết** màn hình có thông tin thiết bị (tình trạng, loại máy, phiên bản WebView, dung lượng trống, lần đồng bộ gần nhất) và các lệnh; màn hình thực hiện trong khoảng 1 phút.'),
+        P('Trong **Chi tiết** màn hình có thông tin thiết bị (tình trạng, máy, **Trình duyệt hệ thống**, dung lượng trống, lần đồng bộ gần nhất) và các lệnh; màn hình thực hiện trong khoảng 1 phút.'),
         BANG(['Lệnh', 'Tác dụng'], [
           ['**Tắt màn hình**', 'Tắt hiển thị đến khi có lệnh bật (bỏ qua giờ bật tự động).'],
           ['**Bật màn hình**', 'Bật lại và trở về chạy theo giờ bật, giờ tắt.'],
@@ -406,12 +412,15 @@ export function cacCuon(tg: TenGoiHd, diaChi: string): Cuon[] {
       M('thu-radar', 'Môi trường thử radar',
         P(`Trang giả lập người đến trước màn hình để xem màn hình phản ứng thế nào (lời chào, bật tắt, đếm lượt) trước khi chỉnh cho màn hình thật. Địa chỉ **${diaChi}/thu-radar** (không cần đăng nhập), hoặc bấm **Mở môi trường thử radar** ngay dưới lựa chọn Radar trong cấu hình màn hình (các ô thông số được điền sẵn). Trang không ghi thống kê, không gửi gì đến màn hình đang chạy; không thay cho việc thử với radar thật.`),
         BUOC(
-          `Chọn **${A}**, nhập **Khoảng cách kích hoạt (m)**, **Độ nhạy (1–9)**, **Giữ sau khi người đi (giây)**, **Về trình chiếu sau (giây)**.`,
+          `Chọn **Ấp** (${a} có màn hình cần thử), nhập **Khoảng cách kích hoạt (m)**, **Độ nhạy (1–9)**, **Giữ sau khi người đi (giây)**, **Về trình chiếu sau (giây)**.`,
           'Bấm **Rút ngắn thời gian để thử nhanh** nếu không muốn chờ đủ thời gian thật.',
           'Bấm một **Kịch bản mẫu** (bà con đến xem rồi đi; người đi ngang ở xa; lướt qua sát màn hình; nhiều người đến liên tục). Dòng *Mong đợi* cho biết kết quả đúng.',
           'Theo dõi màn hình giả lập và **Nhật ký phản ứng**; thử thêm **Giả lập ngoài giờ mở cửa** (màn hình giữ tắt, chỉ đếm lượt).',
           'Bấm **Làm lại từ đầu** trước khi thử bộ thông số khác. Thông số phù hợp thì nhập vào cấu hình màn hình thật và **Lưu cấu hình**.',
         ),
+      ),
+      M('lich-thong-ke', 'Lịch phát và thống kê',
+        P(`Menu **Kỹ thuật** có **Lịch phát** để xem các lịch đang áp dụng cho từng ${a} (khi màn hình phát nội dung khác thường, kiểm tra lịch trước) và **Thống kê** để xem lượt người đến, lượt chạm theo ngày, theo ${a}. Số lượt người đến bằng 0 nhiều ngày ở một màn hình đang hoạt động thường là dấu hiệu radar chưa nhận người.`),
       ),
       M('su-co', 'Xử lý sự cố thường gặp',
         BANG(['Hiện tượng', 'Nguyên nhân thường gặp', 'Cách xử lý'], [
@@ -425,9 +434,11 @@ export function cacCuon(tg: TenGoiHd, diaChi: string): Cuon[] {
       ),
     ],
   };
+}
 
-  // ======================= Chủ thể OCOP =======================
-  const ocop: Cuon = {
+function cuonOcop(tg: TenGoiHd, diaChi: string): Cuon {
+  const { capTren: x, coSo: a, CoSo: A } = tg;
+  return {
     ma: 'ocop', ten: 'Chủ thể OCOP', danhCho: 'Chủ cơ sở sản xuất, hợp tác xã',
     tomTat: `Tự đề nghị cập nhật thông tin sản phẩm, cơ sở của mình; cán bộ ${x} xem trước khi hiện cho người dân.`,
     muc: [
@@ -444,9 +455,20 @@ export function cacCuon(tg: TenGoiHd, diaChi: string): Cuon[] {
       ),
     ],
   };
-
-  return [batDau, nguoiDan, canBoAp, duyet, quanTri, kyThuat, ocop];
 }
+
+/**
+ * Nội dung bảy cuốn hướng dẫn, viết theo phần mềm đang chạy và tên gọi của đơn vị đang mở.
+ * Nguồn: tài liệu Hướng dẫn sử dụng theo vai trò V3 ngày 22/12/2026 (tài liệu 2.1), cập nhật phần chỉ đường theo phần mềm.
+ * @param tg tên gọi của đơn vị (xã/phường, ấp/khu vực…)
+ * @param diaChi địa chỉ gốc của đơn vị, ví dụ https://chau-thanh.apvanhoaso.trithucsoft.vn
+ */
+export function cacCuon(tg: TenGoiHd, diaChi: string): Cuon[] {
+  return [cuonBatDau(tg, diaChi), cuonNguoiDan(tg, diaChi), cuonCanBoAp(tg, diaChi), cuonDuyet(tg, diaChi), cuonQuanTri(tg, diaChi), cuonKyThuat(tg, diaChi), cuonOcop(tg, diaChi)];
+}
+
+/** Riêng cuốn Người dân, cho trang công khai: gói trang công khai không chứa chữ các cuốn của cán bộ. */
+export { cuonNguoiDan };
 
 /**
  * Các cuốn tài khoản được xem, theo thứ tự hiển thị.
@@ -477,14 +499,14 @@ const THEO_TRANG: Record<string, [MaCuon, string][]> = {
   'noi-dung': [['can-bo-ap', 'viet-bai']],
   sach: [['can-bo-ap', 'soan-sach']],
   diem: [['can-bo-ap', 'them-diem']],
-  'san-pham': [['quan-tri', 'ma-qr'], ['can-bo-ap', 'them-san-pham']],
-  tuyen: [['quan-tri', 'tuyen']],
+  'san-pham': [['quan-tri', 'chu-the'], ['duyet', 'ma-qr'], ['can-bo-ap', 'them-san-pham']],
+  tuyen: [['duyet', 'tuyen']],
   'man-hinh': [['ky-thuat', 'ds-man-hinh'], ['can-bo-ap', 'man-hinh-ap']],
-  'lich-phat': [['quan-tri', 'lich-phat']],
+  'lich-phat': [['duyet', 'lich-phat'], ['ky-thuat', 'lich-thong-ke']],
   'giao-dien': [['quan-tri', 'giao-dien']],
-  'thong-ke': [['quan-tri', 'thong-ke'], ['can-bo-ap', 'man-hinh-ap']],
-  ap: [['quan-tri', 'ho-so-ap']],
-  'nhat-ky': [['quan-tri', 'nhat-ky']],
+  'thong-ke': [['duyet', 'thong-ke'], ['ky-thuat', 'lich-thong-ke'], ['can-bo-ap', 'man-hinh-ap']],
+  ap: [['duyet', 'ho-so-ap']],
+  'nhat-ky': [['duyet', 'nhat-ky']],
   'cua-toi': [['ocop', 'cua-toi']],
 };
 

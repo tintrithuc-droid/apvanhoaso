@@ -344,7 +344,7 @@ a.the-ap:hover { border-color: var(--nhan); }
 .hd-luu-y p, .hd-luu-y ul { margin: 4px 0 0; }
 .hd-luu-y ul { padding-left: 20px; }
 .hd-nhan-luu-y { text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.04em; }
-.hd-quan-trong { border-left-color: var(--nguy-hiem); background: #FEF3F2; }
+.hd-quan-trong { border-left-color: var(--nguy-hiem); background: #FEF3F2; color: #3D1210; }
 .hd-quan-trong .hd-nhan-luu-y { color: var(--nguy-hiem); }
 .hd-meo { border-left-color: var(--o4-chu, var(--nhan)); }
 .hd-bang { margin: 8px 0; }
