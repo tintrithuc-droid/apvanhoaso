@@ -42,7 +42,7 @@ Module `app` chỉ được thêm vào bản dựng khi máy có Android SDK (`A
    ```
    ./tao-phien-ban.sh app/build/outputs/apk/release/app-release.apk /home/ap-van-hoa-so/data/ung-dung
    ```
-   Thư mục này được dịch vụ `web` phục vụ tại `https://<tên miền xã>/ung-dung/`. Màn hình tự kiểm tra bản mới lúc 03:30 hằng ngày, hoặc ngay khi trang quản trị gửi lệnh "Cập nhật ứng dụng". Ứng dụng tải tệp, kiểm tra SHA-256 và cài. Máy là Device Owner thì cài không cần hỏi. Bản mới nhất luôn có thêm liên kết cố định `https://<tên miền xã>/ung-dung/ap-van-hoa-so.apk` để tải khi lắp đặt; máy chủ chuyển liên kết này sang tệp có số phiên bản (`moi-nhat.txt`), nên tệp tải về mang tên `ap-van-hoa-so-<phiên bản>.apk`, ví dụ `ap-van-hoa-so-1.4.0.apk`.
+   Thư mục này được dịch vụ `web` phục vụ tại `https://<tên miền xã>/ung-dung/`. Màn hình tự kiểm tra bản mới lúc 03:30 hằng ngày, hoặc ngay khi trang quản trị gửi lệnh "Cập nhật ứng dụng". Từ 1.4.1 còn kiểm tra ngay khi có mạng trở lại, 2 phút sau khi khởi động và mỗi 6 giờ (hai lần cách nhau ít nhất 30 phút, lỗi thì thử lại sau 5 phút); bản tải về chỉ được cài khi không ai chạm màn hình trong 3 phút (tối đa chờ 6 giờ), vì cài xong ứng dụng khởi động lại (`TuCapNhat.kt`). Ứng dụng tải tệp, kiểm tra SHA-256 và cài. Máy là Device Owner thì cài không cần hỏi. Bản mới nhất luôn có thêm liên kết cố định `https://<tên miền xã>/ung-dung/ap-van-hoa-so.apk` để tải khi lắp đặt; máy chủ chuyển liên kết này sang tệp có số phiên bản (`moi-nhat.txt`), nên tệp tải về mang tên `ap-van-hoa-so-<phiên bản>.apk`, ví dụ `ap-van-hoa-so-1.4.0.apk`.
 
 ## Hỗ trợ từ xa
 - Ứng dụng cho phép gói hỗ trợ từ xa chạy cùng chế độ một ứng dụng (Lock Task): mặc định AnyDesk
@@ -52,7 +52,7 @@ Module `app` chỉ được thêm vào bản dựng khi máy có Android SDK (`A
   bấm chấp nhận nên không dùng cho hỗ trợ lâu dài (thử trên màn hình thật 21/12/2026).
 
 ## Bản thử nghiệm do CI dựng (khóa ký cố định)
-- Mỗi lần đẩy mã, CI dựng bản gỡ lỗi và đăng lên GitHub Releases, thẻ `man-hinh-thu-nghiem`, tệp `ap-van-hoa-so-<phiên bản>-thu-nghiem.apk` (ví dụ `ap-van-hoa-so-1.4.0-thu-nghiem.apk`) và tệp tên cố định `ap-van-hoa-so-thu-nghiem.apk` cho liên kết cũ.
+- Mỗi lần đẩy mã, CI dựng bản gỡ lỗi và đăng lên GitHub Releases, thẻ `man-hinh-thu-nghiem`, tệp `ap-van-hoa-so-<phiên bản>.apk` (ví dụ `ap-van-hoa-so-1.4.1.apk`) và tệp tên cố định `ap-van-hoa-so-thu-nghiem.apk` cho liên kết cũ. Từ 1.4.1 đây là bản phát hành (không gỡ lỗi), ký bằng khóa cố định của các màn hình đang chạy, nên màn hình đã cài tự cập nhật đè được.
 - Để mọi bản cùng chữ ký (màn hình cập nhật đè được, không phải gỡ cài), chủ kho thêm hai bí mật ở
   **Settings › Secrets and variables › Actions**:
   - `APVHS_KHOA_THU_NGHIEM`: nội dung tệp khóa `.jks` (PKCS12) mã hóa base64 một dòng (`base64 -w0 thu-nghiem.jks`).

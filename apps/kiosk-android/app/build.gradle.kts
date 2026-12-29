@@ -19,8 +19,8 @@ android {
         applicationId = "vn.trithuc.apvhs.manhinh"
         minSdk = 28            // Android 9 trở lên (màn hình cảm ứng thương mại phổ biến chạy Android 11–14)
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.4.0"
+        versionCode = 7
+        versionName = "1.4.1"
     }
     // Khóa ký bản thử nghiệm (CI lấy từ GitHub Secrets): mọi bản gỡ lỗi cùng chữ ký nên màn hình tự cập nhật được.
     val khoaThuNghiem = System.getenv("APVHS_KHOA_THU_NGHIEM_TEP").orEmpty()
@@ -45,7 +45,10 @@ android {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Có keystore.properties thì ký khóa phát hành; không có (CI) thì ký khóa cố định của các bản đang chạy,
+            // để màn hình đã cài tự cập nhật đè được, không phải gỡ ra cài lại.
             if (khoaKy.isNotEmpty()) signingConfig = signingConfigs.getByName("phatHanh")
+            else if (khoaThuNghiem.isNotEmpty()) signingConfig = signingConfigs.getByName("thuNghiem")
         }
     }
     compileOptions {

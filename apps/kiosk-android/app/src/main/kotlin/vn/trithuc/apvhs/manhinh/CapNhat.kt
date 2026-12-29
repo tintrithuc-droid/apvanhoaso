@@ -22,16 +22,18 @@ import kotlin.concurrent.thread
 object CapNhat {
     @Volatile private var dangChay = false
 
-    fun batDau(ctx: Context, tenMien: String): String {
+    /** [choRanh]: tải xong thì chờ tới khi màn hình rảnh mới cài (tự cập nhật); lệnh từ quản trị, kỹ thuật viên thì cài ngay. */
+    fun batDau(ctx: Context, tenMien: String, choRanh: Boolean = false): String {
         if (dangChay) return "dang_cap_nhat"
         dangChay = true
         thread(name = "cap-nhat", isDaemon = true) {
-            try { chay(ctx.applicationContext, tenMien) } catch (e: Exception) { Log.w("CapNhat", "Lỗi cập nhật", e) } finally { dangChay = false }
+            var loi = false
+            try { chay(ctx.applicationContext, tenMien, choRanh) } catch (e: Exception) { loi = true; Log.w("CapNhat", "Lỗi cập nhật", e) } finally { dangChay = false; TuCapNhat.ketQua(loi) }
         }
         return "dang_cap_nhat"
     }
 
-    private fun chay(ctx: Context, tenMien: String) {
+    private fun chay(ctx: Context, tenMien: String, choRanh: Boolean) {
         val j = JSONObject(docChu("https://$tenMien/ung-dung/phien-ban.json"))
         val ma = j.getLong("version_code")
         val hienTai = ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode
@@ -56,6 +58,11 @@ object CapNhat {
         }
         val thuc = md.digest().joinToString("") { "%02x".format(it) }
         if (thuc != sha) { tep.delete(); error("Sai SHA-256") }
+        // Cài xong ứng dụng khởi động lại: chờ không có ai chạm màn hình 3 phút (tối đa 6 giờ, quá thì cài luôn).
+        if (choRanh) {
+            val het = android.os.SystemClock.elapsedRealtime() + 6 * 3600_000L
+            while (!TuCapNhat.ranh() && android.os.SystemClock.elapsedRealtime() < het) Thread.sleep(30_000)
+        }
 
         val pi = ctx.packageManager.packageInstaller
         val tham = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {

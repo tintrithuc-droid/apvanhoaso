@@ -89,6 +89,7 @@ class ManHinhActivity : ComponentActivity() {
         ud.camBien.baoThayDoi = { co, kc, luong -> guiCamBien(co, kc, luong) }
         ud.camBien.ganVao(this)
         chinh.post(nhipDem)
+        TuCapNhat.batDau(this)
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -185,14 +186,15 @@ class ManHinhActivity : ComponentActivity() {
         finishAffinity(); exitProcess(0)
     }
 
-    /** Mỗi phút: giữ chế độ khóa; 03:30 tải lại trang (giải phóng bộ nhớ khi chạy nhiều ngày) và kiểm tra bản cập nhật. */
+    /** Mỗi phút: giữ chế độ khóa; 03:30 tải lại trang (giải phóng bộ nhớ khi chạy nhiều ngày) và kiểm tra bản cập nhật; định kỳ 6 giờ kiểm tra bản mới. */
     private val nhipDem = object : Runnable {
         override fun run() {
             val c = Calendar.getInstance()
             if (c.get(Calendar.HOUR_OF_DAY) == 3 && c.get(Calendar.MINUTE) >= 30 && ngayTaiLaiDem != c.get(Calendar.DAY_OF_YEAR)) {
                 ngayTaiLaiDem = c.get(Calendar.DAY_OF_YEAR); web?.reload()
-                ud.caiDat.tenMien?.let { CapNhat.batDau(this@ManHinhActivity, it) }
+                TuCapNhat.thu(this@ManHinhActivity, "03:30", batBuoc = true)
             }
+            TuCapNhat.nhip(this@ManHinhActivity)
             vaoCheDoKhoa()
             chinh.postDelayed(this, 60_000)
         }
@@ -230,6 +232,7 @@ class ManHinhActivity : ComponentActivity() {
         chinh.removeCallbacksAndMessages(null)
         ud.camBien.thao(); ud.camBien.baoThayDoi = null
         docTieng?.dong(); docTieng = null
+        TuCapNhat.dung(this)
         web?.destroy(); web = null
         super.onDestroy()
     }
@@ -247,6 +250,7 @@ class ManHinhActivity : ComponentActivity() {
     /** Lối vào ẩn cho kỹ thuật viên: 7 chạm vào góc trên trái trong 4 giây. Không chặn thao tác của trang web. */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            TuCapNhat.lanChamCuoi = SystemClock.elapsedRealtime()
             val goc = resources.displayMetrics.density * 80
             if (ev.x < goc && ev.y < goc) {
                 val bayGio = SystemClock.elapsedRealtime()
