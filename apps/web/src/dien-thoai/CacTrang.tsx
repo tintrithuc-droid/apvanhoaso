@@ -110,6 +110,7 @@ export function TrangChu({ dv }: { dv: DonVi }) {
       <form role="search" className="o-tim" onSubmit={(e: FormEvent) => { e.preventDefault(); if (q.trim()) dieuHuong(`/tim?q=${encodeURIComponent(q.trim())}`); }}>
         <BieuTuong ten="tim" co={20} />
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('goiYTim')} aria-label={t('timKiem')} enterKeyHint="search" />
+        <Lien href="/hoi" className="nut-micro" aria-label="Hỏi bằng giọng nói"><BieuTuong ten="micro" co={22} /></Lien>
       </form>
       {/* Giữ chỗ cho thẻ tin nổi bật khi đang tải: các khối bên dưới không bị đẩy xuống khi người dân đang đọc/chạm. */}
       {tin.du === undefined && !tin.loi && <div className="the-noi-bat the-giu-cho" aria-hidden="true" />}
@@ -655,6 +656,7 @@ export function TimKiem({ q }: { q: string }) {
       <form role="search" className="o-tim" onSubmit={(e) => { e.preventDefault(); dieuHuong(`/tim?q=${encodeURIComponent(o.trim())}`, true); }}>
         <BieuTuong ten="tim" co={20} />
         <input type="search" value={o} onChange={(e) => setO(e.target.value)} placeholder={t('goiYTim')} aria-label={t('timKiem')} autoFocus enterKeyHint="search" />
+        <Lien href={o.trim() ? `/hoi?q=${encodeURIComponent(o.trim())}` : '/hoi'} className="nut-micro" aria-label="Hỏi bằng giọng nói"><BieuTuong ten="micro" co={22} /></Lien>
       </form>
       {k && !dangTai && <p className="phu" role="status">{tong ? `${tong} ${t('ketQua')}` : t('khongThay')}</p>}
       {kqSp.length > 0 && <section aria-labelledby="h-k-sp"><h2 id="h-k-sp">{t('dacSan')}</h2><DsSanPham ds={kqSp} /></section>}

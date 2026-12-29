@@ -47,6 +47,7 @@ const DUONG: Record<string, string> = {
   lich: 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5M8 14h2M14 14h2M8 17h2',
   luu: 'M6 3h12v18l-6-4-6 4z',
   daLuu: 'M6 3h12v18l-6-4-6 4zM9 9l2 2 4-4',
+  micro: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3M8 21h8',
   chuTo: 'M3 19 8 5l5 14M4.8 14h6.4M14 19l3.5-9 3.5 9M15 16h5',
 };
 export type TenBieuTuong = keyof typeof DUONG;
