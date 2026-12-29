@@ -141,11 +141,17 @@ export function BieuMauNoiDung(p: { cu: NoiDung | null; laSach?: boolean; onXong
   const [aiHoTro, setAiHoTro] = useState(p.cu?.ai_ho_tro ?? false);
   const [nguon, setNguon] = useState(p.cu?.nguon ?? '');
   const [anhBia, setAnhBia] = useState<string | null>(p.cu?.anh_bia ?? null);
+  const [batDau, setBatDau] = useState(sangLocal(p.cu?.bat_dau ?? null));
+  const [ketThuc, setKetThuc] = useState(sangLocal(p.cu?.ket_thuc ?? null));
+  const [diaDiem, setDiaDiem] = useState(p.cu?.dia_diem ?? '');
+  const laSuKien = loai === 'su_kien';
 
   function gui(e: React.FormEvent) {
     e.preventDefault();
     const l: Record<string, string> = {};
     if (tieuDe.trim().length < 3) l.tieuDe = 'Tiêu đề cần ít nhất 3 ký tự.';
+    if (laSuKien && !batDau) l.batDau = 'Sự kiện cần có thời gian bắt đầu.';
+    if (laSuKien && batDau && ketThuc && new Date(ketThuc) < new Date(batDau)) l.ketThuc = 'Thời gian kết thúc phải sau thời gian bắt đầu.';
     if (tomTat.length > 500) l.tomTat = 'Tóm tắt tối đa 500 ký tự.';
     if (lichDang && lichGo && new Date(lichGo) <= new Date(lichDang)) l.lichGo = 'Thời điểm gỡ phải sau thời điểm đăng.';
     if (!kiem(l)) return;
@@ -154,6 +160,7 @@ export function BieuMauNoiDung(p: { cu: NoiDung | null; laSach?: boolean; onXong
         loai, tieu_de: tieuDe.trim(), tom_tat: tomTat, than_bai: thanBai, ap_id: apId ? Number(apId) : null,
         lich_dang: sangIso(lichDang), lich_go: sangIso(lichGo), ngon_ngu: p.cu?.ngon_ngu ?? 'vi', ai_ho_tro: aiHoTro,
         anh_bia: anhBia, nguon,
+        bat_dau: laSuKien ? sangIso(batDau) : null, ket_thuc: laSuKien ? sangIso(ketThuc) : null, dia_diem: laSuKien ? diaDiem.trim() : '',
       };
       p.onXong(p.cu ? await api.noiDung.sua(p.cu.id, b) : await api.noiDung.tao(b));
     });
@@ -181,8 +188,23 @@ export function BieuMauNoiDung(p: { cu: NoiDung | null; laSach?: boolean; onXong
           <textarea id="bm-tomTat" rows={2} value={tomTat} onChange={(e) => setTomTat(e.target.value)} maxLength={500} {...aria('tomTat')} />
           <span className="dem-ky-tu" aria-hidden="true">{tomTat.length}/500</span>
         </O>
+        {laSuKien && (
+          <div className="hai-cot">
+            <O id="batDau" nhan="Bắt đầu" batBuoc baoLoi={baoLoi('batDau')} goiY={`Màn hình hiện ở mục Tuần này ở ${TG.coSo} trong 7 ngày trước sự kiện.`}>
+              <input id="bm-batDau" type="datetime-local" value={batDau} onChange={(e) => setBatDau(e.target.value)} {...aria('batDau')} />
+            </O>
+            <O id="ketThuc" nhan="Kết thúc" baoLoi={baoLoi('ketThuc')} goiY="Để trống: tự ẩn sau giờ bắt đầu 3 tiếng.">
+              <input id="bm-ketThuc" type="datetime-local" value={ketThuc} onChange={(e) => setKetThuc(e.target.value)} {...aria('ketThuc')} />
+            </O>
+          </div>
+        )}
+        {laSuKien && (
+          <O id="diaDiem" nhan="Địa điểm" goiY={`Ví dụ: Nhà văn hóa ${TG.coSo}, Trạm Y tế ${TG.capTren}.`}>
+            <input id="bm-diaDiem" value={diaDiem} onChange={(e) => setDiaDiem(e.target.value)} maxLength={300} />
+          </O>
+        )}
         {!laSach && (
-          <O id="thanBai" nhan="Thân bài">
+          <O id="thanBai" nhan={laSuKien ? 'Nội dung chi tiết' : 'Thân bài'}>
             <textarea id="bm-thanBai" rows={9} value={thanBai} onChange={(e) => setThanBai(e.target.value)} />
           </O>
         )}

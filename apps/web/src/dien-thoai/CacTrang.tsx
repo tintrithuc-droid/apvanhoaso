@@ -7,16 +7,18 @@ import { useNgonNgu } from '../ngon-ngu';
 import { TG } from '../ten-goi';
 import { Anh, BieuTuong, KhungTai, NhanSao, useTai, type TenBieuTuong } from '../thanh-phan';
 import {
-  bangGio, chuChimBay, chuMoCua, coTheDoc, docTo, doanVan, dongNoiBat, dsAnhDiem, dungDoc, khoangCachM, ngayVN, thuVN, timVideo, trangThaiMoCua,
+  bangGio, chuChimBay, chuGioSuKien, chuMoCua, chuNgaySuKien, coTheDoc, docTo, doanVan, dongNoiBat, dsAnhDiem, dungDoc, khoangCachM, ngayVN, suKienCon, suKienDangDien,
+  thuVN, timVideo, trangThaiMoCua,
 } from '../tien-ich';
 import { useViTri } from '../vi-tri';
 import { BaoViTri, ChuCach, khoangCachToi, NutViTri } from './ChiDuong';
+import { taiLich } from './MangVe';
 
 const BanDo = lazy(() => import('../BanDo').then((m) => ({ default: m.BanDo })));
 
 const TEN_LOAI_ND: Record<LoaiNoiDung, [string, string]> = {
   tin: ['Tin tức', 'News'], lich_su: ['Lịch sử, truyền thống', 'History'], sach: ['Sách điện tử', 'E-books'],
-  anh: ['Album ảnh', 'Photos'], video: ['Video', 'Videos'],
+  anh: ['Album ảnh', 'Photos'], video: ['Video', 'Videos'], su_kien: ['Lịch sắp tới', 'Events'],
 };
 const KHOA_AP = 'apvhs.ap';
 const apDaChon = () => { try { return localStorage.getItem(KHOA_AP); } catch { return null; } };
@@ -84,10 +86,11 @@ const LOI_TAT: { loai: LoaiNoiDung; khoa: 'tinTuc' | 'lichSu' | 'sach' | 'anhVid
 ];
 
 export function TrangChu({ dv }: { dv: DonVi }) {
-  const { t } = useNgonNgu();
+  const { t, n } = useNgonNgu();
   const ap = apDaChon();
   const dsAp = useTai(() => api.dsAp(), []);
   const tin = useTai(() => api.noiDung({ ap: ap ?? undefined, loai: 'tin', so_luong: 6 }), [ap]);
+  const suKien = useTai(() => api.noiDung({ ap: ap ?? undefined, loai: 'su_kien', so_luong: 3 }), [ap]);
   const sp = useTai(() => api.sanPham({ ap: ap ?? undefined }), [ap]);
   const diem = useTai(() => api.diem(), []);
   const tenAp = dsAp.du?.find((a) => a.ma === ap)?.ten;
@@ -117,6 +120,12 @@ export function TrangChu({ dv }: { dv: DonVi }) {
             <strong>{noiBat.tieu_de}</strong>
           </div>
         </Lien>
+      )}
+      {suKien.du && suKien.du.length > 0 && (
+        <section aria-labelledby="h-tuan-nay" className="tuan-nay">
+          <div className="hang-tieu-de"><h2 id="h-tuan-nay"><BieuTuong ten="lich" co={22} /> {n === 'en' ? 'Coming up' : `Sắp tới ở ${TG.coSo}`}</h2><Lien href="/tin?loai=su_kien">{t('xemTatCa')}</Lien></div>
+          <DsNoiDung ds={suKien.du} />
+        </section>
       )}
       <div className="luoi-loi-tat">
         {LOI_TAT.map((l) => (
@@ -172,10 +181,14 @@ function DsNoiDung({ ds }: { ds: NoiDung[] }) {
     <ul className="ds-the">
       {ds.map((d) => (
         <li key={d.id}><Lien href={`/noi-dung/${d.id}`} className="the-dong">
-          <Anh src={d.anh_bia} alt="" className="anh-dong" />
+          {d.loai === 'su_kien' && d.bat_dau
+            ? <span className={`o-ngay${suKienDangDien(d) ? ' dang' : ''}`} aria-hidden="true"><b>{ngayVN(d.bat_dau).slice(0, 2)}</b>Th {ngayVN(d.bat_dau).slice(3, 5)}</span>
+            : <Anh src={d.anh_bia} alt="" className="anh-dong" />}
           <span className="the-dong-chu">
             <strong>{d.tieu_de}</strong>
-            <span className="phu">{TEN_LOAI_ND[d.loai][n === 'en' ? 1 : 0]}{d.ngay_duyet ? ` · ${ngayVN(d.ngay_duyet, 'ngan', n)}` : ''}{d.so_trang ? ` · ${d.so_trang} ${t('trang').toLowerCase()}` : ''}</span>
+            {d.loai === 'su_kien' && d.bat_dau
+              ? <span className="phu">{suKienDangDien(d) ? 'Đang diễn ra' : chuNgaySuKien(d.bat_dau)} · {chuGioSuKien(d)}{d.dia_diem ? ` · ${d.dia_diem}` : ''}</span>
+              : <span className="phu">{TEN_LOAI_ND[d.loai][n === 'en' ? 1 : 0]}{d.ngay_duyet ? ` · ${ngayVN(d.ngay_duyet, 'ngan', n)}` : ''}{d.so_trang ? ` · ${d.so_trang} ${t('trang').toLowerCase()}` : ''}</span>}
           </span>
         </Lien></li>
       ))}
@@ -260,6 +273,13 @@ export function ChiTietNoiDung({ id }: { id: number }) {
                 <>
                   {video.tep ? <video src={video.tep} controls preload="metadata" className="video" poster={d.anh_bia ?? undefined} />
                     : d.anh_bia && <Anh src={d.anh_bia} alt="" className="anh-dau" />}
+                  {d.loai === 'su_kien' && d.bat_dau && (
+                    <div className={`the-lich${suKienDangDien(d) ? ' dang' : ''}`}>
+                      <p><BieuTuong ten="lich" co={22} /><span><strong>{chuNgaySuKien(d.bat_dau)}, {ngayVN(d.bat_dau, 'ngan', n)}</strong>{chuGioSuKien(d)}{suKienDangDien(d) ? ' · Đang diễn ra' : !suKienCon(d) ? ' · Đã kết thúc' : ''}</span></p>
+                      {d.dia_diem && <p><BieuTuong ten="dinhVi" co={22} /><span><strong>{d.dia_diem}</strong>Địa điểm</span></p>}
+                      {suKienCon(d) && <button type="button" className="nut nut-chinh" onClick={() => taiLich(d)}><BieuTuong ten="lich" co={20} /> Thêm vào lịch điện thoại</button>}
+                    </div>
+                  )}
                   <div className="hang-nut"><NutNghe vanBan={vanBan} id={d.id} /></div>
                   {d.tom_tat && <p className="tom-tat">{d.tom_tat}</p>}
                   {doanVan(d.than_bai).map((p, k) => <p key={k}>{p}</p>)}

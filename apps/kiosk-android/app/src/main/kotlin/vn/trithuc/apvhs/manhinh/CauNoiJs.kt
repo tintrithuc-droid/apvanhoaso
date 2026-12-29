@@ -27,12 +27,16 @@ class CauNoiJs(private val mh: ManHinhActivity) {
         put("ma_may", Settings.Secure.getString(mh.contentResolver, Settings.Secure.ANDROID_ID) ?: "")
         put("chu_thiet_bi", QuanTriThietBi.laChuThietBi(mh))
         put("webview", phienBanWebView())
+        // Từ 1.3.0: báo khoảng cách liên tục khi có người (thang tương tác 5 tầng) và giảm sáng theo tầng.
+        put("luong_khoang_cach", true)
         QuanTriThietBi.loiChinhSach.takeIf { it.isNotEmpty() }?.let { put("loi_chinh_sach", it.joinToString("; ").take(300)) }
     }.toString()
 
     private fun laManHinh() = mh.duongDanChinh.let { it == "/man-hinh" || it.startsWith("/man-hinh/") }
 
     @JavascriptInterface fun datManHinh(bat: Boolean) = mh.runOnUiThread { mh.datManHinh(bat) }
+
+    @JavascriptInterface fun datDoSang(phanTram: Int) = mh.runOnUiThread { mh.datDoSang(phanTram) }
 
     @JavascriptInterface fun khoiDongLai() { if (laManHinh()) mh.runOnUiThread { mh.khoiDongLaiUngDung() } }
 

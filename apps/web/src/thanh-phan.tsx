@@ -40,6 +40,10 @@ const DUONG: Record<string, string> = {
   tien: 'M12 3v18M16 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H7',
   xe: 'M3 13l2-6h14l2 6v5H3zM3 13h18M7 18v2M17 18v2M7 15.5h.01M17 15.5h.01',
   hoiDap: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01',
+  lich: 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5M8 14h2M14 14h2M8 17h2',
+  luu: 'M6 3h12v18l-6-4-6 4z',
+  daLuu: 'M6 3h12v18l-6-4-6 4zM9 9l2 2 4-4',
+  chuTo: 'M3 19 8 5l5 14M4.8 14h6.4M14 19l3.5-9 3.5 9M15 16h5',
 };
 export type TenBieuTuong = keyof typeof DUONG;
 /** Biểu tượng cho từng loại bước đi (chỉ đường). */

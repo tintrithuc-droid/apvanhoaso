@@ -1,5 +1,5 @@
 import type {
-  CauHinhManHinh, DeNghi, DongLenh, LenhManHinh, LichPhat, LichPhatVao, ManHinh, MucCuaToi, ThongKe, Tuyen, TuyenVao,
+  CauHinhManHinh, DeNghi, DongCamBien, DongLenh, LenhManHinh, LichPhat, LichPhatVao, ManHinh, MucCuaToi, ThongKe, Tuyen, TuyenVao,
   Ap, Diem, DiemVao, DongNhatKy, HoSoAp, KetQuaThuDuong, MucCho, NoiDung, NoiDungVao, SanPham, SanPhamVao, Toi, TongQuan, TrangSach, TrangThai,
 } from './kieu';
 
@@ -73,6 +73,7 @@ export function taoApi(layToken: LayToken, goc = '/api/v1') {
     voHieuManHinh: (id: number) => goi<{ ok: true }>('POST', `/quan-tri/man-hinh/${id}/vo-hieu`),
     guiLenh: (id: number, lenh: LenhManHinh) => goi<unknown>('POST', `/quan-tri/man-hinh/${id}/lenh`, { lenh }),
     dsLenh: (id: number) => goi<DongLenh[]>('GET', `/quan-tri/man-hinh/${id}/lenh`),
+    nhatKyCamBien: (id: number, sau = 0, phut = 10) => goi<{ bat: boolean; su_kien: DongCamBien[] }>('GET', `/quan-tri/man-hinh/${id}/nhat-ky-cam-bien${qs({ sau, phut })}`),
     giaoDien: () => goi<{ xa: string; ap: { id: number; ma: string; ten: string; giao_dien: string | null }[] }>('GET', '/quan-tri/giao-dien'),
     luuGiaoDien: (b: { xa?: string; ap?: { id: number; giao_dien: string | null }[] }) => goi<{ ok: true }>('PUT', '/quan-tri/giao-dien', b),
     lichPhat: () => goi<LichPhat[]>('GET', '/quan-tri/lich-phat'),

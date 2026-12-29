@@ -65,25 +65,25 @@ export const KICH_BAN: KichBan[] = [
   {
     ma: 'den-xem', ten: 'Bà con đến xem rồi đi',
     moTa: 'Một người đi từ 4 m lại gần, đứng xem ở 1 m trong 20 giây rồi bước đi.',
-    mongDoi: 'Màn hình đang trình chiếu hiện lời chào mời chạm, cộng 1 lượt người đến; người đi rồi, vắng đủ thời gian giữ thì bộ lọc báo người đã đi.',
+    mongDoi: 'Từ 4 m: tầng 1 Thu hút (sáng, chữ lớn). Đứng ở 1 m đủ 2 giây: tầng 2 Mời, hiện lời chào một lần, +1 lượt dừng lại. Rời đi 10 giây: về Thu hút rồi Nghỉ.',
     buoc: [{ tu: 0, den: 2, dau: null }, { tu: 2, den: 6, dau: 4, cuoi: 1 }, { tu: 6, den: 26, dau: 1 }, { tu: 26, den: 29, dau: 1, cuoi: 4.5 }, { tu: 29, den: 31, dau: null }],
   },
   {
     ma: 'di-ngang-xa', ten: 'Người đi ngang ở xa',
     moTa: 'Một người đi ngang cách màn hình 3 m trong 6 giây.',
-    mongDoi: 'Với khoảng cách kích hoạt mặc định 1,5 m: ngoài vùng nên màn hình không phản ứng, không tính lượt.',
+    mongDoi: 'Trong vùng xa nhưng không vào vùng gần: chỉ Thu hút (sáng, chữ lớn), không chào; +1 lượt đi qua, không tính dừng lại.',
     buoc: [{ tu: 0, den: 1, dau: null }, { tu: 1, den: 7, dau: 3.2, cuoi: 2.8 }, { tu: 7, den: 9, dau: null }],
   },
   {
     ma: 'luot-qua', ten: 'Lướt qua sát màn hình',
     moTa: 'Một người đi vụt qua ở 0,8 m trong chưa đến nửa giây.',
-    mongDoi: 'Với độ nhạy 5 trở xuống, bộ lọc bỏ qua (chưa đủ số lần đọc liên tiếp); độ nhạy 6 trở lên thì tính là có người.',
+    mongDoi: 'Chưa ở yên đủ 2 giây trong vùng gần nên không chào. Độ nhạy 5 trở xuống bộ lọc bỏ qua hẳn; 6 trở lên thì tính 1 lượt đi qua.',
     buoc: [{ tu: 0, den: 1, dau: null }, { tu: 1, den: 1.4, dau: 0.8 }, { tu: 1.4, den: 4, dau: null }],
   },
   {
     ma: 'dong-nguoi', ten: 'Nhiều người đến liên tục',
     moTa: 'Người thứ nhất đứng xem, rời đi; 3 giây sau người khác đến (chưa hết thời gian giữ).',
-    mongDoi: 'Chỉ tính 1 lượt vì người sau đến khi bộ lọc vẫn đang giữ trạng thái có người; màn hình không tắt mở chập chờn.',
+    mongDoi: 'Người sau đến khi chưa hết thời gian giữ: vẫn 1 lượt đi qua, chào đúng 1 lần (chống chào lặp 3 phút); màn hình không tắt mở chập chờn.',
     buoc: [{ tu: 0, den: 1, dau: null }, { tu: 1, den: 12, dau: 1.2 }, { tu: 12, den: 15, dau: null }, { tu: 15, den: 28, dau: 1 }, { tu: 28, den: 30, dau: null }],
   },
 ];

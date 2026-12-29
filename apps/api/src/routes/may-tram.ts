@@ -29,12 +29,26 @@ export const CAU_HINH_MAC_DINH = {
   am_luong: 60,
   doc_tu_dong: false,        // tự đọc to tiêu đề khi có người đến
   giao_dien: null as string | null,   // null = theo ấp, rồi theo xã
+  // Thang tương tác 5 tầng (Kịch bản thử nghiệm thực tế, mục II). Cần ứng dụng màn hình 1.3.0 báo khoảng cách liên tục;
+  // ứng dụng cũ chỉ báo có/không có người nên màn hình tự dùng cách cũ (có người là mời).
+  tuong_tac: {
+    bat: true,
+    vung_xa_m: 4, vung_gan_m: 1.2, o_yen_giay: 2, giu_sau_roi_giay: 10,
+    tam_biet_giay: 30, hien_tam_biet_giay: 5, nghi_sau_giay: 30, giam_sang: true,
+    chao_cach_phut: 3, dong_nguoi_phut: 5, het_dong_nguoi_phut: 10,
+    nhat_ky_thu: false,      // chế độ thử nghiệm: ghi nhật ký sự kiện chi tiết (không hình ảnh), giữ 30 ngày
+    luan_phien_cho: false,   // luân phiên kiểu nội dung chờ A/B/C theo ngày
+  },
 };
 export type CauHinhManHinh = typeof CAU_HINH_MAC_DINH;
 
 export function hopNhatCauHinh(rieng: Record<string, unknown> | null | undefined): CauHinhManHinh {
   const r = (rieng ?? {}) as Partial<CauHinhManHinh>;
-  return { ...CAU_HINH_MAC_DINH, ...r, nhan_biet: { ...CAU_HINH_MAC_DINH.nhan_biet, ...(r.nhan_biet ?? {}) } };
+  return {
+    ...CAU_HINH_MAC_DINH, ...r,
+    nhan_biet: { ...CAU_HINH_MAC_DINH.nhan_biet, ...(r.nhan_biet ?? {}) },
+    tuong_tac: { ...CAU_HINH_MAC_DINH.tuong_tac, ...(r.tuong_tac ?? {}) },
+  };
 }
 
 interface ManHinh { id: number; ap_id: number | null; ten: string; cau_hinh: Record<string, unknown> }
@@ -43,7 +57,7 @@ declare module 'fastify' {
 }
 
 const COT_ND = `n.id, n.loai, n.tieu_de, n.tom_tat, n.than_bai, n.ap_id, n.lich_dang, n.lich_go, n.ngon_ngu, n.ai_ho_tro, n.anh_bia,
-  n.nguon, n.ngay_duyet, n.ngay_sua`;
+  n.nguon, n.ngay_duyet, n.ngay_sua, n.bat_dau, n.ket_thuc, n.dia_diem`;
 const LIEN_HE = `CASE WHEN x.cong_khai_lien_he THEN x.lien_he ELSE NULL END AS lien_he`;
 
 /** Gói đồng bộ cho một màn hình (id 0 = màn hình giả lập của môi trường thử radar: không ghi gì vào CSDL). */
@@ -73,7 +87,7 @@ async function goiDongBo(req: FastifyRequest, mh: ManHinh, tu: string) {
     `SELECT id, ten, mo_ta, ap_id, ds_diem, thoi_luong, thu_tu, ngay_sua FROM tuyen WHERE cong_khai AND ngay_sua > $1`, [tu])).rows;
   const lichPhat = (await req.db.query(
     `SELECT id, ten, tu_ngay::text AS tu_ngay, den_ngay::text AS den_ngay, to_char(gio_bat_dau, 'HH24:MI') AS gio_bat_dau,
-       to_char(gio_ket_thuc, 'HH24:MI') AS gio_ket_thuc, ngay_trong_tuan, noi_dung_ids, che_do, uu_tien
+       to_char(gio_ket_thuc, 'HH24:MI') AS gio_ket_thuc, ngay_trong_tuan, noi_dung_ids, che_do, uu_tien, khung_hop
      FROM lich_phat WHERE bat AND (ap_id IS NULL OR ap_id = $1) AND (den_ngay IS NULL OR den_ngay >= current_date)
      ORDER BY uu_tien DESC, id`, [mh.ap_id])).rows;
   const ndCongKhai = new Set(noiDung.map((n) => Number(n.id)));
@@ -265,7 +279,7 @@ export const tuyenMayTram: FastifyPluginAsync = async (app) => {
               type: 'object', additionalProperties: false, required: ['ngay', 'loai', 'so_luong'],
               properties: {
                 ngay: { type: 'string', format: 'date' },
-                loai: { type: 'string', enum: ['co_nguoi_den', 'luot_cham', 'xem_noi_dung', 'xem_diem', 'xem_san_pham', 'nghe_doc'] },
+                loai: { type: 'string', enum: ['co_nguoi_den', 'dung_lai', 'luot_cham', 'xem_noi_dung', 'xem_diem', 'xem_san_pham', 'nghe_doc', 'luu_mang_ve'] },
                 doi_tuong_id: { type: 'integer', minimum: 0 },
                 so_luong: { type: 'integer', minimum: 0, maximum: 100000 },
               },
@@ -278,6 +292,45 @@ export const tuyenMayTram: FastifyPluginAsync = async (app) => {
     const mh = mayCua(req);
     await ghiThongKe(req.db, req.body.muc.map((m) => ({ ...m, ap_id: mh.ap_id ?? 0, nguon: 'man_hinh' })), 31);
     return { ok: true, so_muc: req.body.muc.length };
+  });
+
+  // Nhật ký cảm biến của chế độ thử nghiệm: thời điểm, sự kiện, tầng, khoảng cách (không hình ảnh, không dữ liệu cá nhân).
+  // Chỉ nhận khi quản trị bật "nhật ký thử nghiệm" cho màn hình; giữ 30 ngày.
+  app.post<{ Body: { su_kien: { luc: string; su_kien: string; tang: number; khoang_cach_m: number | null }[] } }>('/nhat-ky-cam-bien', {
+    onRequest: xacThucMay,
+    config: { rateLimit: { max: 120, timeWindow: '1 minute' } },
+    schema: {
+      ...tag, summary: 'Gửi nhật ký cảm biến (chế độ thử nghiệm)',
+      body: {
+        type: 'object', additionalProperties: false, required: ['su_kien'],
+        properties: {
+          su_kien: {
+            type: 'array', maxItems: 300,
+            items: {
+              type: 'object', additionalProperties: false, required: ['luc', 'su_kien', 'tang'],
+              properties: {
+                luc: { type: 'string', format: 'date-time' },
+                su_kien: { type: 'string', pattern: '^[a-z_]{2,30}$' },
+                tang: { type: 'integer', minimum: 0, maximum: 4 },
+                khoang_cach_m: { type: ['number', 'null'], minimum: 0, maximum: 20 },
+              },
+            },
+          },
+        },
+      },
+    },
+  }, async (req) => {
+    const mh = mayCua(req);
+    if (!hopNhatCauHinh(mh.cau_hinh).tuong_tac.nhat_ky_thu) return { ok: true, so_muc: 0, ghi: false };
+    // Bỏ mốc lệch quá xa (đồng hồ thiết bị sai): chỉ nhận trong 1 ngày qua đến 5 phút tới.
+    await req.db.query(
+      `INSERT INTO nhat_ky_cam_bien (man_hinh_id, luc, su_kien, tang, khoang_cach_m)
+       SELECT $1, t.luc, t.su_kien, t.tang, t.khoang_cach_m FROM jsonb_to_recordset($2::jsonb)
+         AS t(luc timestamptz, su_kien text, tang smallint, khoang_cach_m real)
+       WHERE t.luc BETWEEN now() - interval '1 day' AND now() + interval '5 minutes'`, [mh.id, JSON.stringify(req.body.su_kien)]);
+    // Dọn bản ghi quá 30 ngày (rẻ nhờ chỉ mục theo màn hình, thời điểm).
+    await req.db.query(`DELETE FROM nhat_ky_cam_bien WHERE man_hinh_id = $1 AND luc < now() - interval '30 days'`, [mh.id]);
+    return { ok: true, so_muc: req.body.su_kien.length, ghi: true };
   });
 };
 

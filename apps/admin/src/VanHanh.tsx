@@ -5,10 +5,11 @@ import { BieuTuong } from './BieuTuong';
 import { TG } from './CauHinhContext';
 import { ChonAnh } from './ChonAnh';
 import { HopThoai } from './HopThoai';
+import { BangKhoangCach } from './BangKhoangCach';
 import { GIAO_DIEN as BO_GIAO_DIEN } from '@apvhs/ui-tokens';
 import {
-  TEN_LENH, TEN_LOAI_THONG_KE, TEN_TRUONG, laNguoiDuyet, ngayGio, so, truoc,
-  type Ap, type CauHinhManHinh, type DeNghi, type DongLenh, type LenhManHinh, type LichPhat, type LichPhatVao, type ManHinh,
+  TEN_LENH, TEN_LOAI_THONG_KE, TEN_TRUONG, TUONG_TAC_MAC_DINH, laNguoiDuyet, ngayGio, so, truoc,
+  type Ap, type CauHinhManHinh, type CauHinhTuongTac, type DeNghi, type DongLenh, type LenhManHinh, type LichPhat, type LichPhatVao, type ManHinh,
   type MucCuaToi, type NoiDung, type ThongKe, type Tuyen, type TuyenVao,
 } from './kieu';
 import { BaoLoi, DangTai, DauTrang, NhanTrangThai, Rong, TheSo, ThongBao } from './ThanhPhan';
@@ -160,9 +161,13 @@ function ChiTietManHinh(p: { mh: ManHinh; dsAp: Ap[]; onDong: () => void; onDoi:
   const nb = ch.nhan_biet;
   useEffect(() => { api.dsLenh(p.mh.id).then(setLenh).catch(() => undefined); }, [api, p.mh.id]);
   const doiNb = (m: Partial<CauHinhManHinh['nhan_biet']>) => setCh({ ...ch, nhan_biet: { ...nb, ...m } });
+  const tt: CauHinhTuongTac = { ...TUONG_TAC_MAC_DINH, ...(ch.tuong_tac ?? {}) };
+  const doiTt = (m: Partial<CauHinhTuongTac>) => setCh({ ...ch, tuong_tac: { ...tt, ...m } });
+  const daLuuNhatKy = !!p.mh.cau_hinh.tuong_tac?.nhat_ky_thu;
   async function luu(e: FormEvent) {
     e.preventDefault();
-    if (!bm.kiem({ ...(ch.gio_tat <= ch.gio_bat ? { gio_tat: 'Giờ tắt phải sau giờ bật' } : {}), ...(ten.trim().length < 2 ? { tenmh: 'Nhập tên' } : {}), ...(ch.nhan_biet.nguon === 'radar' ? loiKetNoiRadar(ch.nhan_biet) : {}) })) return;
+    if (!bm.kiem({ ...(ch.gio_tat <= ch.gio_bat ? { gio_tat: 'Giờ tắt phải sau giờ bật' } : {}),
+      ...(tt.bat && tt.vung_gan_m >= tt.vung_xa_m ? { vung_gan: 'Vùng gần phải nhỏ hơn vùng xa' } : {}), ...(ten.trim().length < 2 ? { tenmh: 'Nhập tên' } : {}), ...(ch.nhan_biet.nguon === 'radar' ? loiKetNoiRadar(ch.nhan_biet) : {}) })) return;
     await bm.luu(async () => {
       await api.suaManHinh(p.mh.id, { ten: ten.trim(), ap_id: apId ? Number(apId) : null, cau_hinh: ch });
       p.onDoi('Đã lưu cấu hình. Màn hình nhận cấu hình mới ở lần báo tình trạng tiếp theo (trong khoảng 1 phút).');
@@ -197,7 +202,13 @@ function ChiTietManHinh(p: { mh: ManHinh; dsAp: Ap[]; onDong: () => void; onDoi:
                 <a href={`/thu-radar?${new URLSearchParams({ ...(apId ? { ap_id: apId } : {}), kc: String(nb.khoang_cach_m), dn: String(nb.do_nhay), giu: String(nb.giu_giay), cho: String(ch.cho_sau_giay), doc: ch.doc_tu_dong ? '1' : '0' })}`} target="_blank" rel="noopener">Mở môi trường thử radar</a> (giả lập, không cần radar thật).</p>
             )}
             {nb.nguon === 'camera' && <p className="goi-y">Camera chỉ xử lý trên máy để biết có người đứng trước màn hình, không lưu và không gửi hình ảnh.</p>}
-            {nb.nguon !== 'tat' && (
+            {nb.nguon === 'radar' && tt.bat && (
+              <div className="hai-cot">
+                <O id="dn" nhan={`Độ nhạy: ${nb.do_nhay}/9`}><input id="bm-dn" type="range" min={1} max={9} value={nb.do_nhay} onChange={(e) => doiNb({ do_nhay: Number(e.target.value) })} /></O>
+                <p className="goi-y">Khoảng cách và thời gian giữ đặt ở khung <strong>Tương tác 5 tầng</strong> bên dưới.</p>
+              </div>
+            )}
+            {nb.nguon !== 'tat' && !(nb.nguon === 'radar' && tt.bat) && (
               <div className="hai-cot">
                 <O id="kc" nhan={`Khoảng cách nhận biết: ${nb.khoang_cach_m.toLocaleString('vi-VN')} m`}><input id="bm-kc" type="range" min={0.5} max={5} step={0.5} value={nb.khoang_cach_m} onChange={(e) => doiNb({ khoang_cach_m: Number(e.target.value) })} /></O>
                 <O id="dn" nhan={`Độ nhạy: ${nb.do_nhay}/9`}><input id="bm-dn" type="range" min={1} max={9} value={nb.do_nhay} onChange={(e) => doiNb({ do_nhay: Number(e.target.value) })} /></O>
@@ -206,6 +217,7 @@ function ChiTietManHinh(p: { mh: ManHinh; dsAp: Ap[]; onDong: () => void; onDoi:
             )}
             {nb.nguon === 'radar' && <KetNoiRadar nb={nb} doiNb={doiNb} baoLoi={bm.baoLoi} />}
           </fieldset>
+          {nb.nguon === 'radar' && <CauHinhNamTang tt={tt} doiTt={doiTt} baoLoi={bm.baoLoi} aria={bm.aria} />}
           <div className="hai-cot">
             <O id="gio_bat" nhan="Giờ bật"><input id="bm-gio_bat" type="time" value={ch.gio_bat} onChange={(e) => setCh({ ...ch, gio_bat: e.target.value })} /></O>
             <O id="gio_tat" nhan="Giờ tắt" baoLoi={bm.baoLoi('gio_tat')}><input id="bm-gio_tat" type="time" value={ch.gio_tat} onChange={(e) => setCh({ ...ch, gio_tat: e.target.value })} {...bm.aria('gio_tat')} /></O>
@@ -232,6 +244,7 @@ function ChiTietManHinh(p: { mh: ManHinh; dsAp: Ap[]; onDong: () => void; onDoi:
             <dt>Đồng bộ gần nhất</dt><dd>{p.mh.lan_dong_bo_cuoi ? ngayGio(p.mh.lan_dong_bo_cuoi) : '—'}</dd>
             {p.mh.han_kich_hoat && <><dt>Mã kích hoạt hết hạn</dt><dd>{ngayGio(p.mh.han_kich_hoat)}</dd></>}
           </dl>
+          {nb.nguon === 'radar' && <><h3>Khoảng cách radar trực tiếp</h3><BangKhoangCach manHinhId={p.mh.id} tt={{ ...TUONG_TAC_MAC_DINH, ...(p.mh.cau_hinh.tuong_tac ?? {}) }} dangBat={daLuuNhatKy && hoatDong} /></>}
           <h3>Lệnh từ xa</h3>
           {hoatDong ? (
             <div className="hang-nut">
@@ -356,7 +369,7 @@ export function TrangLichPhat() {
             <tbody>
               {ds.map((l) => (
                 <tr key={l.id}>
-                  <td><strong>{l.ten}</strong><p className="phu nho-chu">{l.che_do === 'chi_phat' ? 'Chỉ phát các nội dung này' : 'Xen kẽ với nội dung thường'} · ưu tiên {l.uu_tien}</p></td>
+                  <td><strong>{l.ten}</strong><p className="phu nho-chu">{l.che_do === 'chi_phat' ? 'Chỉ phát các nội dung này' : 'Xen kẽ với nội dung thường'} · ưu tiên {l.uu_tien}{l.khung_hop ? ' · khung giờ họp' : ''}</p></td>
                   <td>{l.ap_ten ?? `Mọi ${TG.coSo}`}</td>
                   <td className="nho-chu">{l.gio_bat_dau}–{l.gio_ket_thuc}<br />{l.ngay_trong_tuan.length === 7 ? 'Hằng ngày' : l.ngay_trong_tuan.map((d) => THU[d - 1]).join(', ')}
                     {(l.tu_ngay || l.den_ngay) && <><br />{l.tu_ngay ?? '…'} → {l.den_ngay ?? '…'}</>}</td>
@@ -445,6 +458,7 @@ function BieuMauLich(p: { ban: LichPhat | null; dsAp: Ap[]; onDong: () => void; 
           </select>
           {bm.baoLoi('nd')}
         </fieldset>
+        <label className="o-chon"><input type="checkbox" checked={!!b.khung_hop} onChange={(e) => setB({ ...b, khung_hop: e.target.checked })} /> Đây là khung giờ họp: màn hình tự chuyển chế độ đông người (không chào, không phát âm thanh)</label>
         <label className="o-chon"><input type="checkbox" checked={b.bat} onChange={(e) => setB({ ...b, bat: e.target.checked })} /> Bật lịch này</label>
         <NutBieuMau dangLuu={bm.dangLuu} onHuy={p.onDong} nhan="Lưu lịch" />
       </form>
@@ -509,6 +523,14 @@ export function TrangThongKe() {
             <TheSo nhan="Lượt quét QR" gia={so(tong('quet_qr'))} bieuTuong="qr" mau="o3" />
             <TheSo nhan="Lượt mở trên điện thoại" gia={so(tong('mo_trang'))} bieuTuong="ngoai" mau="o4" />
           </div>
+          {(tong('dung_lai') > 0 || tong('luu_mang_ve') > 0) && (
+            <div className="luoi-so" aria-label="Hiệu quả tương tác 5 tầng">
+              <TheSo nhan="Lượt dừng lại xem (đứng gần)" gia={so(tong('dung_lai'))} bieuTuong="manHinh" mau="o5"
+                phu={tong('co_nguoi_den') > 0 ? `${Math.round((tong('dung_lai') / tong('co_nguoi_den')) * 100)}% số lượt có người đến` : undefined} />
+              <TheSo nhan="Lượt chạm sau khi dừng lại" gia={tong('dung_lai') > 0 ? `${Math.round((Math.min(tong('luot_cham'), tong('dung_lai')) / tong('dung_lai')) * 100)}%` : '—'} bieuTuong="xem" mau="o2" phu="Tỷ lệ chuyển từ Mời sang Đang dùng" />
+              <TheSo nhan="Lượt lưu mang về điện thoại" gia={so(tong('luu_mang_ve'))} bieuTuong="taiVe" mau="o6" />
+            </div>
+          )}
           <div className="the">
             <h2>Lượt người đến và mở trang theo ngày</h2>
             <div className="bieu-do-cot" role="img" aria-label={`Biểu đồ ${ngay.length} ngày, cao nhất ${lonNhat} lượt. Số liệu chi tiết ở bảng bên dưới.`}>
@@ -920,4 +942,44 @@ export function loiKetNoiRadar(nb: CauHinhManHinh['nhan_biet']): Record<string, 
     if (v && !v.split('|').every((m) => LA_HEX(m.trim()))) loi[k] = 'Mỗi mẫu gồm cặp chữ số hex, các mẫu cách nhau dấu |.';
   }
   return loi;
+}
+
+/** Cấu hình thang tương tác 5 tầng: vùng xa, vùng gần, thời gian chuyển tầng, chế độ đông người, thử nghiệm. */
+function CauHinhNamTang({ tt, doiTt, baoLoi, aria }: {
+  tt: CauHinhTuongTac; doiTt: (m: Partial<CauHinhTuongTac>) => void; baoLoi: (k: string) => ReactNode; aria: (k: string) => Record<string, unknown>;
+}) {
+  const soO = (id: keyof CauHinhTuongTac, nhan: string, min: number, max: number, goiY?: string) => (
+    <O id={id} nhan={nhan} goiY={goiY}><input id={`bm-${id}`} type="number" min={min} max={max} value={tt[id] as number}
+      onChange={(e) => doiTt({ [id]: Math.min(max, Math.max(min, Number(e.target.value))) } as Partial<CauHinhTuongTac>)} /></O>
+  );
+  return (
+    <fieldset className="nhom-o">
+      <legend>Tương tác 5 tầng</legend>
+      <label className="o-chon"><input type="checkbox" checked={tt.bat} onChange={(e) => doiTt({ bat: e.target.checked })} /> Dùng thang 5 tầng: Nghỉ → Thu hút → Mời → Đang dùng → Tạm biệt</label>
+      {tt.bat ? (
+        <>
+          <p className="goi-y">Ở <strong>vùng xa</strong> màn hình sáng lên, hiện nội dung chữ to (Thu hút). Đến <strong>vùng gần</strong> và đứng yên
+            vài giây thì chào và mời chạm (Mời). Cần ứng dụng màn hình 1.3.0 trở lên; bản cũ hơn vẫn chạy theo cách cũ (có người là chào).</p>
+          <div className="hai-cot">
+            <O id="vung_xa_m" nhan={`Vùng xa: ${tt.vung_xa_m.toLocaleString('vi-VN')} m`}>
+              <input id="bm-vung_xa_m" type="range" min={1} max={6} step={0.5} value={tt.vung_xa_m} onChange={(e) => doiTt({ vung_xa_m: Number(e.target.value) })} />
+            </O>
+            <O id="vung_gan" nhan={`Vùng gần: ${tt.vung_gan_m.toLocaleString('vi-VN')} m`} baoLoi={baoLoi('vung_gan')}>
+              <input id="bm-vung_gan" type="range" min={0.3} max={3} step={0.1} value={tt.vung_gan_m} onChange={(e) => doiTt({ vung_gan_m: Number(e.target.value) })} {...aria('vung_gan')} />
+            </O>
+            {soO('o_yen_giay', 'Đứng yên bao lâu thì mời (giây)', 0, 10)}
+            {soO('giu_sau_roi_giay', 'Giữ nội dung khi người rời đi (giây)', 3, 120)}
+            {soO('tam_biet_giay', 'Không chạm bao lâu thì tạm biệt (giây)', 10, 600)}
+            {soO('nghi_sau_giay', 'Vắng bao lâu thì về tầng Nghỉ (giây)', 10, 1800)}
+            {soO('chao_cach_phut', 'Không chào lặp trong (phút)', 0, 60, '0: lần nào có người đến gần cũng chào.')}
+            {soO('dong_nguoi_phut', 'Có người liên tục bao lâu thì coi là đông người (phút)', 0, 120, '0: không tự bật, chỉ bật theo lịch họp hoặc giữ góc 5 giây.')}
+            {soO('het_dong_nguoi_phut', 'Vắng bao lâu thì hết chế độ đông người (phút)', 1, 120)}
+          </div>
+          <label className="o-chon"><input type="checkbox" checked={tt.giam_sang} onChange={(e) => doiTt({ giam_sang: e.target.checked })} /> Giảm sáng đèn nền ở tầng Nghỉ (tiết kiệm điện, đỡ chói ban tối)</label>
+          <label className="o-chon"><input type="checkbox" checked={tt.luan_phien_cho} onChange={(e) => doiTt({ luan_phien_cho: e.target.checked })} /> Luân phiên nội dung chờ theo ngày (A: lịch và tin · B: OCOP, điểm đến · C: dịch vụ, giờ mở cửa) để so sánh lượt dừng lại</label>
+          <label className="o-chon"><input type="checkbox" checked={tt.nhat_ky_thu} onChange={(e) => doiTt({ nhat_ky_thu: e.target.checked })} /> Ghi nhật ký thử nghiệm (thời điểm, tầng, khoảng cách; không có hình ảnh; tự xóa sau 30 ngày)</label>
+        </>
+      ) : <p className="goi-y">Đang dùng cách cũ: có người trong khoảng cách nhận biết là chào, vắng thì về chờ sau thời gian chờ.</p>}
+    </fieldset>
+  );
 }

@@ -364,3 +364,12 @@ a.the-ap:hover { border-color: var(--nhan); }
   .hd-cuon { border: 0; padding: 0; }
   .hd-muc { break-inside: avoid-page; }
 }
+
+/* Bảng khoảng cách radar trực tiếp */
+.bang-kc { display: grid; gap: 10px; background: var(--be-mat); border: 1px solid var(--vien); border-radius: 14px; padding: 14px 16px; margin-bottom: 8px; }
+.bang-kc-so { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bang-kc-so > span { display: grid; gap: 2px; }
+.bang-kc-so strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.bang-kc-do { width: 100%; height: auto; color: var(--chu); }
+.bang-kc-chu { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.85rem; color: var(--chu-phu); }
+.bang-kc-chu span { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }

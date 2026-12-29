@@ -42,6 +42,26 @@ const cauHinhManHinh = {
     am_luong: { type: 'integer', minimum: 0, maximum: 100 },
     doc_tu_dong: { type: 'boolean' },
     giao_dien: { type: ['string', 'null'], enum: [...GIAO_DIEN, null] },
+    // Thang tương tác 5 tầng; dải giá trị theo các mức thử ở mục II.4 của kịch bản thử nghiệm, có dư để chỉnh tại chỗ.
+    tuong_tac: {
+      type: 'object', additionalProperties: false,
+      properties: {
+        bat: { type: 'boolean' },
+        vung_xa_m: { type: 'number', minimum: 1, maximum: 6 },
+        vung_gan_m: { type: 'number', minimum: 0.3, maximum: 3 },
+        o_yen_giay: { type: 'number', minimum: 0, maximum: 10 },
+        giu_sau_roi_giay: { type: 'integer', minimum: 3, maximum: 120 },
+        tam_biet_giay: { type: 'integer', minimum: 10, maximum: 600 },
+        hien_tam_biet_giay: { type: 'integer', minimum: 0, maximum: 30 },
+        nghi_sau_giay: { type: 'integer', minimum: 10, maximum: 1800 },
+        giam_sang: { type: 'boolean' },
+        chao_cach_phut: { type: 'number', minimum: 0, maximum: 60 },
+        dong_nguoi_phut: { type: 'integer', minimum: 0, maximum: 120 },
+        het_dong_nguoi_phut: { type: 'integer', minimum: 1, maximum: 120 },
+        nhat_ky_thu: { type: 'boolean' },
+        luan_phien_cho: { type: 'boolean' },
+      },
+    },
   },
 } as const;
 
@@ -114,7 +134,13 @@ export const tuyenVanHanh: FastifyPluginAsync = async (app) => {
       const cu = (await c.query('SELECT id, ten, ap_id, cau_hinh FROM man_hinh WHERE id = $1 FOR UPDATE', [req.params.id])).rows[0];
       if (!cu) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy màn hình');
       const b = req.body;
-      const cauHinh = b.cau_hinh ? { ...cu.cau_hinh, ...b.cau_hinh, nhan_biet: { ...(cu.cau_hinh.nhan_biet ?? {}), ...(b.cau_hinh.nhan_biet ?? {}) } } : cu.cau_hinh;
+      const cauHinh = b.cau_hinh ? {
+        ...cu.cau_hinh, ...b.cau_hinh,
+        nhan_biet: { ...(cu.cau_hinh.nhan_biet ?? {}), ...(b.cau_hinh.nhan_biet ?? {}) },
+        tuong_tac: { ...(cu.cau_hinh.tuong_tac ?? {}), ...(b.cau_hinh.tuong_tac ?? {}) },
+      } : cu.cau_hinh;
+      const tt = hopNhatCauHinh(cauHinh).tuong_tac;
+      if (tt.vung_gan_m >= tt.vung_xa_m) throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Vùng gần phải nhỏ hơn vùng xa');
       const sau = (await c.query(
         `UPDATE man_hinh SET ten = $2, ap_id = $3, cau_hinh = $4 WHERE id = $1 RETURNING id, ten, ap_id, cau_hinh`,
         [cu.id, b.ten ?? cu.ten, b.ap_id === undefined ? cu.ap_id : b.ap_id, JSON.stringify(cauHinh)])).rows[0];
@@ -194,6 +220,24 @@ export const tuyenVanHanh: FastifyPluginAsync = async (app) => {
       [req.params.id])).rows;
   });
 
+  // Nhật ký cảm biến (chế độ thử nghiệm) để kỹ thuật viên xem khoảng cách radar gần như trực tiếp và chỉnh độ nhạy từ xa.
+  // "sau" = id cuối đã có: trang quản trị hỏi lại vài giây một lần, chỉ nhận phần mới.
+  app.get<{ Params: { id: number }; Querystring: { sau?: number; phut?: number } }>('/man-hinh/:id/nhat-ky-cam-bien', {
+    schema: {
+      tags: ['Vận hành'], summary: 'Nhật ký cảm biến của màn hình (chế độ thử nghiệm)', params: idParams, ...bao,
+      querystring: { type: 'object', additionalProperties: false, properties: { sau: { type: 'integer', minimum: 0 }, phut: { type: 'integer', minimum: 1, maximum: 1440, default: 10 } } },
+    },
+  }, async (req) => {
+    canVaiTro(nguoi(req), 'quan_tri_xa', 'ky_thuat');
+    const mh = (await req.db.query('SELECT id, cau_hinh FROM man_hinh WHERE id = $1', [req.params.id])).rows[0];
+    if (!mh) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy màn hình');
+    const ds = (await req.db.query(
+      `SELECT id, luc, su_kien, tang, khoang_cach_m FROM nhat_ky_cam_bien
+       WHERE man_hinh_id = $1 AND id > $2 AND luc > now() - make_interval(mins => $3) ORDER BY id DESC LIMIT 2000`,
+      [mh.id, req.query.sau ?? 0, req.query.phut ?? 10])).rows.reverse();
+    return { bat: hopNhatCauHinh(mh.cau_hinh).tuong_tac.nhat_ky_thu, su_kien: ds.map((r) => ({ ...r, id: Number(r.id) })) };
+  });
+
   app.get('/man-hinh/mac-dinh', { schema: { tags: ['Vận hành'], summary: 'Cấu hình mặc định của màn hình', ...bao } }, async () => CAU_HINH_MAC_DINH);
 
   // ======== Giao diện: cả xã hoặc từng ấp ========
@@ -242,11 +286,12 @@ export const tuyenVanHanh: FastifyPluginAsync = async (app) => {
       che_do: { type: 'string', enum: ['xen_ke', 'chi_phat'] },
       uu_tien: { type: 'integer', minimum: 0, maximum: 100 },
       bat: { type: 'boolean' },
+      khung_hop: { type: 'boolean' },   // khung giờ họp: màn hình chuyển chế độ đông người (không chào, không âm thanh)
     },
   } as const;
   const COT_LICH = `l.id, l.ten, l.ap_id, a.ten AS ap_ten, l.tu_ngay::text AS tu_ngay, l.den_ngay::text AS den_ngay,
     to_char(l.gio_bat_dau, 'HH24:MI') AS gio_bat_dau, to_char(l.gio_ket_thuc, 'HH24:MI') AS gio_ket_thuc, l.ngay_trong_tuan,
-    l.noi_dung_ids, l.che_do, l.uu_tien, l.bat, l.ngay_sua,
+    l.noi_dung_ids, l.che_do, l.uu_tien, l.bat, l.khung_hop, l.ngay_sua,
     (SELECT coalesce(json_agg(json_build_object('id', n.id, 'tieu_de', n.tieu_de, 'da_dang', n.trang_thai = 'da_duyet') ORDER BY array_position(l.noi_dung_ids, n.id)), '[]')
        FROM noi_dung n WHERE n.id = ANY(l.noi_dung_ids)) AS noi_dung`;
   const kiemLich = async (c: { query: (s: string, t: unknown[]) => Promise<{ rows: { id: string; ap_id: number | null }[] }> }, b: Record<string, unknown>) => {
@@ -278,11 +323,11 @@ export const tuyenVanHanh: FastifyPluginAsync = async (app) => {
     const kq = await giaoDich(req.db, async (c) => {
       await kiemLich(c, b);
       const { id } = (await c.query(
-        `INSERT INTO lich_phat (ten, ap_id, tu_ngay, den_ngay, gio_bat_dau, gio_ket_thuc, ngay_trong_tuan, noi_dung_ids, che_do, uu_tien, bat, nguoi_tao)
+        `INSERT INTO lich_phat (ten, ap_id, tu_ngay, den_ngay, gio_bat_dau, gio_ket_thuc, ngay_trong_tuan, noi_dung_ids, che_do, uu_tien, bat, nguoi_tao, khung_hop)
          VALUES ($1, $2, $3, $4, coalesce($5::time, '00:00'), coalesce($6::time, '23:59'), coalesce($7::int[], '{1,2,3,4,5,6,7}'), $8,
-           coalesce($9, 'xen_ke'), coalesce($10, 0), coalesce($11, true), $12) RETURNING id`,
+           coalesce($9, 'xen_ke'), coalesce($10, 0), coalesce($11, true), $12, coalesce($13, false)) RETURNING id`,
         [b.ten, b.ap_id ?? null, b.tu_ngay ?? null, b.den_ngay ?? null, b.gio_bat_dau ?? null, b.gio_ket_thuc ?? null,
-          b.ngay_trong_tuan ?? null, b.noi_dung_ids, b.che_do ?? null, b.uu_tien ?? null, b.bat ?? null, nd.id])).rows[0];
+          b.ngay_trong_tuan ?? null, b.noi_dung_ids, b.che_do ?? null, b.uu_tien ?? null, b.bat ?? null, nd.id, b.khung_hop ?? null])).rows[0];
       const sau = (await c.query(`SELECT ${COT_LICH} FROM lich_phat l LEFT JOIN ap a ON a.id = l.ap_id WHERE l.id = $1`, [id])).rows[0];
       await ghiNhatKy(c, nd.id, 'them_lich_phat', `lich_phat:${id}`, null, b);
       return sau;
@@ -302,8 +347,8 @@ export const tuyenVanHanh: FastifyPluginAsync = async (app) => {
       await kiemLich(c, b);
       await c.query(
         `UPDATE lich_phat SET ten = $2, ap_id = $3, tu_ngay = $4, den_ngay = $5, gio_bat_dau = $6, gio_ket_thuc = $7, ngay_trong_tuan = $8,
-           noi_dung_ids = $9, che_do = $10, uu_tien = $11, bat = $12, ngay_sua = now() WHERE id = $1`,
-        [cu.id, b.ten, b.ap_id, b.tu_ngay, b.den_ngay, b.gio_bat_dau, b.gio_ket_thuc, b.ngay_trong_tuan, b.noi_dung_ids, b.che_do, b.uu_tien, b.bat]);
+           noi_dung_ids = $9, che_do = $10, uu_tien = $11, bat = $12, khung_hop = $13, ngay_sua = now() WHERE id = $1`,
+        [cu.id, b.ten, b.ap_id, b.tu_ngay, b.den_ngay, b.gio_bat_dau, b.gio_ket_thuc, b.ngay_trong_tuan, b.noi_dung_ids, b.che_do, b.uu_tien, b.bat, b.khung_hop]);
       const sau = (await c.query(`SELECT ${COT_LICH} FROM lich_phat l LEFT JOIN ap a ON a.id = l.ap_id WHERE l.id = $1`, [cu.id])).rows[0];
       await ghiNhatKy(c, nd.id, 'sua_lich_phat', `lich_phat:${cu.id}`, cu, req.body);
       return sau;

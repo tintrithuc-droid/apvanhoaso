@@ -1,5 +1,6 @@
 import type { Ap, Diem, DonVi, HoSoAp, MaGiaoDien, NoiDung, SanPham, TrangSach } from '../kieu';
-import { ngayGioVN, thuVN } from '../tien-ich';
+import { dsSuKienSapToi, ngayGioVN, suKienCon, thuVN } from '../tien-ich';
+import { TUONG_TAC_MAC_DINH, type CauHinhTuongTac } from './tuong-tac';
 
 // ======================= Kiểu dữ liệu đồng bộ =======================
 export interface CauHinhMay {
@@ -9,14 +10,25 @@ export interface CauHinhMay {
     cong?: string; baud?: number; giao_thuc?: string; lenh_hoi_hex?: string; chu_ky_hoi_ms?: number; mau_co_hex?: string; mau_khong_hex?: string;
   };
   cho_sau_giay: number; gio_bat: string; gio_tat: string; am_luong: number; doc_tu_dong: boolean; giao_dien: MaGiaoDien | null;
+  /** Thang tương tác 5 tầng (máy chủ cũ chưa gửi thì dùng mặc định). */
+  tuong_tac?: Partial<CauHinhTuongTac>;
 }
 export const CAU_HINH_MAC_DINH: CauHinhMay = {
   nhan_biet: { nguon: 'radar', khoang_cach_m: 1.5, giu_giay: 45, do_nhay: 5 },
-  cho_sau_giay: 90, gio_bat: '06:00', gio_tat: '21:30', am_luong: 60, doc_tu_dong: false, giao_dien: null,
+  cho_sau_giay: 90, gio_bat: '06:00', gio_tat: '21:30', am_luong: 60, doc_tu_dong: false, giao_dien: null, tuong_tac: TUONG_TAC_MAC_DINH,
 };
+/** Cấu hình tương tác dùng thật: tắt thang 5 tầng thì quay về cách cũ (có người là chào, về chờ sau thời gian chờ). */
+export function tuongTacCua(ch: CauHinhMay): CauHinhTuongTac {
+  const t = { ...TUONG_TAC_MAC_DINH, ...(ch.tuong_tac ?? {}) };
+  if (t.bat) return t;
+  return { ...t, o_yen_giay: 0, giu_sau_roi_giay: Math.min(120, ch.nhan_biet.giu_giay), tam_biet_giay: ch.cho_sau_giay, hien_tam_biet_giay: 0,
+    nghi_sau_giay: ch.cho_sau_giay, giam_sang: false, chao_cach_phut: 0, dong_nguoi_phut: 0 };
+}
 export interface LichPhat {
   id: number; ten: string; tu_ngay: string | null; den_ngay: string | null; gio_bat_dau: string; gio_ket_thuc: string;
   ngay_trong_tuan: number[]; noi_dung_ids: number[]; che_do: 'xen_ke' | 'chi_phat'; uu_tien: number;
+  /** Khung giờ họp: màn hình chuyển chế độ đông người. */
+  khung_hop?: boolean;
 }
 export interface TuyenMay { id: number; ten: string; mo_ta: string; ap_id: number | null; ds_diem: number[]; thoi_luong: string | null; thu_tu: number }
 export interface TrangSachMay extends TrangSach { noi_dung_id: number }
@@ -70,13 +82,19 @@ export function dangHien(n: Pick<NoiDung, 'lich_dang' | 'lich_go'>, bay = new Da
 
 /** Lịch phát đang hiệu lực lúc này (ưu tiên cao nhất); null nếu không có lịch nào. */
 export function lichDangPhat(ds: LichPhat[], bay = new Date()): LichPhat | null {
-  const { ngay, gio } = ngayGioVN(bay);
-  const thu = thuVN(bay);
-  const hop = ds.filter((l) => (!l.tu_ngay || l.tu_ngay <= ngay) && (!l.den_ngay || l.den_ngay >= ngay)
-    && l.ngay_trong_tuan.includes(thu) && l.gio_bat_dau <= gio && gio < l.gio_ket_thuc);
+  const hop = lichHieuLuc(ds, bay);
   hop.sort((a, b) => b.uu_tien - a.uu_tien || a.id - b.id);
   return hop[0] ?? null;
 }
+
+function lichHieuLuc(ds: LichPhat[], bay: Date) {
+  const { ngay, gio } = ngayGioVN(bay);
+  const thu = thuVN(bay);
+  return ds.filter((l) => (!l.tu_ngay || l.tu_ngay <= ngay) && (!l.den_ngay || l.den_ngay >= ngay)
+    && l.ngay_trong_tuan.includes(thu) && l.gio_bat_dau <= gio && gio < l.gio_ket_thuc);
+}
+/** Đang trong một khung giờ họp đã đặt ở lịch phát. */
+export const dangKhungHop = (ds: LichPhat[], bay = new Date()) => lichHieuLuc(ds, bay).some((l) => l.khung_hop);
 
 /** Màn hình có trong giờ hoạt động không (giờ bật, giờ tắt theo cấu hình; hỗ trợ khung qua nửa đêm). */
 export function trongGioBat(ch: Pick<CauHinhMay, 'gio_bat' | 'gio_tat'>, bay = new Date()) {
@@ -87,8 +105,11 @@ export function trongGioBat(ch: Pick<CauHinhMay, 'gio_bat' | 'gio_tat'>, bay = n
 
 /** Danh sách nội dung phát ở chế độ chờ. Có lịch thì theo lịch (chỉ phát hoặc xen kẽ), không thì tin mới có ảnh. */
 export function dsPhatCho(du: DuLieuMay, bay = new Date()): NoiDung[] {
-  const hien = du.noi_dung.filter((n) => dangHien(n, bay));
-  const moiNhat = [...hien].sort((a, b) => (b.ngay_duyet ?? '').localeCompare(a.ngay_duyet ?? '')).filter((n) => n.loai !== 'sach').slice(0, 8);
+  // Sự kiện đã qua không chiếu nữa; sự kiện trong 7 ngày tới chiếu trước (tối đa 3) để bà con biết "tuần này ở ấp".
+  const hien = du.noi_dung.filter((n) => dangHien(n, bay) && (n.loai !== 'su_kien' || suKienCon(n, bay)));
+  const sapToi = dsSuKienSapToi(hien, bay).slice(0, 3);
+  const moiNhat = [...sapToi, ...[...hien].sort((a, b) => (b.ngay_duyet ?? '').localeCompare(a.ngay_duyet ?? ''))
+    .filter((n) => n.loai !== 'sach' && !sapToi.includes(n))].slice(0, 8);
   const lich = lichDangPhat(du.lich_phat, bay);
   if (!lich) return moiNhat;
   const theoLich = lich.noi_dung_ids.map((id) => hien.find((n) => n.id === id)).filter((n): n is NoiDung => !!n);
@@ -129,12 +150,13 @@ export function taoMayTram(khoa: string) {
     baoTinhTrang: (b: Record<string, unknown>) => goi<{ lenh: { id: number; lenh: string; tham_so: unknown }[]; cau_hinh: CauHinhMay }>('POST', '/bao-tinh-trang', b),
     ketQuaLenh: (id: number, thanhCong: boolean, ghiChu?: string) => goi('POST', `/lenh/${id}/ket-qua`, { thanh_cong: thanhCong, ...(ghiChu ? { ghi_chu: ghiChu } : {}) }),
     guiThongKe: (muc: MucDem[]) => goi<{ ok: boolean }>('POST', '/thong-ke', { muc }),
+    guiNhatKy: (suKien: { luc: string; su_kien: string; tang: number; khoang_cach_m: number | null }[]) => goi<{ ok: boolean }>('POST', '/nhat-ky-cam-bien', { su_kien: suKien }),
   };
 }
 export type MayTram = ReturnType<typeof taoMayTram>;
 
 // ======================= Đếm lượt trên máy, gửi theo lô =======================
-export type LoaiDem = 'co_nguoi_den' | 'luot_cham' | 'xem_noi_dung' | 'xem_diem' | 'xem_san_pham' | 'nghe_doc';
+export type LoaiDem = 'co_nguoi_den' | 'dung_lai' | 'luot_cham' | 'xem_noi_dung' | 'xem_diem' | 'xem_san_pham' | 'nghe_doc' | 'luu_mang_ve';
 export interface MucDem { ngay: string; loai: LoaiDem; doi_tuong_id?: number; so_luong: number }
 /** Cộng một lượt vào bảng đếm theo ngày (khóa: ngày + loại + đối tượng). */
 export function demThem(bang: Record<string, MucDem>, loai: LoaiDem, doiTuongId = 0, bay = new Date()) {

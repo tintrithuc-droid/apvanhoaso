@@ -9,6 +9,7 @@ import {
 } from './CacTrang';
 import { TrangChiDuong } from './ChiDuong';
 import { TrangHuongDanDan } from './HuongDan';
+import { TrangMangVe } from './MangVe';
 
 const TUYEN: [string, (ts: Record<string, string>, tim: URLSearchParams, dv: DonVi) => React.ReactElement][] = [
   ['/', (_, __, dv) => <TrangChu dv={dv} />],
@@ -23,6 +24,7 @@ const TUYEN: [string, (ts: Record<string, string>, tim: URLSearchParams, dv: Don
   ['/san-pham/:id', (ts) => <ChiTietSanPham id={Number(ts.id)} />],
   ['/tim', (_, tim) => <TimKiem q={tim.get('q') ?? ''} />],
   ['/huong-dan', () => <TrangHuongDanDan />],
+  ['/mang-ve', (_, tim) => <TrangMangVe ds={tim.get('ds') ?? ''} />],
 ];
 
 const DIEU_HUONG: { duong: string; khoa: 'trangChu' | 'banDo' | 'ocop' | 'tinTuc'; bt: TenBieuTuong }[] = [
