@@ -38,4 +38,7 @@ printf '{"version_code": %s, "version_name": "%s", "duong_dan": "/ung-dung/%s", 
 mv "$dich/phien-ban.json.tam" "$dich/phien-ban.json"
 # Bản mới nhất có tên cố định để kỹ thuật viên tải khi lắp đặt: https://<tên miền xã>/ung-dung/ap-van-hoa-so.apk
 cp "$dich/$tep" "$dich/ap-van-hoa-so.apk.tam" && mv "$dich/ap-van-hoa-so.apk.tam" "$dich/ap-van-hoa-so.apk"
+# Liên kết cố định được máy chủ web chuyển sang tệp có số phiên bản (xem apps/web/Caddyfile), để tệp tải về
+# mang tên ap-van-hoa-so-<phiên bản>.apk, nhìn tên là biết bản nào.
+printf '%s' "$tep" > "$dich/moi-nhat.txt.tam" && mv "$dich/moi-nhat.txt.tam" "$dich/moi-nhat.txt"
 echo "Đã đưa lên $tep (mã $ma). Ra lệnh \"Cập nhật ứng dụng\" cho từng màn hình trong trang quản trị, hoặc chờ lệnh định kỳ."

@@ -83,9 +83,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk ap-van-hoa-so-thu-nghiem.apk
+          # Thêm một tệp mang số phiên bản để nhìn tên là biết bản nào; giữ tên cố định cho liên kết cũ trong hướng dẫn.
+          ten=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+          tep_pb="ap-van-hoa-so-${ten}-thu-nghiem.apk"
+          cp ap-van-hoa-so-thu-nghiem.apk "$tep_pb"
           if [ -n "${APVHS_KHOA_THU_NGHIEM_TEP:-}" ]; then khoa="Ký bằng khóa thử nghiệm cố định"; else khoa="CHƯA có khóa thử nghiệm: ký bằng khóa tạm, bản sau khác chữ ký phải gỡ ra cài lại"; fi
           ghi="Bản gỡ lỗi để thử trên màn hình thật, dựng từ ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. ${khoa}; chạy chính thức dùng bản ký khóa phát hành."
           gh release view man-hinh-thu-nghiem >/dev/null 2>&1 || gh release create man-hinh-thu-nghiem --prerelease --title "Màn hình tại ấp – bản thử nghiệm" --notes "$ghi" --target "$GITHUB_SHA"
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/man-hinh-thu-nghiem" -f sha="$GITHUB_SHA" -F force=true >/dev/null
           gh release edit man-hinh-thu-nghiem --notes "$ghi"
-          gh release upload man-hinh-thu-nghiem ap-van-hoa-so-thu-nghiem.apk --clobber
+          # Bỏ tệp phiên bản khác của lần dựng trước (chỉ giữ bản vừa dựng và tên cố định).
+          for cu in $(gh release view man-hinh-thu-nghiem --json assets --jq '.assets[].name' | grep -E '^ap-van-hoa-so-.+-thu-nghiem\.apk$' | grep -vxF "$tep_pb" || true); do
+            gh release delete-asset man-hinh-thu-nghiem "$cu" --yes
+          done
+          gh release upload man-hinh-thu-nghiem ap-van-hoa-so-thu-nghiem.apk "$tep_pb" --clobber
