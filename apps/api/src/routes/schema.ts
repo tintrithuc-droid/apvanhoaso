@@ -1,4 +1,4 @@
-export const LOAI = ['tin', 'lich_su', 'sach', 'anh', 'video'] as const;
+export const LOAI = ['tin', 'lich_su', 'sach', 'anh', 'video', 'su_kien'] as const;
 export const TRANG_THAI = ['nhap', 'cho_duyet', 'da_duyet', 'tra_lai', 'go'] as const;
 
 export const loiSchema = {
@@ -32,6 +32,10 @@ export const noiDungCongKhaiSchema = {
     nguon: { type: 'string' },
     du_lieu_mau: { type: 'boolean' },
     so_trang: { type: 'integer' },
+    // Sự kiện (lịch họp, tiêm chủng, chi trả…): thời gian diễn ra và địa điểm; loại khác để trống.
+    bat_dau: ngay,
+    ket_thuc: ngay,
+    dia_diem: { type: 'string' },
   },
 } as const;
 
@@ -69,6 +73,9 @@ export const noiDungDauVao = {
     ai_ho_tro: { type: 'boolean', default: false },
     anh_bia: { type: ['string', 'null'], maxLength: 300, pattern: ANH, default: null },
     nguon: { type: 'string', maxLength: 2000, default: '' },
+    bat_dau: { type: ['string', 'null'], format: 'date-time', default: null },
+    ket_thuc: { type: ['string', 'null'], format: 'date-time', default: null },
+    dia_diem: { type: 'string', maxLength: 300, default: '' },
   },
 } as const;
 
@@ -97,7 +104,9 @@ export function banSua(s: { properties: Record<string, object> }) {
     })),
   };
 }
-export const noiDungSuaDauVao = banSua(noiDungDauVao);
+const suaNd = banSua(noiDungDauVao);
+/** Ba ô của sự kiện thêm sau: phần mềm cũ không gửi vẫn sửa được nội dung loại khác. */
+export const noiDungSuaDauVao = { ...suaNd, required: suaNd.required.filter((k) => !['bat_dau', 'ket_thuc', 'dia_diem'].includes(k)) };
 
 const quyTrinh = {
   trang_thai: { type: 'string', enum: TRANG_THAI },

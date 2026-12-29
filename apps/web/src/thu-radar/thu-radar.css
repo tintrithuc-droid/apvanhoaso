@@ -70,3 +70,6 @@
   .tr-khung-man iframe { transform: scale(0.25); }
   .tr-cau-hinh { grid-template-columns: 1fr; }
 }
+.tr-vung-gan { fill: color-mix(in srgb, #E8A33D 22%, transparent); stroke: #B86E00; stroke-width: 1.5; stroke-dasharray: 4 3; transition: fill 0.3s; }
+.tr-vung-gan.co { fill: color-mix(in srgb, #E8A33D 45%, transparent); }
+.tr-hop-rong { grid-column: 1 / -1; }

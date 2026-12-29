@@ -2,8 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cauNoi } from './cau-noi';
 import { kho } from './kho';
 import {
-  CAU_HINH_MAC_DINH, LoiMay, demThem, hopNhat, taoMayTram, type CauHinhMay, type DuLieuMay, type LoaiDem, type MucDem,
+  CAU_HINH_MAC_DINH, LoiMay, demThem, hopNhat, taoMayTram, tuongTacCua, type CauHinhMay, type DuLieuMay, type LoaiDem, type MucDem,
 } from './may-tram';
+import type { SuKienNhatKy } from './tuong-tac';
+
+/**
+ * Cấu hình cảm biến chuyển cho ứng dụng Android. Ứng dụng báo được khoảng cách liên tục (1.3.0) và bật thang 5 tầng:
+ * bộ lọc trên máy dùng bán kính vùng xa và thời gian giữ sau khi rời; màn hình tự phân vùng gần, vùng xa.
+ */
+export function cauHinhCamBien(ch: CauHinhMay, coLuong: boolean) {
+  const tt = tuongTacCua(ch);
+  if (!coLuong || !tt.bat) return ch.nhan_biet;
+  return { ...ch.nhan_biet, khoang_cach_m: tt.vung_xa_m, giu_giay: Math.max(5, tt.giu_sau_roi_giay), luong: true };
+}
 
 export const PHIEN_BAN_WEB = '1.0.0';
 const DONG_BO_MS = 5 * 60_000;
@@ -29,6 +40,8 @@ export interface TrangThaiVanHanh {
   buocTat: boolean;           // lệnh tắt màn hình từ xa đang có hiệu lực
   dem: (loai: LoaiDem, doiTuongId?: number) => void;
   dongBoNgay: () => void;
+  /** Gửi nhật ký cảm biến của chế độ thử nghiệm (màn hình giả lập: báo ra trang thử). */
+  guiNhatKy: (ds: SuKienNhatKy[]) => void;
 }
 
 /**
@@ -138,14 +151,20 @@ export function useVanHanh(khoa: string, onMatKhoa: () => void): TrangThaiVanHan
 
   // Áp cấu hình cảm biến, âm lượng cho ứng dụng Android khi đổi.
   const cauHinh = du?.cau_hinh ?? CAU_HINH_MAC_DINH;
-  useEffect(() => { cauNoi.datCamBien(cauHinh.nhan_biet); cauNoi.datAmLuong(cauHinh.am_luong); }, [cauHinh.nhan_biet, cauHinh.am_luong]);
+  const chCamBien = JSON.stringify(cauHinhCamBien(cauHinh, cauNoi.coLuongKhoangCach()));
+  useEffect(() => { cauNoi.datCamBien(JSON.parse(chCamBien)); }, [chCamBien]);
+  useEffect(() => { cauNoi.datAmLuong(cauHinh.am_luong); }, [cauHinh.am_luong]);
 
   const dem = useCallback((loai: LoaiDem, doiTuongId?: number) => {
     demThem(demRef.current, loai, doiTuongId);
     void kho.ghi('dem', demRef.current);
   }, []);
+  // Nhật ký thử nghiệm không lưu khi mất mạng (chỉ để chỉnh độ nhạy trực tiếp), gửi theo lô.
+  const guiNhatKy = useCallback((ds: SuKienNhatKy[]) => {
+    for (let i = 0; i < ds.length; i += 300) void may.current.guiNhatKy(ds.slice(i, i + 300)).catch(() => undefined);
+  }, []);
 
-  return { du, cauHinh, dangDongBo, lanDongBo, loiKetNoi, buocTat, dem, dongBoNgay: () => void dongBo() };
+  return { du, cauHinh, dangDongBo, lanDongBo, loiKetNoi, buocTat, dem, dongBoNgay: () => void dongBo(), guiNhatKy };
 }
 
 // ======================= Màn hình giả lập (môi trường thử radar) =======================
@@ -153,7 +172,8 @@ export function useVanHanh(khoa: string, onMatKhoa: () => void): TrangThaiVanHan
 export const SU_KIEN_GIA_LAP = 'apvhs:gia-lap';
 /** Trang thử gửi cấu hình ghi đè (khoảng cách, giữ, chờ, giờ bật tắt…) vào màn hình giả lập. */
 export const SU_KIEN_CAU_HINH_GIA_LAP = 'apvhs:gia-lap-cau-hinh';
-export type BaoGiaLap = { loai: 'dem'; dem: LoaiDem } | { loai: 'trang_thai'; che: 'cho' | 'dung' | 'tat'; chao: boolean; man: string } | { loai: 'san_sang'; cau_hinh: CauHinhMay };
+export type BaoGiaLap = { loai: 'dem'; dem: LoaiDem } | { loai: 'trang_thai'; che: 'cho' | 'dung' | 'tat'; chao: boolean; man: string; tang?: string; dong_nguoi?: boolean }
+  | { loai: 'san_sang'; cau_hinh: CauHinhMay } | { loai: 'nhat_ky'; ds: SuKienNhatKy[] };
 export const baoGiaLap = (b: BaoGiaLap) => window.dispatchEvent(new CustomEvent<BaoGiaLap>(SU_KIEN_GIA_LAP, { detail: b }));
 
 /**
@@ -180,12 +200,13 @@ export function useVanHanhGiaLap(apId: number | null): TrangThaiVanHanh {
   }, []);
   const cauHinh = useMemo<CauHinhMay>(() => {
     const ch = goc?.cau_hinh ?? CAU_HINH_MAC_DINH;
-    return { ...ch, ...ghiDe, nhan_biet: { ...ch.nhan_biet, ...(ghiDe.nhan_biet ?? {}) } };
+    return { ...ch, ...ghiDe, nhan_biet: { ...ch.nhan_biet, ...(ghiDe.nhan_biet ?? {}) }, tuong_tac: { ...(ch.tuong_tac ?? {}), ...(ghiDe.tuong_tac ?? {}) } };
   }, [goc, ghiDe]);
   const du = useMemo(() => (goc ? { ...goc, cau_hinh: cauHinh } : undefined), [goc, cauHinh]);
   useEffect(() => { if (goc) baoGiaLap({ loai: 'san_sang', cau_hinh: goc.cau_hinh }); }, [goc]);
-  useEffect(() => { cauNoi.datCamBien(cauHinh.nhan_biet); cauNoi.datAmLuong(cauHinh.am_luong); }, [cauHinh.nhan_biet, cauHinh.am_luong]);
+  useEffect(() => { cauNoi.datCamBien(cauHinhCamBien(cauHinh, cauNoi.coLuongKhoangCach())); cauNoi.datAmLuong(cauHinh.am_luong); }, [cauHinh]);
   const dem = useCallback((loai: LoaiDem) => baoGiaLap({ loai: 'dem', dem: loai }), []);
-  return { du, cauHinh, dangDongBo: false, lanDongBo: null, loiKetNoi: loi, buocTat: false, dem, dongBoNgay: () => void tai() };
+  const guiNhatKy = useCallback((ds: SuKienNhatKy[]) => baoGiaLap({ loai: 'nhat_ky', ds }), []);
+  return { du, cauHinh, dangDongBo: false, lanDongBo: null, loiKetNoi: loi, buocTat: false, dem, dongBoNgay: () => void tai(), guiNhatKy };
 }
 

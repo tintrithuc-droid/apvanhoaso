@@ -1,4 +1,4 @@
-export type LoaiNoiDung = 'tin' | 'lich_su' | 'sach' | 'anh' | 'video';
+export type LoaiNoiDung = 'tin' | 'lich_su' | 'sach' | 'anh' | 'video' | 'su_kien';
 export type LoaiDiem = 'di_tich' | 'diem_van_hoa' | 'nha_van_hoa' | 'du_lich' | 'co_so_ocop' | 'cho_dich_vu' | 'co_quan';
 export type MaGiaoDien = 'O' | 'A' | 'B' | 'C';
 
@@ -16,6 +16,8 @@ export interface HoSoAp extends Ap {
 export interface NoiDung {
   id: number; loai: LoaiNoiDung; tieu_de: string; tom_tat: string; /** Chỉ có ở trang chi tiết (danh sách không trả). */ than_bai: string; ap_ma?: string | null; ap_id?: number | null;
   ngay_duyet: string | null; anh_bia: string | null; so_trang?: number; lich_dang?: string | null; lich_go?: string | null;
+  /** Sự kiện (lịch họp, tiêm chủng, chi trả…): thời gian diễn ra, địa điểm. Dữ liệu cũ có thể chưa có. */
+  bat_dau?: string | null; ket_thuc?: string | null; dia_diem?: string;
 }
 export interface TrangSach { so_trang: number; tieu_de: string; noi_dung: string; anh: string | null; chu_thich: string }
 export type LoiXeLan = 'co' | 'mot_phan' | 'khong' | 'chua_ro';

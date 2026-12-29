@@ -82,7 +82,7 @@ class ManHinhActivity : ComponentActivity() {
         if (ud.caiDat.diaChiManHinh == null || !ud.caiDat.coPin) return
         taoWebView()
         khung.addView(lopToi, FrameLayout.LayoutParams(-1, -1))
-        ud.camBien.baoThayDoi = { co, kc -> guiCamBien(co, kc) }
+        ud.camBien.baoThayDoi = { co, kc, luong -> guiCamBien(co, kc, luong) }
         ud.camBien.ganVao(this)
         chinh.post(nhipDem)
     }
@@ -137,16 +137,33 @@ class ManHinhActivity : ComponentActivity() {
         w.loadUrl(ud.caiDat.diaChiManHinh!!)
     }
 
-    private fun guiCamBien(co: Boolean, kc: Double?) {
-        val d = JSONObject().apply { put("co_nguoi", co); kc?.let { put("khoang_cach_m", it) } }
+    private fun guiCamBien(co: Boolean, kc: Double?, luong: Boolean) {
+        val d = JSONObject().apply { put("co_nguoi", co); kc?.let { put("khoang_cach_m", it) }; if (luong) put("luong", true) }
         web?.evaluateJavascript("window.dispatchEvent(new CustomEvent('apvhs:cam-bien',{detail:$d}))", null)
     }
 
     /** Tắt/bật màn hình: phủ nền đen và hạ độ sáng về 0 (ứng dụng vẫn chạy để tự bật lại theo lịch hoặc khi có người). */
     fun datManHinh(bat: Boolean) {
+        manHinhBat = bat
         lopToi.visibility = if (bat) View.GONE else View.VISIBLE
+        apDoSang()
+    }
+
+    /** Giảm sáng ở tầng Nghỉ (1–100 %), -1 = theo hệ thống. Không bật màn hình khi đang tắt. */
+    fun datDoSang(phanTram: Int) {
+        doSang = if (phanTram < 0) -1 else phanTram.coerceIn(1, 100)
+        apDoSang()
+    }
+
+    private var manHinhBat = true
+    private var doSang = -1
+    private fun apDoSang() {
         window.attributes = window.attributes.apply {
-            screenBrightness = if (bat) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else 0f
+            screenBrightness = when {
+                !manHinhBat -> 0f
+                doSang < 0 -> WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                else -> doSang / 100f
+            }
         }
     }
 

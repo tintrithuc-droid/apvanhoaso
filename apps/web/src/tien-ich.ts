@@ -177,3 +177,38 @@ export function docTo(vanBan: string, amLuong = 1, xong?: () => void) {
   return true;
 }
 export function dungDoc() { if (coTheDoc()) window.speechSynthesis.cancel(); }
+
+// ---------------- Sự kiện: "Tuần này ở ấp" ----------------
+type CoGio = { bat_dau?: string | null; ket_thuc?: string | null };
+/** Sự kiện chưa kết thúc (không ghi giờ kết thúc thì tính 3 giờ sau khi bắt đầu), giống máy chủ. */
+export function suKienCon(n: CoGio, bay = new Date()) {
+  if (!n.bat_dau) return false;
+  const het = n.ket_thuc ? new Date(n.ket_thuc) : new Date(new Date(n.bat_dau).getTime() + 3 * 3600_000);
+  return het >= bay;
+}
+/** Sự kiện sắp tới hoặc đang diễn ra trong [soNgay] ngày, gần nhất trước. */
+export function dsSuKienSapToi<T extends CoGio & { loai: string }>(ds: T[], bay = new Date(), soNgay = 7): T[] {
+  const den = bay.getTime() + soNgay * 86_400_000;
+  return ds.filter((n) => n.loai === 'su_kien' && suKienCon(n, bay) && new Date(n.bat_dau!).getTime() <= den)
+    .sort((a, b) => a.bat_dau!.localeCompare(b.bat_dau!));
+}
+
+/** "Hôm nay", "Ngày mai" hoặc "Thứ Bảy 03/01" theo giờ Việt Nam. */
+export function chuNgaySuKien(iso: string, bay = new Date()) {
+  const d = new Date(iso);
+  const n = ngayGioVN(d).ngay;
+  if (n === ngayGioVN(bay).ngay) return 'Hôm nay';
+  if (n === ngayGioVN(new Date(bay.getTime() + 86_400_000)).ngay) return 'Ngày mai';
+  return `${TEN_THU.vi[thuVN(d)]} ${n.slice(8, 10)}/${n.slice(5, 7)}`;
+}
+/** Giờ diễn ra: "19:00" hoặc "19:00–21:00"; sự kiện nhiều ngày ghi thêm ngày kết thúc. */
+export function chuGioSuKien(n: CoGio) {
+  if (!n.bat_dau) return '';
+  const a = new Date(n.bat_dau);
+  if (!n.ket_thuc) return gioVN(a);
+  const b = new Date(n.ket_thuc);
+  const cungNgay = ngayGioVN(a).ngay === ngayGioVN(b).ngay;
+  return `${gioVN(a)}–${gioVN(b)}${cungNgay ? '' : ` ${ngayVN(n.ket_thuc).slice(0, 5)}`}`;
+}
+/** Đang diễn ra lúc này. */
+export const suKienDangDien = (n: CoGio, bay = new Date()) => !!n.bat_dau && new Date(n.bat_dau) <= bay && suKienCon(n, bay);

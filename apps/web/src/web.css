@@ -300,3 +300,17 @@ button { font: inherit; color: inherit; }
 .hd-hoi-dap dd { margin: 4px 0 0; }
 .hd-en { background: var(--be-mat); border-radius: 18px; padding: 12px 16px; margin-bottom: 12px; }
 .hd-en h2 { font-size: 1.05rem; margin: 0; }
+
+/* ===== Lịch của ấp, Đã mang về (điện thoại) ===== */
+.o-ngay { width: 64px; height: 64px; flex: none; border-radius: 12px; background: var(--o4-nen); color: var(--o4-chu); display: grid; place-content: center; text-align: center; font-size: 12px; font-weight: 700; line-height: 1.1; }
+.o-ngay b { font-size: 24px; line-height: 1; }
+.o-ngay.dang { background: #B3261E; color: #fff; }
+.tuan-nay h2 { display: flex; align-items: center; gap: 8px; }
+.the-lich { display: grid; gap: 10px; background: var(--o4-nen); color: var(--o4-chu); border-radius: 16px; padding: 14px 16px; margin: 12px 0; }
+.the-lich.dang { outline: 3px solid #B3261E; }
+.the-lich p { margin: 0; display: flex; gap: 10px; align-items: flex-start; }
+.the-lich p span { display: grid; }
+.the-lich .nut { justify-self: start; }
+.dong-mang-ve { display: flex; gap: 8px; align-items: center; }
+.dong-mang-ve .the-dong { flex: 1; min-width: 0; }
+.dong-mang-ve .nhan { justify-self: start; font-size: 12px; padding: 2px 8px; border-radius: 8px; }

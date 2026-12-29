@@ -22,6 +22,16 @@ function kiemLich(b: Record<string, unknown>) {
   if (b.lich_dang && b.lich_go && new Date(b.lich_go as string) <= new Date(b.lich_dang as string)) {
     throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Thời điểm gỡ phải sau thời điểm đăng');
   }
+  if (b.loai === 'su_kien') {
+    b.dia_diem ??= ''; b.ket_thuc ??= null;
+    if (!b.bat_dau) throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Sự kiện cần có thời gian bắt đầu');
+    if (b.ket_thuc && new Date(b.ket_thuc as string) < new Date(b.bat_dau as string)) {
+      throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Thời gian kết thúc phải sau thời gian bắt đầu');
+    }
+  } else if (b.loai !== undefined) {
+    // Chỉ sự kiện có thời gian diễn ra: loại khác bỏ các ô này để không hiện nhầm trong "Tuần này ở ấp".
+    b.bat_dau = null; b.ket_thuc = null; b.dia_diem = '';
+  }
 }
 
 const MOT_DONG_VO_HINH = /^[\s\p{Cf}]+|[\s\p{Cf}]+$/gu;
@@ -194,10 +204,10 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
   dangKyTaiNguyen(app, {
     duong: 'noi-dung', bang: 'noi_dung', ten: 'nội dung',
     chon: `x.id, x.loai, x.tieu_de, x.tom_tat, x.than_bai, x.ap_id, a.ma AS ap_ma, a.ten AS ap_ten, x.lich_dang, x.lich_go,
-      x.ngon_ngu, x.ai_ho_tro, x.anh_bia, x.nguon, x.du_lieu_mau,
+      x.ngon_ngu, x.ai_ho_tro, x.anh_bia, x.nguon, x.du_lieu_mau, x.bat_dau, x.ket_thuc, x.dia_diem,
       (SELECT count(*)::int FROM sach_trang s WHERE s.noi_dung_id = x.id) AS so_trang, ${QUY_TRINH}`,
     tu: `FROM noi_dung x ${NGUOI_GUI}`,
-    cotGhi: ['loai', 'tieu_de', 'tom_tat', 'than_bai', 'ap_id', 'lich_dang', 'lich_go', 'ngon_ngu', 'ai_ho_tro', 'anh_bia', 'nguon'],
+    cotGhi: ['loai', 'tieu_de', 'tom_tat', 'than_bai', 'ap_id', 'lich_dang', 'lich_go', 'ngon_ngu', 'ai_ho_tro', 'anh_bia', 'nguon', 'bat_dau', 'ket_thuc', 'dia_diem'],
     timTheo: 'x.tieu_de',
     dauVao: noiDungDauVao, dauVaoSua: noiDungSuaDauVao, schemaRa: noiDungQuanTriSchema,
     locThem: {

@@ -93,7 +93,9 @@ html:has(.mh-goc) { font-size: calc(100vw / 1080 * 16); overflow: hidden; }
 .mh-tieu-de { display: flex; justify-content: space-between; align-items: flex-start; gap: 2rem; }
 .mh-tieu-de h1 { margin: 0; font-size: 3rem; font-weight: 800; line-height: 1.2; }
 .mh-thanh-duoi { display: flex; gap: 1.5rem; padding: 1.5rem 3.5rem 2.5rem; background: var(--be-mat); border-top: 0.125rem solid color-mix(in srgb, var(--chu) 10%, transparent); }
-.mh-thanh-duoi .mh-nut { flex: 1; }
+.mh-thanh-duoi .mh-nut { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+.mh-thanh-duoi:has(.mh-nut-tui) { gap: 1rem; padding-left: 2rem; padding-right: 2rem; }
+.mh-thanh-duoi:has(.mh-nut-tui) .mh-nut { padding: 0 1.25rem; font-size: 1.75rem !important; }
 .mh-trang-thai { position: absolute; left: 0; bottom: 0; min-width: 6rem; min-height: 4rem; padding: 0.5rem 1rem; font-size: 1.125rem; color: #8A4B00; z-index: 60; display: flex; align-items: flex-end; }
 
 /* Danh sách */
@@ -199,3 +201,84 @@ html:has(.mh-goc) { font-size: calc(100vw / 1080 * 16); overflow: hidden; }
 .mh-ds-noi-bat li::before { width: 1.75rem; height: 1.75rem; top: 0.5rem; }
 .mh-nguon { font-size: 1.375rem; color: var(--chu-phu); margin: 0; }
 .mh-luoi-tt .mh-o-tt:empty { display: none; }
+
+/* ===== Nâng cấp tương tác: thang 5 tầng, chữ to, mang về điện thoại, Tuần này ở ấp ===== */
+.mh-nhan-ngoc { background: var(--o1-nen); color: var(--o1-chu); }
+/* Tầng Thu hút: người còn đứng xa (1,5–4 m) nên chữ lớn hơn, đọc được từ 3 m. */
+.mh-tang-thu_hut .mh-cho-chu strong, .mh-tang-moi .mh-cho-chu strong { font-size: 4rem; }
+.mh-tang-thu_hut .mh-cho-chu span:last-child { font-size: 2.25rem; }
+.mh-lich-lon { font-size: 2.5rem !important; font-weight: 800; color: var(--chu) !important; display: block !important; }
+.mh-lich-lon em { font-style: normal; font-weight: 600; color: var(--chu-phu); }
+.mh-lich-lon.dang b { color: #B3261E; }
+/* Tầng Mời: nút chạm lớn, nhấp nháy nhẹ. */
+.mh-cham-moi { background: var(--nhan); color: var(--chu-tren-nhan); padding: 1.5rem 2.75rem; border-radius: 2.5rem; font-size: 3rem; animation: moi 1.6s ease-in-out infinite; }
+.mh-cham-moi .mh-gon { background: var(--chu-tren-nhan); }
+@keyframes moi { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+/* Tầng Nghỉ: giảm sáng (ứng dụng 1.3.0 hạ thêm độ sáng đèn nền). */
+.mh-diu { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.6); pointer-events: none; transition: opacity 1.5s; animation: hien-dan 1.5s ease-out; }
+@media (prefers-reduced-motion: reduce) { .mh-cham-moi, .mh-gon, .mh-cho-anh { animation: none; } }
+
+.mh-thong-bao { position: absolute; left: 50%; bottom: 13rem; transform: translateX(-50%); z-index: 70; background: var(--chu); color: var(--nen); padding: 1.25rem 2rem; border-radius: 1.5rem; font-size: 1.75rem; font-weight: 700; box-shadow: 0 1rem 2rem rgba(0,0,0,.2); max-width: 90%; text-align: center; }
+.mh-dang-hop { position: absolute; right: 1.5rem; bottom: 1rem; z-index: 55; display: flex; gap: 0.75rem; align-items: center; background: var(--o4-nen); color: var(--o4-chu); padding: 0.5rem 1.25rem; border-radius: 1.25rem; font-size: 1.375rem; font-weight: 700; pointer-events: none; }
+
+/* Thanh dưới: Quay lại, Trang chính, Chữ to, Mang về. */
+.mh-thanh-duoi .mh-nut-chu-to, .mh-thanh-duoi .mh-nut-tui { flex: none; padding: 0 1.75rem; }
+.mh-nut-chu-to span { font-size: 1.625rem; }
+.mh-nut-tui { background: var(--o2-nen) !important; color: var(--o2-chu) !important; }
+.mh-nut-tui b { display: inline-grid; place-items: center; min-width: 3rem; height: 3rem; border-radius: 1.5rem; background: var(--chu-tren-nhan); color: var(--nhan); font-size: 1.75rem; }
+.mh-nut-da-luu { background: var(--o1-nen); color: var(--o1-chu); border-color: var(--o1-chu); }
+.mh-nut:disabled { opacity: 0.55; }
+.mh-hang-hoi { display: flex; align-items: center; gap: 1.25rem; }
+.mh-hang-hoi .mh-hoi { flex: 1; font-size: 2.75rem; }
+/* Có lịch sự kiện: thu gọn tin nổi bật và ô chức năng để khung "Tuần này ở ấp" nằm trọn trong màn hình. */
+.mh-chu-co-lich { gap: 1.5rem; }
+.mh-chu-co-lich .mh-noi-bat { height: 26rem; }
+.mh-chu-co-lich .mh-noi-bat-the strong { -webkit-line-clamp: 2; font-size: 2.375rem; }
+.mh-chu-co-lich .mh-o { min-height: 12.75rem; padding: 1.75rem 2.25rem; }
+.mh-hang-hoi .mh-nut { min-height: 5rem; padding: 0 1.5rem; }
+
+/* Chữ to: phóng phần đọc 1,3 lần, giữ nguyên bố cục nút, khung. */
+.mh-chu-to .mh-bai .mh-van-ban { font-size: 2.6rem; }
+.mh-chu-to .mh-tom-tat { font-size: 2.6rem; }
+.mh-chu-to .mh-dong-chu strong { font-size: 2.6rem; }
+.mh-chu-to .mh-dong-chu span { font-size: 2rem; }
+.mh-chu-to .mh-o-tt strong { font-size: 2.4rem; }
+.mh-chu-to .mh-o-tt span { font-size: 1.8rem; }
+.mh-chu-to .mh-tieu-de h1 { font-size: 3.6rem; }
+.mh-chu-to .mh-ds-buoc li { font-size: 2.1rem; }
+.mh-chu-to .mh-doc-sach .trang-sach { font-size: 2.6rem; }
+.mh-chu-to .mh-the-sp-chu strong { font-size: 2.5rem; }
+.mh-chu-to .mh-ds-noi-bat li { font-size: 2.4rem; }
+
+/* Tuần này ở ấp (trang chính) và trang Lịch của ấp. */
+.mh-tuan-nay { margin-top: auto; background: var(--be-mat); border-radius: 2rem; padding: 1.5rem; display: grid; gap: 1rem; }
+.mh-tuan-nay header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.mh-tuan-nay h2 { margin: 0; font-size: 2.25rem; display: flex; gap: 0.75rem; align-items: center; color: var(--nhan); }
+.mh-tuan-nay .mh-nut { min-height: 4.5rem; font-size: 1.5rem !important; padding: 0 1.25rem; }
+.mh-tuan-nay ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.mh-tuan-nay .mh-dong { background: var(--nen); min-height: 6.5rem; }
+.mh-o-ngay { flex: none; width: 6.5rem; height: 6.5rem; border-radius: 1.25rem; background: var(--o4-nen); color: var(--o4-chu); display: grid; place-content: center; text-align: center; font-size: 1.25rem; font-weight: 700; line-height: 1.1; }
+.mh-o-ngay b { font-size: 2.75rem; line-height: 1; }
+.mh-dong-lich.dang .mh-o-ngay { background: #B3261E; color: #fff; }
+.mh-nhom-lich { display: grid; gap: 0.75rem; }
+.mh-the-lich { display: grid; gap: 1rem; background: var(--o4-nen); color: var(--o4-chu); border-radius: 1.75rem; padding: 1.5rem 2rem; }
+.mh-the-lich span { display: grid; grid-template-columns: 3.5rem 1fr; column-gap: 1rem; align-items: center; font-size: 1.5rem; }
+.mh-the-lich span svg { grid-row: span 2; }
+.mh-the-lich b { font-size: 2.25rem; line-height: 1.2; }
+.mh-the-lich.dang { outline: 0.25rem solid #B3261E; }
+
+/* Mang về điện thoại. */
+.mh-tui-qr { display: flex; gap: 2.5rem; align-items: center; background: var(--be-mat); border-radius: 2rem; padding: 2rem; }
+.mh-tui-qr div { display: grid; gap: 1rem; }
+.mh-tui-qr strong { font-size: 2.75rem; line-height: 1.2; }
+.mh-tui-qr span { font-size: 1.75rem; color: var(--chu-phu); }
+.mh-tui-dong { display: flex; gap: 1rem; align-items: stretch; }
+.mh-tui-dong .mh-dong { flex: 1; }
+.mh-nut-bo { flex: none; padding: 0 1.5rem; }
+
+/* Tầng Tạm biệt: lời cảm ơn kèm mã QR trong vài giây. */
+.mh-tam-biet { position: absolute; inset: 0; z-index: 65; background: var(--nen); display: grid; place-content: center; justify-items: center; gap: 2rem; text-align: center; animation: hien-dan 0.6s ease-out; padding: 4rem; }
+.mh-tam-biet strong { font-size: 4rem; font-weight: 800; color: var(--nhan); }
+.mh-tam-biet span { font-size: 2.25rem; font-weight: 700; }
+.mh-tam-biet em { font-size: 1.75rem; color: var(--chu-phu); font-style: normal; }
+.mh-tam-biet canvas, .mh-tam-biet img, .mh-tam-biet svg { background: #fff; padding: 1rem; border-radius: 1.5rem; }
