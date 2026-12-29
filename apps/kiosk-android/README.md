@@ -123,6 +123,12 @@ Cảm biến được cấu hình trong trang quản trị, mục Màn hình →
   - Mỗi khung hình chỉ lấy độ sáng trung bình của lưới 32×24 ô để so với khung trước.
   - Không lưu, không gửi hình, không nhận dạng khuôn mặt.
 
+## Đọc thành tiếng (từ 1.4.0)
+
+WebView của Android không có giọng đọc của trình duyệt (`speechSynthesis`), nên từ 1.4.0 ứng dụng tự đọc bằng bộ chuyển văn bản thành giọng nói của Android (`DocThanhTieng.kt`, cầu nối `docTo`, `dungDoc`, `trangThaiDoc`). Ứng dụng thử bộ mặc định trước, không có giọng tiếng Việt thì thử các bộ khác đã cài.
+
+Khi lắp đặt: cài **Dịch vụ lời nói của Google** (Speech Services by Google) nếu máy chưa có, vào Cài đặt > Hỗ trợ tiếp cận > Chuyển văn bản thành giọng nói, chọn bộ này và tải giọng **Tiếng Việt**. Trang quản trị (Vận hành > màn hình > Thiết bị) hiện dòng "Giọng đọc tiếng Việt": Sẵn sàng là đạt.
+
 ## Bảo mật
 
 - Chỉ HTTPS, chỉ tin chứng thư hệ thống.

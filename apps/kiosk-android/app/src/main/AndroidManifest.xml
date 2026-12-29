@@ -14,6 +14,10 @@
 
     <!-- Android 11+: được thấy ứng dụng hỗ trợ từ xa đã cài để mở từ màn hình Cài đặt. -->
     <queries>
+        <!-- Android 11+: được thấy bộ đọc văn bản thành giọng nói (đọc tin thành tiếng, từ 1.4.0). -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
         <package android:name="com.anydesk.anydeskandroid" />
         <intent>
             <action android:name="android.intent.action.MAIN" />

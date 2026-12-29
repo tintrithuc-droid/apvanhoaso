@@ -239,6 +239,7 @@ function ChiTietManHinh(p: { mh: ManHinh; dsAp: Ap[]; onDong: () => void; onDoi:
             <dt>Tình trạng</dt><dd>{NHAN_KET_NOI[p.mh.ket_noi].chu}</dd>
             <dt>Máy</dt><dd>{p.mh.thiet_bi.model ?? '—'}{p.mh.thiet_bi.android ? ` · Android ${p.mh.thiet_bi.android}` : ''}</dd>
             <dt>Trình duyệt hệ thống</dt><dd>{p.mh.tinh_trang.webview ?? '—'}</dd>
+            <dt>Giọng đọc tiếng Việt</dt><dd className={p.mh.tinh_trang.giong_doc && !['san_sang', 'dang_khoi_dong'].includes(p.mh.tinh_trang.giong_doc) ? 'chu-loi' : undefined}>{chuGiongDoc(p.mh.tinh_trang.giong_doc, p.mh.tinh_trang.phien_ban_ung_dung)}</dd>
             {p.mh.tinh_trang.loi_chinh_sach ? <><dt>Chính sách thiết bị lỗi</dt><dd className="chu-loi">{p.mh.tinh_trang.loi_chinh_sach}</dd></> : null}
             <dt>Dung lượng trống</dt><dd>{p.mh.tinh_trang.dung_luong_trong_mb != null ? `${so(p.mh.tinh_trang.dung_luong_trong_mb)} MB` : '—'}</dd>
             <dt>Đồng bộ gần nhất</dt><dd>{p.mh.lan_dong_bo_cuoi ? ngayGio(p.mh.lan_dong_bo_cuoi) : '—'}</dd>
@@ -982,4 +983,17 @@ function CauHinhNamTang({ tt, doiTt, baoLoi, aria }: {
       ) : <p className="goi-y">Đang dùng cách cũ: có người trong khoảng cách nhận biết là chào, vắng thì về chờ sau thời gian chờ.</p>}
     </fieldset>
   );
+}
+
+/** Tình trạng đọc thành tiếng của màn hình (ứng dụng Android 1.4.0 trở lên báo về). */
+function chuGiongDoc(tt: string | undefined, phienBan: string | undefined) {
+  switch (tt) {
+    case 'san_sang': return 'Sẵn sàng';
+    case 'dang_khoi_dong': return 'Đang khởi động';
+    case 'khong_co_giong_viet': return 'Chưa có giọng tiếng Việt: cài "Dịch vụ lời nói của Google" và tải giọng Tiếng Việt';
+    case 'khong_co_bo_doc': return 'Máy chưa có bộ đọc văn bản: cài "Dịch vụ lời nói của Google"';
+    case 'trinh_duyet': return 'Dùng giọng của trình duyệt';
+    case undefined: return phienBan?.startsWith('android-') ? 'Ứng dụng bản cũ chưa đọc được: cập nhật lên 1.4.0' : '—';
+    default: return tt;
+  }
 }

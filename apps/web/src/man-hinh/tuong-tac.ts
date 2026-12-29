@@ -60,6 +60,8 @@ export class BoTuongTac {
   private ganTu: number | null = null;   // bắt đầu ở liên tục trong vùng gần
   private coNguoiTu: number | null = null; // bắt đầu có người liên tục (đông người)
   private lanCham = 0;
+  private lanGiuDoc = -Infinity;  // lần cuối được giữ lượt vì đang đọc thành tiếng
+  private daCoRadar = false;      // đã từng nhận báo từ radar (màn hình có cảm biến)
   private lanChao = -Infinity;
   private vaoTamBiet = 0;
   private daDemDungLai = false;
@@ -95,6 +97,7 @@ export class BoTuongTac {
   nhan(bao: LanBao, bay: number, luong = false): ViecTuongTac[] {
     const viec: ViecTuongTac[] = [];
     if (luong) this.coLuong = true;
+    this.daCoRadar = true;
     this.khoangCach = bao.coNguoi ? bao.khoangCachM : null;
     const xa = this.xa(bao);
     const gan = this.gan(bao);
@@ -115,6 +118,16 @@ export class BoTuongTac {
     this.lanThayGan = bay; this.lanThayXa = bay;
     this.doi('dung', viec, bay);
     return viec;
+  }
+
+  /**
+   * Màn hình đang đọc thành tiếng: bà con đang đứng nghe, chưa chạm nên đừng tạm biệt giữa chừng.
+   * Có radar thì chỉ giữ khi radar còn thấy người ở vùng gần; không có radar thì giữ, nhưng tối đa 15 phút từ lần chạm cuối.
+   */
+  giuKhiDoc(bay: number) {
+    if (this.tang !== 'dung' || bay - this.lanCham > 15 * 60_000) return;
+    if (this.daCoRadar && bay - this.lanThayGan >= this.ch.giu_sau_roi_giay * 1000) return;
+    this.lanGiuDoc = bay;
   }
 
   /** Bật/tắt chế độ đông người bằng tay (cán bộ giữ góc màn hình 5 giây). */
@@ -179,7 +192,7 @@ export class BoTuongTac {
         if (vangGan >= c.giu_sau_roi_giay * 1000) this.doi(vangXa >= 1000 ? 'nghi' : 'thu_hut', viec, bay);
         break;
       case 'dung': {
-        const khongCham = bay - this.lanCham;
+        const khongCham = bay - Math.max(this.lanCham, this.lanGiuDoc);
         // Đã rời (vùng gần vắng đủ lâu) và không chạm; hoặc không chạm quá lâu dù radar vẫn thấy (người/vật đứng yên).
         if ((khongCham >= c.tam_biet_giay * 1000 && vangGan >= c.giu_sau_roi_giay * 1000) || khongCham >= c.tam_biet_giay * 4000) {
           this.doi('tam_biet', viec, bay);

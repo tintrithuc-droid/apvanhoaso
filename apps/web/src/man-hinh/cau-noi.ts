@@ -16,6 +16,9 @@ export interface CauNoiAndroid {
   dungLuongTrongMb(): number;
   datAmLuong(phanTram: number): void;
   datDoSang(phanTram: number): void;     // từ 1.3.0: giảm sáng ở tầng Nghỉ (0–100, âm = theo hệ thống)
+  docTo(vanBan: string, luot: string, amLuong: number): boolean; // từ 1.4.0: đọc thành tiếng (xem tien-ich.ts docTo)
+  dungDoc(): void;
+  trangThaiDoc(): string;                // JSON {trang_thai, bo_may}
   luuKhoa(khoa: string): void;           // lưu khóa thiết bị vào kho mã hóa của Android
   docKhoa(): string;
 }

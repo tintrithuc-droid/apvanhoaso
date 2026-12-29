@@ -5,9 +5,9 @@ import { TEN_LOAI_DIEM, type Diem, type DonVi, type LoaiDiem, type LoaiNoiDung, 
 import { LatSach } from '../LatSach';
 import { useNgonNgu } from '../ngon-ngu';
 import { TG } from '../ten-goi';
-import { Anh, BieuTuong, KhungTai, NhanSao, useTai, type TenBieuTuong } from '../thanh-phan';
+import { Anh, BieuTuong, KhungTai, NhanSao, useDangDoc, useTai, type TenBieuTuong } from '../thanh-phan';
 import {
-  bangGio, chuChimBay, chuGioSuKien, chuMoCua, chuNgaySuKien, coTheDoc, docTo, doanVan, dongNoiBat, dsAnhDiem, dungDoc, khoangCachM, ngayVN, suKienCon, suKienDangDien,
+  bangGio, chuChimBay, chuGioSuKien, chuMoCua, chuNgaySuKien, coTheDoc, docTo, doanVan, dongNoiBat, dsAnhDiem, dungDoc, khoaDangDoc, khoangCachM, ngayVN, suKienCon, suKienDangDien,
   thuVN, timVideo, trangThaiMoCua,
 } from '../tien-ich';
 import { useViTri } from '../vi-tri';
@@ -63,14 +63,15 @@ export function NutChiaSe({ tieuDe }: { tieuDe: string }) {
 
 export function NutNghe({ vanBan, id }: { vanBan: string; id: number }) {
   const { t } = useNgonNgu();
-  const [dang, setDang] = useState(false);
-  useEffect(() => () => dungDoc(), []);
+  const khoa = `nghe-${id}`;
+  const dang = useDangDoc() === khoa;
+  useEffect(() => () => { if (khoaDangDoc() === khoa) dungDoc(); }, [khoa]);
   if (!coTheDoc()) return null;
   return (
     <button type="button" className={`nut ${dang ? 'nut-phu' : 'nut-chinh'}`} aria-pressed={dang}
       onClick={() => {
-        if (dang) { dungDoc(); setDang(false); return; }
-        if (docTo(vanBan, 1, () => setDang(false))) { setDang(true); ghiSuKien('nghe_doc', id); }
+        if (dang) { dungDoc(); return; }
+        if (docTo(vanBan, 1, undefined, khoa)) ghiSuKien('nghe_doc', id);
       }}>
       <BieuTuong ten={dang ? 'dung' : 'loa'} co={20} /> {dang ? t('dungDoc') : t('ngheDoc')}
     </button>

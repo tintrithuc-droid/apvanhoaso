@@ -29,6 +29,8 @@ class CauNoiJs(private val mh: ManHinhActivity) {
         put("webview", phienBanWebView())
         // Từ 1.3.0: báo khoảng cách liên tục khi có người (thang tương tác 5 tầng) và giảm sáng theo tầng.
         put("luong_khoang_cach", true)
+        // Từ 1.4.0: đọc thành tiếng bằng giọng tiếng Việt của Android (docTo, dungDoc, trangThaiDoc).
+        put("doc_thanh_tieng", true)
         QuanTriThietBi.loiChinhSach.takeIf { it.isNotEmpty() }?.let { put("loi_chinh_sach", it.joinToString("; ").take(300)) }
     }.toString()
 
@@ -57,6 +59,15 @@ class CauNoiJs(private val mh: ManHinhActivity) {
         val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
         am.setStreamVolume(AudioManager.STREAM_MUSIC, (max * phanTram.coerceIn(0, 100) + 50) / 100, 0)
     }
+
+    /** Đọc thành tiếng: [luot] là mã lượt do trang đặt, báo lại qua sự kiện apvhs:doc-xong khi đọc hết. */
+    @JavascriptInterface fun docTo(vanBan: String, luot: String, amLuong: Int): Boolean =
+        mh.docTieng?.doc(vanBan, luot.take(40), amLuong) ?: false
+
+    @JavascriptInterface fun dungDoc() { mh.docTieng?.dung() }
+
+    /** JSON {trang_thai: dang_khoi_dong | san_sang | khong_co_giong_viet | khong_co_bo_doc, bo_may} */
+    @JavascriptInterface fun trangThaiDoc(): String = mh.docTieng?.trangThaiJson() ?: "{\"trang_thai\":\"khong_co_bo_doc\"}"
 
     @JavascriptInterface fun luuKhoa(khoa: String) { if (laManHinh()) ud.caiDat.luuKhoa(khoa.take(200)) }
 

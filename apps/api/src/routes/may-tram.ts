@@ -230,6 +230,7 @@ export const tuyenMayTram: FastifyPluginAsync = async (app) => {
           so_muc_ngoai_tuyen: { type: 'integer', minimum: 0 },
           webview: { type: 'string', maxLength: 100 },           // phiên bản trình duyệt hệ thống của màn hình
           loi_chinh_sach: { type: 'string', maxLength: 300 },    // chính sách thiết bị chưa áp dụng được (ROM không hỗ trợ)
+          giong_doc: { type: 'string', maxLength: 40 },          // bộ đọc thành tiếng của ứng dụng: san_sang, khong_co_giong_viet…
         },
       },
     },

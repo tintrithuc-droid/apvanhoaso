@@ -59,6 +59,9 @@ class ManHinhActivity : ComponentActivity() {
         private set
     private var dangHienThi = false
     private var lanChamDau = 0L
+    /** Đọc thành tiếng cho nút "Nghe đọc" (WebView không có speechSynthesis). Tạo cùng WebView. */
+    var docTieng: DocThanhTieng? = null
+        private set
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,6 +83,7 @@ class ManHinhActivity : ComponentActivity() {
 
         // Chưa cấu hình: onResume mở màn hình Cài đặt (một lần, không mở chồng hai màn).
         if (ud.caiDat.diaChiManHinh == null || !ud.caiDat.coPin) return
+        docTieng = DocThanhTieng(this) { luot, loi -> chinh.post { baoDocXong(luot, loi) } }
         taoWebView()
         khung.addView(lopToi, FrameLayout.LayoutParams(-1, -1))
         ud.camBien.baoThayDoi = { co, kc, luong -> guiCamBien(co, kc, luong) }
@@ -140,6 +144,11 @@ class ManHinhActivity : ComponentActivity() {
     private fun guiCamBien(co: Boolean, kc: Double?, luong: Boolean) {
         val d = JSONObject().apply { put("co_nguoi", co); kc?.let { put("khoang_cach_m", it) }; if (luong) put("luong", true) }
         web?.evaluateJavascript("window.dispatchEvent(new CustomEvent('apvhs:cam-bien',{detail:$d}))", null)
+    }
+
+    private fun baoDocXong(luot: String, loi: Boolean) {
+        val d = JSONObject().apply { put("luot", luot); put("loi", loi) }
+        web?.evaluateJavascript("window.dispatchEvent(new CustomEvent('apvhs:doc-xong',{detail:$d}))", null)
     }
 
     /** Tắt/bật màn hình: phủ nền đen và hạ độ sáng về 0 (ứng dụng vẫn chạy để tự bật lại theo lịch hoặc khi có người). */
@@ -220,6 +229,7 @@ class ManHinhActivity : ComponentActivity() {
     override fun onDestroy() {
         chinh.removeCallbacksAndMessages(null)
         ud.camBien.thao(); ud.camBien.baoThayDoi = null
+        docTieng?.dong(); docTieng = null
         web?.destroy(); web = null
         super.onDestroy()
     }

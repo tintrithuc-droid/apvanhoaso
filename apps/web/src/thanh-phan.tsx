@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { LoaiBuoc } from './kieu';
 import { useNgonNgu } from './ngon-ngu';
+import { khoaDangDoc, theoDoiDoc } from './tien-ich';
+
+/** Khóa của lượt đang đọc thành tiếng (null nếu không đọc). */
+export const useDangDoc = () => useSyncExternalStore(theoDoiDoc, khoaDangDoc, () => null);
 
 /** Biểu tượng nét (theo bản mẫu giao diện). Luôn đi kèm chữ, nên ẩn với trình đọc màn hình. */
 const DUONG: Record<string, string> = {

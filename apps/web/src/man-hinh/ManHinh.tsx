@@ -2,9 +2,9 @@ import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useM
 import { TEN_LOAI_DIEM, type Diem, type KetQuaChiDuong, type KieuDi, type LoaiNoiDung, type NoiDung, type SanPham } from '../kieu';
 import { LatSach } from '../LatSach';
 import { MaQr } from '../MaQr';
-import { Anh, BieuTuong, BT_BUOC, NhanSao, type TenBieuTuong } from '../thanh-phan';
+import { Anh, BieuTuong, BT_BUOC, NhanSao, useDangDoc, type TenBieuTuong } from '../thanh-phan';
 import {
-  bangGio, chuChimBay, chuGioSuKien, chuKhoangCach, chuMoCua, chuNgaySuKien, chuThoiGian, coTheDoc, docTo, doanVan, dongNoiBat, dsAnhDiem, dsSuKienSapToi, dungDoc,
+  bangGio, chuChimBay, chuGioSuKien, chuKhoangCach, chuMoCua, chuNgaySuKien, chuThoiGian, coTheDoc, docTo, doanVan, dongNoiBat, dsAnhDiem, dsSuKienSapToi, dungDoc, giuKhoaDoc, khoaDangDoc, trangThaiGiongDoc,
   gioVN, khoangCachM, ngayGioVN, ngayVN, suKienCon, suKienDangDien, thuVN, timVideo, trangThaiMoCua,
 } from '../tien-ich';
 import { duongTuNhaVanHoa } from './duong-di';
@@ -217,6 +217,8 @@ function ManVanHanh({ vh, giaLap = false }: { vh: TrangThaiVanHanh; giaLap?: boo
       const bay = new Date();
       setTat(vhRef.current.buocTat || !trongGioBat(chRef.current, bay));
       if (duRef.current) bo.current!.datLichHop(dangKhungHop(duRef.current.lich_phat, bay));
+      // Đang đọc thành tiếng: bà con đang nghe nên chưa tính là bỏ đi (radar thấy người rời đi thì vẫn kết thúc lượt).
+      if (khoaDangDoc() != null) bo.current!.giuKhiDoc(bay.getTime());
       xuLy(bo.current!.nhip(bay.getTime()));
     }, 1000);
     return () => clearInterval(t);
@@ -271,14 +273,14 @@ function ManVanHanh({ vh, giaLap = false }: { vh: TrangThaiVanHanh; giaLap?: boo
       {che === 'dung' && (
         <div className="mh-khung">
           {man.kieu === 'chu' && <TrangChuMh du={du} den={den} />}
-          {man.kieu === 'ds' && <DanhSachMh du={du} loai={man.loai} tieuDe={man.tieuDe} den={den} />}
+          {man.kieu === 'ds' && <DanhSachMh du={du} loai={man.loai} tieuDe={man.tieuDe} den={den} vh={vh} />}
           {man.kieu === 'nd' && <NoiDungMh du={du} id={man.id} vh={vh} />}
           {man.kieu === 'sp' && <SanPhamMh du={du} den={den} />}
           {man.kieu === 'sp_ct' && <SanPhamCtMh du={du} id={man.id} vh={vh} den={den} />}
           {man.kieu === 'diem' && <DiemMh du={du} id={man.id} vh={vh} den={den} />}
           {man.kieu === 'ban_do' && <BanDoMh du={du} diemChon={man.diem} den={den} />}
           {man.kieu === 'ap' && <ApMh du={du} />}
-          {man.kieu === 'su_kien' && <SuKienMh du={du} den={den} />}
+          {man.kieu === 'su_kien' && <SuKienMh du={du} den={den} vh={vh} />}
           {man.kieu === 'tui' && <TuiMh du={du} den={den} />}
           {man.kieu !== 'chu' && (
             <nav className="mh-thanh-duoi" aria-label="Điều hướng">
@@ -537,16 +539,21 @@ function TieuDeMh({ tieuDe, phu, qr }: { tieuDe: string; phu?: string; qr?: { ur
   );
 }
 
-function DanhSachMh({ du, loai, tieuDe, den }: { du: DuLieuMay; loai: LoaiNoiDung[]; tieuDe: string; den: (m: Man) => void }) {
+/** Danh sách có nút đọc lần lượt: tin, thông báo, sự kiện (không áp dụng cho sách, ảnh, video). */
+const DOC_LAN_LUOT: LoaiNoiDung[] = ['tin', 'su_kien'];
+
+function DanhSachMh({ du, loai, tieuDe, den, vh }: { du: DuLieuMay; loai: LoaiNoiDung[]; tieuDe: string; den: (m: Man) => void; vh: TrangThaiVanHanh }) {
   const ds = du.noi_dung.filter((n) => loai.includes(n.loai) && dangHien(n)).sort((a, b) => (b.ngay_duyet ?? '').localeCompare(a.ngay_duyet ?? ''));
+  const [dangDocId, setDangDocId] = useDocTheoDong();
   return (
     <main className="mh-trang">
       <TieuDeMh tieuDe={tieuDe} phu={du.don_vi.ten} />
+      {loai.some((l) => DOC_LAN_LUOT.includes(l)) && <DocLanLuot ds={ds} vh={vh} onDangDoc={setDangDocId} />}
       {ds.length === 0 ? <p className="mh-chu-vua">Chưa có nội dung.</p> : (
         <ul className={loai.includes('sach') ? 'mh-luoi-sach' : 'mh-ds'}>
           {ds.map((n) => (
-            <li key={n.id}>
-              <button type="button" className={loai.includes('sach') ? 'mh-sach' : 'mh-dong'} onClick={() => den({ kieu: 'nd', id: n.id })}>
+            <li key={n.id} data-doc={n.id}>
+              <button type="button" className={`${loai.includes('sach') ? 'mh-sach' : 'mh-dong'}${dangDocId === n.id ? ' mh-dang-doc' : ''}`} aria-current={dangDocId === n.id || undefined} onClick={() => den({ kieu: 'nd', id: n.id })}>
                 <Anh src={n.anh_bia} alt="" className={loai.includes('sach') ? 'mh-bia-sach' : 'mh-dong-anh'} nenChu={loai.includes('sach') ? n.tieu_de : undefined} thay={loai.includes('sach') ? undefined : BT_LOAI[n.loai]} />
                 <span className="mh-dong-chu"><strong>{n.tieu_de}</strong>
                   <span>{n.loai === 'sach' ? `${du.trang_sach.filter((t) => t.noi_dung_id === n.id).length} trang` : ngayVN(n.ngay_duyet)}</span></span>
@@ -559,15 +566,87 @@ function DanhSachMh({ du, loai, tieuDe, den }: { du: DuLieuMay; loai: LoaiNoiDun
   );
 }
 
+/** Lời báo khi máy không đọc được (ứng dụng Android chưa có giọng tiếng Việt hoặc bản cũ). */
+function loiGiongDoc() {
+  const tt = trangThaiGiongDoc();
+  if (tt === 'dang_khoi_dong') return 'Giọng đọc đang khởi động, bà con chạm lại sau vài giây.';
+  return 'Màn hình chưa có giọng đọc tiếng Việt. Bà con báo cán bộ phụ trách để cài thêm.';
+}
+
 function NutDoc({ vanBan, vh, id }: { vanBan: string; vh: TrangThaiVanHanh; id: number }) {
-  const [dang, setDang] = useState(false);
-  useEffect(() => () => dungDoc(), []);
+  const khoa = `doc-${id}`;
+  const dang = useDangDoc() === khoa;
+  const [loi, setLoi] = useState<string | null>(null);
+  useEffect(() => () => { if (khoaDangDoc() === khoa) dungDoc(); }, [khoa]);
   if (!coTheDoc()) return null;
   return (
-    <button type="button" className={`mh-nut ${dang ? 'mh-nut-phu' : 'mh-nut-chinh'}`} aria-pressed={dang} onClick={() => {
-      if (dang) { dungDoc(); setDang(false); return; }
-      if (docTo(vanBan, vh.cauHinh.am_luong / 100, () => setDang(false))) { setDang(true); vh.dem('nghe_doc', id); }
-    }}><BieuTuong ten={dang ? 'dung' : 'loa'} co={40} /> {dang ? 'Dừng đọc' : 'Nghe đọc'}</button>
+    <>
+      <button type="button" className={`mh-nut ${dang ? 'mh-nut-phu' : 'mh-nut-chinh'}`} aria-pressed={dang} onClick={() => {
+        if (dang) { dungDoc(); return; }
+        if (docTo(vanBan, vh.cauHinh.am_luong / 100, undefined, khoa)) { setLoi(null); vh.dem('nghe_doc', id); } else setLoi(loiGiongDoc());
+      }}><BieuTuong ten={dang ? 'dung' : 'loa'} co={40} /> {dang ? 'Dừng đọc' : 'Nghe đọc'}</button>
+      {loi && <span className="mh-loi-doc" role="status">{loi}</span>}
+    </>
+  );
+}
+
+/** Tin đang được đọc (để tô sáng) và cuộn tới tin đó cho bà con dõi theo. */
+function useDocTheoDong(): [number | null, (id: number | null) => void] {
+  const [id, setId] = useState<number | null>(null);
+  useEffect(() => {
+    if (id == null) return;
+    document.querySelector(`[data-doc="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [id]);
+  return [id, setId];
+}
+
+const SO_THU = ['nhất', 'hai', 'ba', 'tư', 'năm', 'sáu', 'bảy', 'tám', 'chín', 'mười'];
+/** Câu đọc cho một tin trong lượt đọc lần lượt: tiêu đề, giờ và nơi (sự kiện), rồi tóm tắt hoặc đoạn đầu. */
+export function cauDocTin(n: NoiDung, i: number, tong: number) {
+  const thu = i < SO_THU.length ? `Tin thứ ${SO_THU[i]}` : `Tin thứ ${i + 1}`;
+  const gio = n.loai === 'su_kien' && n.bat_dau ? `${chuNgaySuKien(n.bat_dau)}, ${chuGioSuKien(n)}${n.dia_diem ? `, tại ${n.dia_diem}` : ''}` : '';
+  const than = n.tom_tat || doanVan(n.than_bai)[0] || '';
+  return [i === 0 ? `Có ${tong} tin` : '', thu, n.tieu_de, gio, than].filter(Boolean).map((x) => x.trim().replace(/[.!?]+$/, '')).join('. ') + '.';
+}
+
+/**
+ * Nút "Nghe đọc lần lượt": màn hình tự đọc từng tin trong danh sách (tiêu đề, tóm tắt), tô sáng tin đang đọc,
+ * hết tin thì dừng. Bà con chạm "Dừng đọc" hoặc chạm vào một tin để mở xem đầy đủ.
+ */
+function DocLanLuot({ ds, vh, onDangDoc }: { ds: NoiDung[]; vh: TrangThaiVanHanh; onDangDoc: (id: number | null) => void }) {
+  const khoa = 'lan-luot';
+  const dang = useDangDoc() === khoa;
+  const [loi, setLoi] = useState<string | null>(null);
+  const hen = useRef<number | undefined>(undefined);
+  const dsRef = useRef(ds); dsRef.current = ds;
+  const vhRef = useRef(vh); vhRef.current = vh;
+  useEffect(() => () => { clearTimeout(hen.current); if (khoaDangDoc() === khoa) dungDoc(); }, []);
+  useEffect(() => { if (!dang) { clearTimeout(hen.current); onDangDoc(null); } }, [dang]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!coTheDoc() || ds.length === 0) return null;
+  const am = () => vhRef.current.cauHinh.am_luong / 100;
+  const docMuc = (i: number): boolean => {
+    const d = dsRef.current;
+    const n = d[i];
+    if (!n) {
+      onDangDoc(null);
+      return docTo('Đã đọc hết tin. Bà con chạm vào tin để xem đầy đủ.', am(), undefined, khoa);
+    }
+    onDangDoc(n.id);
+    vhRef.current.dem('nghe_doc', n.id);
+    return docTo(cauDocTin(n, i, d.length), am(), () => {
+      // Nghỉ một chút giữa hai tin; giữ khóa để nút vẫn hiện "Dừng đọc" trong lúc nghỉ.
+      giuKhoaDoc(khoa);
+      hen.current = window.setTimeout(() => { if (khoaDangDoc() === khoa) docMuc(i + 1); }, 700);
+    }, khoa);
+  };
+  return (
+    <div className="mh-hang-nut mh-doc-lan-luot">
+      <button type="button" className={`mh-nut ${dang ? 'mh-nut-phu' : 'mh-nut-chinh'}`} aria-pressed={dang} onClick={() => {
+        if (dang) { clearTimeout(hen.current); dungDoc(); return; }
+        if (docMuc(0)) setLoi(null); else { onDangDoc(null); setLoi(loiGiongDoc()); }
+      }}><BieuTuong ten={dang ? 'dung' : 'loa'} co={40} /> {dang ? 'Dừng đọc' : `Nghe đọc lần lượt ${ds.length} tin`}</button>
+      {loi && <span className="mh-loi-doc" role="status">{loi}</span>}
+    </div>
   );
 }
 
@@ -822,10 +901,10 @@ function BanDoMh({ du, diemChon, den }: { du: DuLieuMay; diemChon?: number; den:
 }
 
 // ======================= Tuần này ở ấp =======================
-function DongSuKien({ n, onChon }: { n: NoiDung; onChon: () => void }) {
+function DongSuKien({ n, onChon, dangDoc = false }: { n: NoiDung; onChon: () => void; dangDoc?: boolean }) {
   const dang = suKienDangDien(n);
   return (
-    <button type="button" className={`mh-dong mh-dong-lich${dang ? ' dang' : ''}`} onClick={onChon}>
+    <button type="button" className={`mh-dong mh-dong-lich${dang ? ' dang' : ''}${dangDoc ? ' mh-dang-doc' : ''}`} aria-current={dangDoc || undefined} onClick={onChon}>
       <span className="mh-o-ngay" aria-hidden="true"><b>{n.bat_dau ? ngayVN(n.bat_dau).slice(0, 2) : ''}</b>{n.bat_dau ? `Th ${ngayVN(n.bat_dau).slice(3, 5)}` : ''}</span>
       <span className="mh-dong-chu"><strong>{n.tieu_de}</strong>
         <span>{n.bat_dau ? `${dang ? 'Đang diễn ra' : chuNgaySuKien(n.bat_dau)} · ${chuGioSuKien(n)}` : ''}{n.dia_diem ? ` · ${n.dia_diem}` : ''}</span></span>
@@ -833,19 +912,21 @@ function DongSuKien({ n, onChon }: { n: NoiDung; onChon: () => void }) {
   );
 }
 
-function SuKienMh({ du, den }: { du: DuLieuMay; den: (m: Man) => void }) {
+function SuKienMh({ du, den, vh }: { du: DuLieuMay; den: (m: Man) => void; vh: TrangThaiVanHanh }) {
   const ds = dsSuKienSapToi(du.noi_dung.filter((n) => dangHien(n)), new Date(), 31);
   const apMa = du.ap.find((a) => a.id === du.man_hinh.ap_id)?.ma;
   // Nhóm theo ngày để bà con dò lịch dễ hơn.
   const nhom = new Map<string, NoiDung[]>();
   for (const n of ds) { const k = n.bat_dau ? chuNgaySuKien(n.bat_dau) : ''; nhom.set(k, [...(nhom.get(k) ?? []), n]); }
+  const [dangDocId, setDangDocId] = useDocTheoDong();
   return (
     <main className="mh-trang">
       <TieuDeMh tieuDe={`Lịch của ${TG.coSo}`} phu="Họp, tiêm chủng, chi trả, sinh hoạt trong 30 ngày tới" qr={apMa ? { url: qrUrl(`a${apMa}`), moTa: 'Mã QR mở trang ấp trên điện thoại' } : undefined} />
+      <DocLanLuot ds={[...nhom.values()].flat()} vh={vh} onDangDoc={setDangDocId} />
       {ds.length === 0 ? <p className="mh-chu-vua">Chưa có lịch nào sắp tới. Bà con theo dõi thông báo của {TG.coSo}.</p> : (
         [...nhom].map(([ngay, ns]) => (
           <section key={ngay} className="mh-nhom-lich"><h2 className="mh-h2">{ngay}</h2>
-            <ul className="mh-ds">{ns.map((n) => <li key={n.id}><DongSuKien n={n} onChon={() => den({ kieu: 'nd', id: n.id })} /></li>)}</ul>
+            <ul className="mh-ds">{ns.map((n) => <li key={n.id} data-doc={n.id}><DongSuKien n={n} dangDoc={dangDocId === n.id} onChon={() => den({ kieu: 'nd', id: n.id })} /></li>)}</ul>
           </section>
         ))
       )}

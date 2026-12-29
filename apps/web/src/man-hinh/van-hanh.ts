@@ -5,6 +5,7 @@ import {
   CAU_HINH_MAC_DINH, LoiMay, demThem, hopNhat, taoMayTram, tuongTacCua, type CauHinhMay, type DuLieuMay, type LoaiDem, type MucDem,
 } from './may-tram';
 import type { SuKienNhatKy } from './tuong-tac';
+import { trangThaiGiongDoc } from '../tien-ich';
 
 /**
  * Cấu hình cảm biến chuyển cho ứng dụng Android. Ứng dụng báo được khoảng cách liên tục (1.3.0) và bật thang 5 tầng:
@@ -118,6 +119,7 @@ export function useVanHanh(khoa: string, onMatKhoa: () => void): TrangThaiVanHan
         so_muc_ngoai_tuyen: Object.keys(demRef.current).length,
         ...(cauNoi.thongTinMay().webview ? { webview: String(cauNoi.thongTinMay().webview).slice(0, 100) } : {}),
         loi_chinh_sach: String(cauNoi.thongTinMay().loi_chinh_sach ?? '').slice(0, 300),
+        ...(cauNoi.coUngDung() ? { giong_doc: trangThaiGiongDoc().slice(0, 40) } : {}),
       });
       setLoiKetNoi(null);
       if (duRef.current && JSON.stringify(duRef.current.cau_hinh) !== JSON.stringify(r.cau_hinh)) {
