@@ -73,7 +73,7 @@ describe('Câu đọc lần lượt', () => {
   const n = (x: Partial<NoiDung>) => ({ id: 1, loai: 'tin', tieu_de: 'Họp dân', tom_tat: 'Bàn đường giao thông.', than_bai: '', ...x }) as NoiDung;
   it('tin đầu báo tổng số tin, có thứ tự, tiêu đề, tóm tắt', () => {
     expect(cauDocTin(n({}), 0, 3)).toBe('Có 3 tin. Tin thứ nhất. Họp dân. Bàn đường giao thông.');
-    expect(cauDocTin(n({ tom_tat: null, than_bai: 'Đoạn đầu.\n\nĐoạn hai.' }), 1, 3)).toBe('Tin thứ hai. Họp dân. Đoạn đầu.');
+    expect(cauDocTin(n({ tom_tat: undefined, than_bai: 'Đoạn đầu.\n\nĐoạn hai.' }), 1, 3)).toBe('Tin thứ hai. Họp dân. Đoạn đầu.');
   });
 });
 
