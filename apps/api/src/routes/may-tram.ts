@@ -117,7 +117,7 @@ const GIO = 60 * 60_000;
 const SAI_TOI_DA_MOI_GIO = 30;
 const saiKichHoat = new Map<string, { tu: number; lan: number }>();
 
-export const tuyenMayTram: FastifyPluginAsync = async (app) => {
+export const tuyenMayTram: FastifyPluginAsync<{ giongDocUrl?: string }> = async (app, tuyChon) => {
   const tag = { tags: ['Màn hình tại ấp'] };
 
   // Kích hoạt bằng mã do quản trị cấp: trả khóa thiết bị (chỉ hiện một lần).
@@ -245,6 +245,36 @@ export const tuyenMayTram: FastifyPluginAsync = async (app) => {
          RETURNING id, lenh, tham_so`, [mh.id])).rows;
       return { lenh: lenh.sort((a, b) => Number(a.id) - Number(b.id)), cau_hinh: hopNhatCauHinh(mh.cau_hinh) };
     });
+  });
+
+  // Đọc thành tiếng bằng máy đọc của máy chủ (Piper, infra/giong-doc), cho màn hình không có giọng tiếng Việt cài sẵn.
+  // Chỉ màn hình đã kích hoạt mới gọi được; chữ không đi ra ngoài máy chủ. Trả audio/wav.
+  app.post<{ Body: { van_ban: string; toc_do?: number } }>('/giong-doc', {
+    onRequest: xacThucMay,
+    config: { rateLimit: { max: 120, timeWindow: '1 minute' } },
+    schema: {
+      ...tag, summary: 'Máy chủ đọc thành tiếng một đoạn chữ (âm thanh WAV)',
+      body: {
+        type: 'object', additionalProperties: false, required: ['van_ban'],
+        properties: { van_ban: { type: 'string', minLength: 1, maxLength: 1500 }, toc_do: { type: 'number', minimum: 0.7, maximum: 1.5 } },
+      },
+    },
+  }, async (req, reply) => {
+    const goc = tuyChon.giongDocUrl;
+    if (!goc) throw new LoiApi(503, 'chua_co_may_doc', 'Máy chủ chưa bật máy đọc tiếng Việt');
+    let r: Response;
+    try {
+      r = await fetch(`${goc.replace(/\/$/, '')}/doc`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ van_ban: req.body.van_ban, toc_do: req.body.toc_do ?? 0.95 }),
+        signal: AbortSignal.timeout(30_000),
+      });
+    } catch {
+      throw new LoiApi(503, 'may_doc_khong_tra_loi', 'Máy đọc tiếng Việt không trả lời');
+    }
+    if (!r.ok) throw new LoiApi(502, 'may_doc_loi', 'Máy đọc tiếng Việt báo lỗi');
+    const am = Buffer.from(await r.arrayBuffer());
+    return reply.header('Content-Type', 'audio/wav').header('Cache-Control', 'private, max-age=86400').send(am);
   });
 
   app.post<{ Params: { id: number }; Body: { thanh_cong: boolean; ghi_chu?: string } }>('/lenh/:id/ket-qua', {

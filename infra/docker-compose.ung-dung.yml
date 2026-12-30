@@ -20,6 +20,8 @@ services:
       # Bộ tìm đường OSRM (hồ sơ chi-duong bên dưới). Bỏ trống: API vẽ đường chim bay, người dân dùng nút Mở Google Maps.
       CHI_DUONG_XE_MAY_URL: ${CHI_DUONG_XE_MAY_URL:-}
       CHI_DUONG_DI_BO_URL: ${CHI_DUONG_DI_BO_URL:-}
+      # Máy đọc tiếng Việt (hồ sơ giong-doc bên dưới). Bỏ trống: màn hình chỉ đọc bằng giọng cài trên máy.
+      GIONG_DOC_URL: ${GIONG_DOC_URL:-}
     ports: ["127.0.0.1:3101:3000"]
     read_only: true
     cap_drop: [ALL]
@@ -85,5 +87,23 @@ services:
     logging: { driver: json-file, options: { max-size: "1m", max-file: "2" } }
     mem_limit: ${OSRM_RAM:-600m}
     read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # ---------------- Máy đọc tiếng Việt (Piper), chỉ chạy khi bật hồ sơ giong-doc ----------------
+  # Cho màn hình không có giọng đọc tiếng Việt cài sẵn: API nhờ máy này đọc rồi trả âm thanh cho màn hình phát.
+  # Bật: thêm --profile giong-doc vào lệnh docker compose và đặt GIONG_DOC_URL=http://giong-doc:5100 trong .env
+  # (xem infra/giong-doc/README.md). Chỉ mở trong mạng nội bộ của dự án, chữ không đi ra ngoài máy chủ.
+  giong-doc:
+    build: { context: .., dockerfile: infra/giong-doc/Dockerfile }
+    image: apvhs/giong-doc:${PHIEN_BAN:-dev}
+    profiles: [giong-doc]
+    restart: unless-stopped
+    volumes: ["${THU_MUC_GIONG_DOC:-/home/ap-van-hoa-so/data/giong-doc}:/dem"]
+    logging: { driver: json-file, options: { max-size: "1m", max-file: "2" } }
+    mem_limit: ${GIONG_DOC_RAM:-700m}
+    cpus: ${GIONG_DOC_CPU:-2}
+    read_only: true
+    tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { coTheDoc, docTo, dungDoc, giuKhoaDoc, khoaDangDoc, trangThaiGiongDoc } from './tien-ich';
+import { chiaDoan, coTheDoc, datDocMayChu, docTo, dungDoc, giuKhoaDoc, khoaDangDoc, trangThaiGiongDoc } from './tien-ich';
 import { BoTuongTac } from './man-hinh/tuong-tac';
 import { cauDocTin } from './man-hinh/ManHinh';
 import type { NoiDung } from './kieu';
@@ -112,5 +112,83 @@ describe('Chế độ đông người tự bật không làm câm người đang
     bo.cham(6 * 60_000 + 500);
     bo.nhan({ coNguoi: true, khoangCachM: 3 }, 6 * 60_000 + 1000, true);
     expect(bo.dongNguoi).toBe(false);
+  });
+});
+
+describe('Máy không có giọng tiếng Việt: nhờ máy chủ đọc', () => {
+  /** Audio giả: ghi lại mỗi đoạn phát, phát xong khi gọi ketThuc(). */
+  const phat: { am: { onended: (() => void) | null; volume: number; pause: () => void }; src: string }[] = [];
+  function ganAudio() {
+    phat.length = 0;
+    vi.stubGlobal('Audio', class {
+      onended: (() => void) | null = null; onerror: (() => void) | null = null; volume = 1; dung = false;
+      constructor(public src: string) { phat.push({ am: this, src }); }
+      play() { return Promise.resolve(); }
+      pause() { this.dung = true; }
+    });
+    URL.createObjectURL = vi.fn((b: Blob) => `blob:${(b as unknown as { ten: string }).ten}`);
+    URL.revokeObjectURL = vi.fn();
+  }
+  const cho = () => new Promise((r) => setTimeout(r, 0));
+  afterEach(() => { datDocMayChu(null); vi.unstubAllGlobals(); });
+
+  it('chia bài thành đoạn theo câu, đoạn đầu ngắn để nói sớm, không đoạn nào quá dài', () => {
+    const bai = 'Có ba tin. ' + 'Câu thứ hai khá dài, có dấu phẩy. '.repeat(30);
+    const d = chiaDoan(bai, 200);
+    expect(d[0]).toBe('Có ba tin.');
+    expect(d.every((x) => x.length <= 200)).toBe(true);
+    expect(d.join(' ').replace(/\s+/g, ' ')).toBe(bai.trim().replace(/\s+/g, ' '));
+  });
+
+  it('ứng dụng báo không có bộ đọc: đọc bằng máy chủ từng đoạn, xong thì gọi [xong]; báo may_chu', async () => {
+    ganCauNoi('khong_co_bo_doc'); ganAudio();
+    const goi: string[] = [];
+    datDocMayChu(async (t) => { goi.push(t); return { ten: t } as unknown as Blob; });
+    expect(trangThaiGiongDoc()).toBe('may_chu');
+    const f = vi.fn();
+    expect(docTo('Xin chào bà con. Có hai tin mới hôm nay.', 0.5, f, 'chao')).toBe(true);
+    expect(khoaDangDoc()).toBe('chao');
+    await cho(); await cho();
+    expect(phat[0]!.am.volume).toBe(0.5);
+    phat[0]!.am.onended!(); await cho(); await cho();
+    expect(phat).toHaveLength(2);
+    phat[1]!.am.onended!(); await cho();
+    expect(goi).toEqual(['Xin chào bà con.', 'Có hai tin mới hôm nay.']);
+    expect(f).toHaveBeenCalledOnce();
+    expect(khoaDangDoc()).toBe(null);
+  });
+
+  it('bấm dừng thì ngắt âm thanh đang phát và không đọc tiếp', async () => {
+    ganCauNoi('khong_co_bo_doc'); ganAudio();
+    datDocMayChu(async (t) => ({ ten: t } as unknown as Blob));
+    const f = vi.fn();
+    docTo('Một. Hai. Ba.', 1, f, 'x');
+    await cho(); await cho();
+    dungDoc();
+    expect((phat[0]!.am as unknown as { dung: boolean }).dung).toBe(true);
+    phat[0]!.am.onended!(); await cho(); await cho();
+    expect(phat).toHaveLength(1);
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it('máy chủ chưa bật máy đọc: tắt trạng thái đang đọc, 5 phút sau mới thử lại', async () => {
+    ganCauNoi('khong_co_bo_doc'); ganAudio();
+    const goi = vi.fn(async () => { throw new Error('503'); });
+    datDocMayChu(goi);
+    docTo('Xin chào.', 1, undefined, 'chao');
+    await cho(); await cho();
+    expect(khoaDangDoc()).toBe(null);
+    expect(trangThaiGiongDoc()).toBe('khong_co_bo_doc');
+    expect(docTo('Lần nữa.', 1)).toBe(false);
+    expect(goi).toHaveBeenCalledOnce();
+  });
+
+  it('máy có giọng tiếng Việt thì vẫn đọc bằng giọng của máy', () => {
+    const { goi } = ganCauNoi('san_sang');
+    const may = vi.fn();
+    datDocMayChu(may);
+    docTo('Tin mới', 1);
+    expect(goi).toHaveLength(1);
+    expect(may).not.toHaveBeenCalled();
   });
 });

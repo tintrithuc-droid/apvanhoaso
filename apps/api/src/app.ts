@@ -55,6 +55,8 @@ export interface TuyChonUngDung {
   trustProxy?: boolean | string;
   /** Bộ tìm đường OSRM cho từng kiểu đi; thiếu thì chỉ đường trả đường chim bay. */
   chiDuong?: CauHinhChiDuong;
+  /** Máy đọc tiếng Việt cho màn hình không có giọng cài sẵn. */
+  giongDocUrl?: string;
 }
 
 export async function taoUngDung(tc: TuyChonUngDung): Promise<FastifyInstance> {
@@ -180,7 +182,7 @@ export async function taoUngDung(tc: TuyChonUngDung): Promise<FastifyInstance> {
     await con.register(tuyenCongKhai);
     await con.register(tuyenChiDuong, { chiDuong: tc.chiDuong ?? {} });
     await con.register(tuyenQuanTri, { prefix: '/quan-tri' });
-    await con.register(tuyenMayTram, { prefix: '/may-tram' });
+    await con.register(tuyenMayTram, { prefix: '/may-tram', giongDocUrl: tc.giongDocUrl });
   }, { prefix: '/api/v1' });
   await app.register(async (con) => {
     con.addHook('onRequest', async (req) => {

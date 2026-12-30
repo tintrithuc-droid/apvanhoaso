@@ -168,12 +168,92 @@ const cauNoiDoc = (): CauNoiDoc | undefined => {
   return a?.docTo && a.dungDoc ? (a as CauNoiDoc) : undefined;
 };
 /** Trạng thái bộ đọc của ứng dụng Android: dang_khoi_dong | san_sang | khong_co_giong_viet | khong_co_bo_doc; trình duyệt: trinh_duyet. */
-export function trangThaiGiongDoc(): string {
+function trangThaiMay(): string {
   const a = cauNoiDoc();
   if (!a) return typeof window !== 'undefined' && 'speechSynthesis' in window ? 'trinh_duyet' : 'khong_ho_tro';
   try { return String((JSON.parse(a.trangThaiDoc?.() ?? '{}') as { trang_thai?: string }).trang_thai ?? 'khong_ro'); } catch { return 'khong_ro'; }
 }
-export function coTheDoc() { return !!cauNoiDoc() || (typeof window !== 'undefined' && 'speechSynthesis' in window); }
+/** Giọng cài trên máy đọc được (hoặc đang khởi động, sắp đọc được). */
+function giongMayDung(): boolean {
+  const tt = trangThaiMay();
+  if (tt === 'san_sang' || tt === 'dang_khoi_dong' || tt === 'khong_ro') return true;
+  if (tt !== 'trinh_duyet') return false;
+  // Trình duyệt: chưa nạp danh sách giọng thì cứ thử; đã nạp mà không có giọng Việt thì nhờ máy chủ (nếu có).
+  const ds = window.speechSynthesis.getVoices();
+  return ds.length === 0 || ds.some((v) => v.lang.toLowerCase().startsWith('vi')) || !docMayChu;
+}
+
+// Máy chủ đọc (Piper trên máy chủ dự án): dùng khi máy không có giọng tiếng Việt. Màn hình đã kích hoạt đăng ký hàm gọi.
+type DocMayChu = (vanBan: string, tin?: AbortSignal) => Promise<Blob>;
+let docMayChu: DocMayChu | null = null;
+let mayChuLoiLuc = 0;
+const NGHI_SAU_LOI_MS = 5 * 60_000;
+const mayChuDung = () => !!docMayChu && Date.now() - mayChuLoiLuc > NGHI_SAU_LOI_MS;
+export function datDocMayChu(f: DocMayChu | null) { docMayChu = f; mayChuLoiLuc = 0; }
+
+/**
+ * Trạng thái bộ đọc: dang_khoi_dong | san_sang | khong_co_giong_viet | khong_co_bo_doc (ứng dụng Android), trinh_duyet,
+ * hoặc may_chu khi máy không có giọng tiếng Việt và đang nhờ máy chủ đọc.
+ */
+export function trangThaiGiongDoc(): string {
+  const tt = trangThaiMay();
+  return !giongMayDung() && mayChuDung() ? 'may_chu' : tt;
+}
+export function coTheDoc() { return !!cauNoiDoc() || (typeof window !== 'undefined' && 'speechSynthesis' in window) || !!docMayChu; }
+
+/** Chia bài thành đoạn ≤ [toiDa] ký tự theo câu (máy chủ đọc từng đoạn, đoạn đầu ngắn để bắt đầu nói sớm). */
+export function chiaDoan(vanBan: string, toiDa = 400): string[] {
+  const cau = vanBan.match(/[^.!?\n]+[.!?]?/g)?.map((c) => c.trim()).filter(Boolean) ?? [];
+  const kq: string[] = [];
+  for (const c0 of cau) {
+    // Câu quá dài: cắt ở dấu phẩy hoặc khoảng trắng.
+    let c = c0;
+    while (c.length > toiDa) {
+      const cat = Math.max(c.lastIndexOf(',', toiDa), c.lastIndexOf(' ', toiDa));
+      const i = cat > toiDa / 2 ? cat + 1 : toiDa;
+      kq.push(c.slice(0, i).trim()); c = c.slice(i).trim();
+    }
+    const cuoi = kq.length ? kq[kq.length - 1]! : null;
+    // Gộp câu ngắn, trừ đoạn đầu (để bắt đầu đọc nhanh).
+    if (cuoi != null && kq.length > 1 && cuoi.length + 1 + c.length <= toiDa) kq[kq.length - 1] = `${cuoi} ${c}`;
+    else if (c) kq.push(c);
+  }
+  return kq;
+}
+
+let amDangPhat: HTMLAudioElement | null = null;
+let huyTai: AbortController | null = null;
+function docBangMayChu(vanBan: string, vol: number, luot: number, ket: () => void) {
+  const doan = chiaDoan(vanBan);
+  if (!doan.length || !docMayChu) return false;
+  const f = docMayChu;
+  const ac = new AbortController(); huyTai = ac;
+  const tai: Promise<Blob>[] = [];
+  const lay = (i: number) => (tai[i] ??= f(doan[i]!, ac.signal));
+  const thoi = () => luot !== soLuot || ac.signal.aborted;
+  const phat = async (i: number) => {
+    if (thoi()) return;
+    if (i >= doan.length) { ket(); return; }
+    let blob: Blob;
+    try { blob = await lay(i); } catch {
+      if (thoi()) return;
+      mayChuLoiLuc = Date.now();
+      if (luot === soLuot) { xongLuot = null; datDang(null); }
+      return;
+    }
+    if (i + 1 < doan.length) lay(i + 1).catch(() => undefined);   // tải trước đoạn sau trong lúc đọc đoạn này
+    if (thoi()) return;
+    const url = URL.createObjectURL(blob);
+    const am = new Audio(url);
+    am.volume = vol; amDangPhat = am;
+    const tiep = () => { URL.revokeObjectURL(url); if (amDangPhat === am) amDangPhat = null; void phat(i + 1); };
+    am.onended = tiep;
+    am.onerror = tiep;
+    am.play().catch(() => { URL.revokeObjectURL(url); if (luot === soLuot) { xongLuot = null; datDang(null); } });
+  };
+  void phat(0);
+  return true;
+}
 
 /** Đang đọc gì: khóa do nút đặt (để chỉ nút đó hiện "Dừng đọc"). Các thành phần theo dõi bằng useDangDoc. */
 let dangDocKhoa: string | null = null;
@@ -201,6 +281,12 @@ export function docTo(vanBan: string, amLuong = 1, xong?: () => void, khoa = 'ch
   // Gọi [xong] trước: nếu nó đọc tiếp hoặc giữ khóa (đọc lần lượt) thì không tắt trạng thái "đang đọc".
   const ket = () => { if (luot !== soLuot) return; xongLuot = null; xong?.(); if (luot === soLuot) datDang(null); };
   const vol = Math.max(0, Math.min(1, amLuong));
+  // Máy không có giọng tiếng Việt: nhờ máy chủ đọc rồi phát âm thanh.
+  if (!giongMayDung() && mayChuDung()) {
+    if (!docBangMayChu(vanBan, vol, luot, ket)) { datDang(null); return false; }
+    datDang(khoa);
+    return true;
+  }
   const a = cauNoiDoc();
   if (a) {
     let ok = false;
@@ -230,6 +316,8 @@ export function docTo(vanBan: string, amLuong = 1, xong?: () => void, khoa = 'ch
 export function giuKhoaDoc(khoa: string) { soLuot++; xongLuot = null; datDang(khoa); }
 export function dungDoc() { soLuot++; xongLuot = null; datDang(null); dungMay(); }
 function dungMay() {
+  huyTai?.abort(); huyTai = null;
+  if (amDangPhat) { amDangPhat.pause(); amDangPhat = null; }
   const a = cauNoiDoc();
   if (a) { try { a.dungDoc(); } catch { /* bỏ qua */ } return; }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();

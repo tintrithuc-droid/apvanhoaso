@@ -19,6 +19,8 @@ export interface CauHinh {
   logLevel: string;
   /** Bộ tìm đường OSRM (xem infra/chi-duong/README.md). */
   chiDuong: { xe_may?: string; di_bo?: string };
+  /** Máy đọc tiếng Việt (xem infra/giong-doc/README.md); thiếu thì màn hình chỉ dùng giọng cài trên máy. */
+  giongDocUrl?: string;
 }
 
 function bat(ten: string): string {
@@ -42,5 +44,6 @@ export function docCauHinh(): CauHinh {
     corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
     logLevel: process.env.LOG_LEVEL ?? 'info',
     chiDuong: { xe_may: process.env.CHI_DUONG_XE_MAY_URL || undefined, di_bo: process.env.CHI_DUONG_DI_BO_URL || undefined },
+    giongDocUrl: process.env.GIONG_DOC_URL || undefined,
   };
 }

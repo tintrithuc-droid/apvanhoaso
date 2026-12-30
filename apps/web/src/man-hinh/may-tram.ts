@@ -150,6 +150,16 @@ export function taoMayTram(khoa: string) {
     baoTinhTrang: (b: Record<string, unknown>) => goi<{ lenh: { id: number; lenh: string; tham_so: unknown }[]; cau_hinh: CauHinhMay }>('POST', '/bao-tinh-trang', b),
     ketQuaLenh: (id: number, thanhCong: boolean, ghiChu?: string) => goi('POST', `/lenh/${id}/ket-qua`, { thanh_cong: thanhCong, ...(ghiChu ? { ghi_chu: ghiChu } : {}) }),
     guiThongKe: (muc: MucDem[]) => goi<{ ok: boolean }>('POST', '/thong-ke', { muc }),
+    /** Máy chủ đọc một đoạn chữ thành tiếng (WAV), cho màn hình không có giọng tiếng Việt. */
+    giongDoc: async (vanBan: string, tin?: AbortSignal) => {
+      const r = await fetch(`${GOC}/giong-doc`, {
+        method: 'POST', signal: tin,
+        headers: { Authorization: `May-Tram ${khoa}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ van_ban: vanBan.slice(0, 1500) }),
+      });
+      if (!r.ok) throw new LoiMay(r.status, 'Máy chủ chưa đọc được');
+      return r.blob();
+    },
     guiNhatKy: (suKien: { luc: string; su_kien: string; tang: number; khoang_cach_m: number | null }[]) => goi<{ ok: boolean }>('POST', '/nhat-ky-cam-bien', { su_kien: suKien }),
   };
 }

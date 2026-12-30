@@ -5,7 +5,7 @@ import {
   CAU_HINH_MAC_DINH, LoiMay, demThem, hopNhat, taoMayTram, tuongTacCua, type CauHinhMay, type DuLieuMay, type LoaiDem, type MucDem,
 } from './may-tram';
 import type { SuKienNhatKy } from './tuong-tac';
-import { trangThaiGiongDoc } from '../tien-ich';
+import { datDocMayChu, trangThaiGiongDoc } from '../tien-ich';
 
 /**
  * Cấu hình cảm biến chuyển cho ứng dụng Android. Ứng dụng báo được khoảng cách liên tục (1.3.0) và bật thang 5 tầng:
@@ -51,6 +51,8 @@ export interface TrangThaiVanHanh {
  */
 export function useVanHanh(khoa: string, onMatKhoa: () => void): TrangThaiVanHanh {
   const may = useRef(taoMayTram(khoa));
+  // Máy không có giọng tiếng Việt thì nhờ máy chủ đọc (máy chủ chưa bật máy đọc thì nghỉ 5 phút rồi thử lại).
+  useEffect(() => { datDocMayChu((t, tin) => may.current.giongDoc(t, tin)); return () => datDocMayChu(null); }, []);
   const [du, setDu] = useState<DuLieuMay>();
   const [dangDongBo, setDangDongBo] = useState(false);
   const [lanDongBo, setLanDongBo] = useState<string | null>(null);

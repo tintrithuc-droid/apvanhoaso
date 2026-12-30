@@ -12,7 +12,7 @@ export const TEN_MIEN_GOC = 'apvanhoaso.test';
 /** Tài khoản CSDL thường của API trong kiểm thử: không superuser, không BYPASSRLS, nên RLS có hiệu lực. */
 const VAI_UNG_DUNG = 'apvhs_ung_dung_kt';
 
-export async function dungMoiTruong(them: Pick<TuyChonUngDung, 'chiDuong'> = {}) {
+export async function dungMoiTruong(them: Pick<TuyChonUngDung, 'chiDuong' | 'giongDocUrl'> = {}) {
   const url = process.env.TEST_DATABASE_URL ?? 'postgres://apvhs@localhost:5432/apvhs_test';
   const pool = new pg.Pool({ connectionString: url });
   await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
