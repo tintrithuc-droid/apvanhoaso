@@ -241,19 +241,6 @@ button { font: inherit; color: inherit; }
 .bo-anh-cuon figcaption span { opacity: 0.85; }
 .bo-anh-so { position: absolute; right: 14px; bottom: 34px; background: rgb(0 0 0 / 55%); color: #fff; font-size: 0.8rem; font-weight: 700; padding: 3px 10px; border-radius: 10px; }
 
-/* Sách lật trang */
-.lat-sach { display: flex; flex-direction: column; gap: 12px; touch-action: pan-y; user-select: none; }
-.trang-sach { background: var(--be-mat); border-radius: 18px; padding: 18px; min-height: 360px; box-shadow: var(--bong); }
-.trang-sach h2 { margin-top: 0; }
-.trang-sach figure { margin: 0 0 12px; }
-.anh-trang { width: 100%; border-radius: 12px; max-height: 50vh; object-fit: contain; background: var(--nen); }
-.trang-sach figcaption { font-size: 0.82rem; color: var(--chu-phu); margin-top: 4px; }
-.lat-toi { animation: lat-toi 0.35s ease-out; }
-.lat-lui { animation: lat-lui 0.35s ease-out; }
-@keyframes lat-toi { from { transform: perspective(1200px) rotateY(-14deg) translateX(30px); opacity: 0.2; } to { transform: none; opacity: 1; } }
-@keyframes lat-lui { from { transform: perspective(1200px) rotateY(14deg) translateX(-30px); opacity: 0.2; } to { transform: none; opacity: 1; } }
-.thanh-lat { display: flex; align-items: center; justify-content: center; gap: 18px; }
-.so-trang { font-weight: 700; min-width: 100px; text-align: center; }
 
 /* Trạng thái tải */
 .dang-tai { display: flex; align-items: center; gap: 10px; color: var(--chu-phu); padding: 16px 0; }
@@ -343,3 +330,8 @@ button { font: inherit; color: inherit; }
 .hg-goi-y .chip { white-space: normal; text-align: left; }
 .hg-gui { min-height: 40px; padding: 0 16px; margin-right: -6px; }
 .hg-rieng-tu { margin: 0; line-height: 1.5; }
+
+/* Đọc sách lật trang: phủ kín màn hình điện thoại */
+.dt-doc-sach { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: #1d2b2e; }
+.dt-doc-sach > .ls-doc { flex: 1; }
+html.dt-dang-doc-sach, html.dt-dang-doc-sach body { overflow: hidden; overscroll-behavior: none; }

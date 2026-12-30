@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { api, ghiSuKien } from '../api';
 import { dieuHuong, Lien } from '../dinh-tuyen';
-import { TEN_LOAI_DIEM, type Diem, type DonVi, type LoaiDiem, type LoaiNoiDung, type NoiDung, type SanPham } from '../kieu';
-import { LatSach } from '../LatSach';
+import { TEN_LOAI_DIEM, type Diem, type DonVi, type LoaiDiem, type LoaiNoiDung, type NoiDung, type SanPham, type TrangSach } from '../kieu';
+import { DocSach, KeSach } from '@apvhs/sach';
 import { useNgonNgu } from '../ngon-ngu';
+import { ghiBiaVuaChon, giongSach, layBiaVuaChon } from '../sach';
 import { TG } from '../ten-goi';
 import { Anh, BieuTuong, KhungTai, NhanSao, useDangDoc, useTai, type TenBieuTuong } from '../thanh-phan';
 import {
@@ -236,7 +237,7 @@ export function DanhSachNoiDung({ loai, ap }: { loai: string | null; ap: string 
   const l = (loai && loai in TEN_LOAI_ND ? loai : undefined) as LoaiNoiDung | undefined;
   const [trang, setTrang] = useState(1);
   const [tich, setTich] = useState<NoiDung[]>([]);
-  const tai = useTai(() => api.noiDung({ loai: l, ap: ap ?? undefined, trang, so_luong: 20 }), [l, ap, trang]);
+  const tai = useTai(() => (l === 'sach' ? Promise.resolve([]) : api.noiDung({ loai: l, ap: ap ?? undefined, trang, so_luong: 20 })), [l, ap, trang]);
   useEffect(() => { setTrang(1); setTich([]); }, [l, ap]);
   useEffect(() => { if (tai.du) setTich((c) => (trang === 1 ? tai.du! : [...c, ...tai.du!.filter((x) => !c.some((y) => y.id === x.id))])); }, [tai.du, trang]);
   const tieuDe = l ? TEN_LOAI_ND[l][n === 'en' ? 1 : 0] : t('tinTuc');
@@ -249,8 +250,45 @@ export function DanhSachNoiDung({ loai, ap }: { loai: string | null; ap: string 
           <li key={k}><Lien href={`/tin?loai=${k}`} className={`chip${l === k ? ' chip-chon' : ''}`} aria-current={l === k ? 'true' : undefined}>{TEN_LOAI_ND[k][n === 'en' ? 1 : 0]}</Lien></li>
         ))}
       </ul>
-      {trang === 1 ? <KhungTai tai={tai}>{() => <DsNoiDung ds={tich} />}</KhungTai> : <DsNoiDung ds={tich} />}
-      {tai.du && tai.du.length === 20 && <button type="button" className="nut nut-phu rong" onClick={() => setTrang((x) => x + 1)} disabled={tai.dang}>{tai.dang ? t('dangTai') : 'Xem thêm'}</button>}
+      {l === 'sach' ? <TuSachDt ap={ap} /> : trang === 1 ? <KhungTai tai={tai}>{() => <DsNoiDung ds={tich} />}</KhungTai> : <DsNoiDung ds={tich} />}
+      {l !== 'sach' && tai.du && tai.du.length === 20 && <button type="button" className="nut nut-phu rong" onClick={() => setTrang((x) => x + 1)} disabled={tai.dang}>{tai.dang ? t('dangTai') : 'Xem thêm'}</button>}
+    </div>
+  );
+}
+
+/** Tủ sách trên điện thoại: kệ gỗ, tìm không dấu; chạm sách thì mở (bìa bay ra rồi lật). */
+function TuSachDt({ ap }: { ap: string | null }) {
+  const tai = useTai(() => api.tuSach(ap ?? undefined), [ap]);
+  const tim = new URLSearchParams(window.location.search).get('tim') ?? '';
+  return (
+    <KhungTai tai={tai}>{(du) => (
+      <KeSach ke={du.ke} sach={du.sach} tuDau={tim}
+        onTim={(tu) => { const u = new URL(window.location.href); if (tu.trim()) u.searchParams.set('tim', tu); else u.searchParams.delete('tim'); window.history.replaceState(null, '', u.pathname + u.search); }}
+        onMo={(s, r) => { ghiBiaVuaChon(s.id, r); dieuHuong(`/noi-dung/${s.id}`, false, { tuKe: true }); }} />
+    )}</KhungTai>
+  );
+}
+
+/** Đọc sách trên điện thoại: phủ kín màn hình; ngang màn hình rộng thì mở đôi 2 trang. */
+function DocSachDt({ d, trang }: { d: NoiDung; trang: TrangSach[] }) {
+  const tim = new URLSearchParams(window.location.search);
+  const trangDau = Number(tim.get('trang')) || undefined;
+  const [bia] = useState(() => layBiaVuaChon(d.id));
+  const rong = typeof window !== 'undefined' && window.innerWidth >= 900 && window.innerWidth > window.innerHeight;
+  const giong = useMemo(() => giongSach(() => 1, `sach-${d.id}`), [d.id]);
+  useEffect(() => {
+    document.documentElement.classList.add('dt-dang-doc-sach');
+    return () => { document.documentElement.classList.remove('dt-dang-doc-sach'); dungDoc(); };
+  }, []);
+  const ve = () => {
+    // Mở từ kệ thì quay lại kệ (giữ từ khóa tìm); mở từ mã QR, liên kết chia sẻ thì về tủ sách.
+    if (window.history.state?.tuKe) window.history.back(); else dieuHuong('/tin?loai=sach');
+  };
+  return (
+    <div className="dt-doc-sach">
+      <DocSach sach={{ ...d, trang }} haiTrang={rong} choDoiKieu={rong} trangDau={trangDau} giong={giong} tuBia={bia}
+        chanBiaSau={`Tủ sách số · ${TG.donVi || 'Ấp văn hóa số'}`} onDong={ve} onNghe={() => ghiSuKien('nghe_doc', d.id)}
+        loiGiong="Điện thoại này chưa có giọng đọc tiếng Việt." />
     </div>
   );
 }
@@ -258,7 +296,7 @@ export function DanhSachNoiDung({ loai, ap }: { loai: string | null; ap: string 
 export function ChiTietNoiDung({ id }: { id: number }) {
   const { n } = useNgonNgu();
   const tai = useTai(() => api.motNoiDung(id), [id]);
-  const trang = useTai(() => (tai.du?.loai === 'sach' ? api.trangSach(id) : Promise.resolve([])), [id, tai.du?.loai]);
+  const trang = useTai(() => (tai.du?.loai === 'sach' ? api.trangSach(id) : Promise.resolve(null)), [id, tai.du?.loai]);
   useEffect(() => { if (tai.du) ghiSuKien('xem_noi_dung', id, tai.du.ap_ma ?? undefined); }, [tai.du, id]);
   return (
     <div className="dt-trang">
@@ -270,7 +308,7 @@ export function ChiTietNoiDung({ id }: { id: number }) {
             <DauTrang tieuDe={d.tieu_de} phu={`${TEN_LOAI_ND[d.loai][n === 'en' ? 1 : 0]}${d.ngay_duyet ? ` · ${ngayVN(d.ngay_duyet, 'ngan', n)}` : ''}`}
               them={<NutChiaSe tieuDe={d.tieu_de} />} />
             {d.loai === 'sach'
-              ? <KhungTai tai={trang}>{(ds) => <LatSach ten={d.tieu_de} trang={ds} />}</KhungTai>
+              ? <KhungTai tai={trang}>{(ds) => ds && <DocSachDt d={d} trang={ds} />}</KhungTai>
               : (
                 <>
                   {video.tep ? <video src={video.tep} controls preload="metadata" className="video" poster={d.anh_bia ?? undefined} />

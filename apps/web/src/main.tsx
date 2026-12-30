@@ -8,6 +8,7 @@ import '@fontsource/be-vietnam-pro/latin-700.css';
 import '@fontsource/be-vietnam-pro/latin-800.css';
 import '@apvhs/ui-tokens/themes.css';
 import './web.css';
+import '@apvhs/sach/sach.css';
 import { api } from './api';
 import { layNgonNgu } from './ngon-ngu';
 import { datTenGoi } from './ten-goi';

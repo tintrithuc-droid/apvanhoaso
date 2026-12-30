@@ -27,7 +27,7 @@ interface CauHinhThu {
 
 const TEN_CHE: Record<Che, string> = { cho: 'Chờ – đang trình chiếu', dung: 'Đang có người dùng', tat: 'Tắt đèn nền (ngoài giờ)' };
 const TEN_DEM: Record<LoaiDem, string> = {
-  co_nguoi_den: 'lượt người đi qua', dung_lai: 'lượt dừng lại xem', luu_mang_ve: 'lượt lưu mang về', luot_cham: 'lượt chạm', xem_noi_dung: 'lượt xem tin, bài', xem_diem: 'lượt xem điểm', xem_san_pham: 'lượt xem sản phẩm', nghe_doc: 'lượt nghe đọc',
+  co_nguoi_den: 'lượt người đi qua', dung_lai: 'lượt dừng lại xem', luu_mang_ve: 'lượt lưu mang về', luot_cham: 'lượt chạm', xem_noi_dung: 'lượt xem tin, bài', xem_diem: 'lượt xem điểm', xem_san_pham: 'lượt xem sản phẩm', nghe_doc: 'lượt nghe đọc', lat_trang: 'lượt lật trang sách',
 };
 const gio = () => new Date().toLocaleTimeString('vi-VN', { hour12: false, timeZone: 'Asia/Ho_Chi_Minh' });
 const so = (x: number, n = 1) => x.toLocaleString('vi-VN', { maximumFractionDigits: n, minimumFractionDigits: n });

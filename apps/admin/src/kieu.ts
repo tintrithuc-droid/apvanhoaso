@@ -21,11 +21,15 @@ export interface NoiDung extends QuyTrinh {
   loai: LoaiNoiDung; tieu_de: string; tom_tat: string; than_bai: string;
   lich_dang: string | null; lich_go: string | null; ngon_ngu: string; ai_ho_tro: boolean; so_trang: number;
   bat_dau?: string | null; ket_thuc?: string | null; dia_diem?: string;
+  /** Sách: kệ trong tủ sách, tác giả, kiểu (soạn từng trang hoặc ảnh trang từ PDF). */
+  ke_id?: number | null; tac_gia?: string; kieu_sach?: 'soan' | 'anh';
 }
+export interface KeSach { id: number; ten: string; thu_tu: number; so_sach: number }
 export interface NoiDungVao {
   loai: LoaiNoiDung; tieu_de: string; tom_tat: string; than_bai: string; ap_id: number | null;
   lich_dang: string | null; lich_go: string | null; ngon_ngu: string; ai_ho_tro: boolean; anh_bia: string | null; nguon: string;
   bat_dau: string | null; ket_thuc: string | null; dia_diem: string;
+  ke_id?: number | null; tac_gia?: string;
 }
 export type LoiXeLan = 'co' | 'mot_phan' | 'khong' | 'chua_ro';
 export interface AnhDiem { anh: string; chu_thich?: string; tac_gia?: string }
@@ -155,7 +159,7 @@ export interface ThongKe {
 export const TEN_LOAI_THONG_KE: Record<string, string> = {
   co_nguoi_den: 'Lượt có người đến', luot_cham: 'Lượt chạm màn hình', xem_noi_dung: 'Lượt xem bài, sách', xem_diem: 'Lượt xem điểm',
   xem_san_pham: 'Lượt xem sản phẩm', quet_qr: 'Lượt quét QR', mo_trang: 'Lượt mở trang trên điện thoại', nghe_doc: 'Lượt nghe đọc',
-  dung_lai: 'Lượt dừng lại xem (đứng gần)', luu_mang_ve: 'Lượt lưu mang về điện thoại',
+  dung_lai: 'Lượt dừng lại xem (đứng gần)', luu_mang_ve: 'Lượt lưu mang về điện thoại', lat_trang: 'Lượt lật trang sách',
 };
 export interface TuyenVao { ten: string; mo_ta: string; ap_id: number | null; ds_diem: number[]; thoi_luong: string; cong_khai: boolean; thu_tu: number }
 export interface Tuyen extends TuyenVao { id: number; ap_ten: string | null; diem: { id: number; ten: string; da_dang: boolean }[] }

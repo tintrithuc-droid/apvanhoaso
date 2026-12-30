@@ -18,7 +18,11 @@ export interface NoiDung {
   ngay_duyet: string | null; anh_bia: string | null; so_trang?: number; lich_dang?: string | null; lich_go?: string | null;
   /** Sự kiện (lịch họp, tiêm chủng, chi trả…): thời gian diễn ra, địa điểm. Dữ liệu cũ có thể chưa có. */
   bat_dau?: string | null; ket_thuc?: string | null; dia_diem?: string;
+  /** Sách: kệ, tác giả, kiểu (soạn từng trang hoặc ảnh trang từ PDF). Dữ liệu cũ trên màn hình tại ấp có thể chưa có. */
+  ke_id?: number | null; tac_gia?: string; kieu_sach?: 'soan' | 'anh';
 }
+export interface KeSach { id: number; ten: string; thu_tu: number }
+export interface TuSach { ke: KeSach[]; sach: NoiDung[] }
 export interface TrangSach { so_trang: number; tieu_de: string; noi_dung: string; anh: string | null; chu_thich: string }
 export type LoiXeLan = 'co' | 'mot_phan' | 'khong' | 'chua_ro';
 export interface AnhDiem { anh: string; chu_thich?: string; tac_gia?: string }

@@ -109,7 +109,7 @@ Tải ảnh: trình duyệt thu nhỏ ảnh (tối đa 1920 px, WebP/JPEG, bỏ 
 
 ### 4.3. Trang điện thoại (PWA)
 
-Trang chủ xã và từng ấp, tin tức, bài viết kèm nghe đọc, sách lật trang, bản đồ MapLibre (lọc loại điểm, chỉ đường), tuyến tham quan,
+Trang chủ xã và từng ấp, tin tức, bài viết kèm nghe đọc, tủ sách có kệ và tìm sách, sách lật trang như giấy thật (mục 4.9), bản đồ MapLibre (lọc loại điểm, chỉ đường), tuyến tham quan,
 sản phẩm OCOP, tìm kiếm không dấu, song ngữ Việt – Anh, cài lên màn hình chính, chạy khi mất mạng. Trang rộng từ 900 px dàn nhiều cột
 (dùng được trên màn hình lớn).
 
@@ -154,6 +154,26 @@ giữ đúng quy tắc của `BoLocCoNguoi` trong ứng dụng Android. Đây l�
 - **Quản trị:** biểu mẫu điểm có các trường mới và nút **Thử chỉ đường từ nhà văn hóa** (`POST /quan-tri/thu-chi-duong`, dùng tọa độ đang nhập, chưa cần lưu); chủ thể OCOP đề nghị sửa được nổi bật, phí, gửi xe, đường vào.
 - **Triển khai OSRM:** hai dịch vụ `osrm-xe-may`, `osrm-di-bo` (hồ sơ compose `chi-duong`, không mở cổng ra ngoài) + `infra/chi-duong/chuan-bi-du-lieu.sh` (tải OSM Geofabrik, cắt vùng Cần Thơ và lân cận, dựng MLD, thay dữ liệu bằng đổi tên thư mục, giữ bản cũ). Hướng dẫn, cập nhật hằng tháng, quay lại: `infra/chi-duong/README.md`.
 
+### 4.9. Kệ sách điện tử lật trang (30/12/2026)
+
+Anh Trí duyệt phương án ngày 30/12/2026 (bản mẫu và tài liệu giải pháp: https://claude.ai/artifact/K3MK9sc7k1yyr5AN5gxvth).
+
+- **Kệ sách** (`ke_sach`, migration 010): mỗi xã có kệ riêng (tên 2–60 ký tự, không trùng, thứ tự). Xã mới tự có 5 kệ: Quê hương – Lịch sử,
+  Kỹ năng số, Nông nghiệp – OCOP, Pháp luật – Đời sống, Thiếu nhi. Kệ **Sách mới** tự lấy sách duyệt trong 30 ngày (tối đa 10 cuốn).
+  Xóa kệ thì sách chuyển về **Sách khác**, không mất sách. Quyền sửa kệ: `quan_tri_xa`.
+- **Sách**: thêm `tac_gia`, `ke_id`, `kieu_sach` (`soan` = soạn chữ từng trang, tự chia trang theo khổ màn hình; `anh` = mỗi trang một ảnh,
+  dùng cho sách tải từ PDF). Thống kê có loại `lat_trang`.
+- **Tìm sách**: gõ không dấu, khớp đầu từ trong tựa, tác giả, tên kệ, giới thiệu; tô đậm chữ khớp. Màn hình ấp có bàn phím ngay trên trang
+  (màn hình cảm ứng không bật bàn phím Android).
+- **Đọc sách** (gói dùng chung `packages/sach`, StPageFlip 2.0.7 giấy phép MIT chép vào kho): bìa bay ra rồi tự lật, kéo góc trang để lật như
+  giấy thật, bìa cứng, trang mềm, tiếng lật (tắt được, tự tắt ở chế độ họp), chữ to (sách soạn), nghe đọc tự lật khi đọc hết trang, xem 1 hoặc
+  2 trang (màn hình ấp và màn rộng ≥ 900 px nằm ngang mặc định 2 trang), phím mũi tên, Esc. Ai bật "giảm chuyển động" thì đọc kiểu phẳng.
+- **Màn hình ấp**: tự gấp sách sau 90 giây không chạm (trừ khi đang nghe đọc); nút **Đọc tiếp trên điện thoại** hiện mã QR `n<id>p<trang>`,
+  điện thoại mở đúng cuốn ở đúng trang (`/noi-dung/<id>?trang=<n>`). Tủ sách đồng bộ cùng dữ liệu màn hình để đọc khi mất mạng.
+- **Tải PDF** (trang quản trị): trình duyệt của cán bộ chuyển từng trang PDF thành ảnh WebP rộng 1.400 px (pdf.js 6.5, giấy phép Apache-2.0,
+  chỉ tải khi bấm), giữ chữ của trang để nghe đọc và tìm kiếm. Giới hạn 500 trang, 100 MB; báo rõ tệp có mật khẩu hoặc hỏng; dừng được giữa chừng;
+  máy chủ bận (429) thì tự chờ rồi tải tiếp. Máy chủ không phải cài thêm phần mềm.
+
 ## 5. Mô hình dữ liệu (chính)
 
 | Bảng | Trường chính |
@@ -161,7 +181,8 @@ giữ đúng quy tắc của `BoLocCoNguoi` trong ứng dụng Android. Đây l�
 | `don_vi` | id, ma, ten, loai, tinh, co_quan_chu_quan, ten_goi_co_so, realm, ten_mien_rieng[], giao_dien, phan_he (json), han_muc (json), trang_thai, ngay_het_bao_hanh |
 | `ap` | id, don_vi_id, ma, ten, thu_tu, gioi_thieu, so_ho, so_dan, dia_chi_nvh, vi_do, kinh_do, vi_tri (Point 4326), anh_bia, giao_dien (riêng của ấp, trống = theo xã) |
 | `nguoi_dung` | id (sub Keycloak), don_vi_id, ho_ten, vai_tro, ap_id (null = cấp xã), lan_cuoi |
-| `noi_dung` | id, don_vi_id, loai (tin, lich_su, sach, anh, video), tieu_de, tom_tat, than_bai, anh_bia, ap_id (null = toàn xã), trang_thai (nhap, cho_duyet, da_duyet, tra_lai, go), ly_do, nguoi_gui, nguoi_sua_cuoi, nguoi_duyet, ngay_duyet, lich_dang, lich_go, ngon_ngu, ai_ho_tro, nguon |
+| `noi_dung` | id, don_vi_id, loai (tin, lich_su, sach, anh, video), tieu_de, tom_tat, than_bai, anh_bia, ap_id (null = toàn xã), trang_thai (nhap, cho_duyet, da_duyet, tra_lai, go), ly_do, nguoi_gui, nguoi_sua_cuoi, nguoi_duyet, ngay_duyet, lich_dang, lich_go, ngon_ngu, ai_ho_tro, nguon; từ migration 010: ke_id, tac_gia, kieu_sach (soan, anh) |
+| `ke_sach` | id, don_vi_id, ten (không trùng trong xã), thu_tu; RLS theo đơn vị |
 | `tep` | id, don_vi_id, ten (sha256 + đuôi), loai, kich_co, du_lieu (ảnh ≤ 5 MB) hoặc s3_key (video, tệp lớn), cac_phien_ban, nguoi_tai |
 | `diem` | id, don_vi_id, loai (di_tich, diem_vh, nvh, ocop, dac_san), ten, mo_ta, ap_id, dia_chi, vi_do, kinh_do, vi_tri (sinh tự động), gio_mo_cua, lien_he, cong_khai_lien_he, anh_bia, chu_so_huu, trang_thai và các trường duyệt như `noi_dung`; từ migration 008: ds_anh (jsonb, ≤ 9 ảnh có chu_thich, tac_gia), noi_bat, phi_tham_quan, gui_xe, loi_xe_lan (co, mot_phan, khong, chua_ro), gio_theo_ngay (jsonb khóa "1"–"7"), duong_vao |
 | `san_pham` | id, don_vi_id, ten, chu_the, ap_id, diem_id, hang_sao, nam_cong_nhan, mua_vu, mo_ta, gia_tham_khao, lien_he, cong_khai_lien_he, anh_bia, chu_so_huu, trang_thai và các trường duyệt |
@@ -169,7 +190,7 @@ giữ đúng quy tắc của `BoLocCoNguoi` trong ứng dụng Android. Đây l�
 | `tuyen` | id, don_vi_id, ten, mo_ta, ap_id, ds_diem (có thứ tự), thoi_luong, cong_khai, thu_tu |
 | `lich_phat` | id, don_vi_id, ap_id (null = cả xã), ten, tu_ngay, den_ngay, gio_bat_dau, gio_ket_thuc, ngay_trong_tuan, noi_dung_ids, che_do, uu_tien, bat |
 | `man_hinh` | id, don_vi_id, ap_id, ten, ma_kich_hoat_bam, han_kich_hoat, khoa_bam, trang_thai, cau_hinh (json: giờ bật/tắt, âm lượng, nhan_biet gồm nguồn, khoảng cách, độ nhạy, thời gian giữ, kết nối radar), thiet_bi, tinh_trang (json), lan_bao_cuoi, lan_dong_bo_cuoi |
-| `thong_ke` | don_vi_id, ngay, ap_id, nguon (man_hinh, dien_thoai), loai (co_nguoi_den, luot_cham, xem_noi_dung, xem_diem, xem_san_pham, quet_qr, mo_trang, nghe_doc), doi_tuong_id, so_luong |
+| `thong_ke` | don_vi_id, ngay, ap_id, nguon (man_hinh, dien_thoai), loai (co_nguoi_den, luot_cham, xem_noi_dung, xem_diem, xem_san_pham, quet_qr, mo_trang, nghe_doc, lat_trang), doi_tuong_id, so_luong |
 | `nhat_ky`, `nhat_ky_nsx` | thoi_diem, nguoi, hanh_dong, doi_tuong / don_vi_id, truoc, sau; chỉ thêm (trigger chặn sửa, xóa) |
 
 Giao diện chọn ở `don_vi.giao_dien` (cả xã) và `ap.giao_dien` (riêng từng ấp).

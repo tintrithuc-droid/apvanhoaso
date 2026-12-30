@@ -1,7 +1,8 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { TEN_LOAI_DIEM, type Diem, type KetQuaChiDuong, type KieuDi, type LoaiNoiDung, type NoiDung, type SanPham } from '../kieu';
-import { LatSach } from '../LatSach';
+import { DocSach, KeSach } from '@apvhs/sach';
 import { MaQr } from '../MaQr';
+import { ghiBiaVuaChon, giongSach, layBiaVuaChon } from '../sach';
 import { Anh, BieuTuong, BT_BUOC, NhanSao, useDangDoc, type TenBieuTuong } from '../thanh-phan';
 import {
   bangGio, chuChimBay, chuGioSuKien, chuKhoangCach, chuMoCua, chuNgaySuKien, chuThoiGian, coTheDoc, docTo, doanVan, dongNoiBat, dsAnhDiem, dsSuKienSapToi, dungDoc, giuKhoaDoc, khoaDangDoc, trangThaiGiongDoc,
@@ -26,6 +27,9 @@ function qrUrl(ma: string) {
     const [id, ap] = ma.slice(1).split(/-(.+)/);
     if (ma[0] === 'c') return `${goc()}/chi-duong/${id}${ap ? `?tu=${ap}` : ''}`;
     if (ma[0] === 't') return `${goc()}/mang-ve?ds=${ma.slice(1).split('_')[0]}`;
+    // n<id>p<trang>: đọc tiếp sách đúng trang.
+    const sp = /^n(\d+)p(\d+)$/.exec(ma);
+    if (sp) return `${goc()}/noi-dung/${sp[1]}?trang=${sp[2]}`;
     return `${goc()}${TRANG_QR[ma[0]!] ?? '/'}${ma.slice(1)}`;
   }
   return `${goc()}/d/${ma}`;
@@ -274,7 +278,7 @@ function ManVanHanh({ vh, giaLap = false }: { vh: TrangThaiVanHanh; giaLap?: boo
         <div className="mh-khung">
           {man.kieu === 'chu' && <TrangChuMh du={du} den={den} />}
           {man.kieu === 'ds' && <DanhSachMh du={du} loai={man.loai} tieuDe={man.tieuDe} den={den} vh={vh} />}
-          {man.kieu === 'nd' && <NoiDungMh du={du} id={man.id} vh={vh} />}
+          {man.kieu === 'nd' && <NoiDungMh du={du} id={man.id} vh={vh} lui={lui} dongNguoi={dongNguoi} tenAp={ap?.ten} />}
           {man.kieu === 'sp' && <SanPhamMh du={du} den={den} />}
           {man.kieu === 'sp_ct' && <SanPhamCtMh du={du} id={man.id} vh={vh} den={den} />}
           {man.kieu === 'diem' && <DiemMh du={du} id={man.id} vh={vh} den={den} />}
@@ -542,7 +546,27 @@ function TieuDeMh({ tieuDe, phu, qr }: { tieuDe: string; phu?: string; qr?: { ur
 /** Danh sách có nút đọc lần lượt: tin, thông báo, sự kiện (không áp dụng cho sách, ảnh, video). */
 const DOC_LAN_LUOT: LoaiNoiDung[] = ['tin', 'su_kien'];
 
+/** Tủ sách tại ấp: kệ gỗ, chip chọn kệ, ô tìm có bàn phím ngay trên màn hình; chạm sách thì bìa bay ra và tự lật. */
+function TuSachMh({ du, tieuDe, den }: { du: DuLieuMay; tieuDe: string; den: (m: Man) => void }) {
+  const sach = useMemo(() => {
+    const soTrang = new Map<number, number>();
+    for (const t of du.trang_sach) soTrang.set(t.noi_dung_id, (soTrang.get(t.noi_dung_id) ?? 0) + 1);
+    return du.noi_dung.filter((n) => n.loai === 'sach' && dangHien(n)).map((n) => ({ ...n, so_trang: soTrang.get(n.id) ?? 0 }));
+  }, [du]);
+  return (
+    <main className="mh-trang mh-tu-sach">
+      <TieuDeMh tieuDe={tieuDe} phu={`${du.don_vi.ten} · ${sach.length} cuốn`} />
+      <KeSach manHinh ke={du.ke_sach ?? []} sach={sach} onMo={(s, r) => { ghiBiaVuaChon(s.id, r); den({ kieu: 'nd', id: s.id }); }} />
+    </main>
+  );
+}
+
 function DanhSachMh({ du, loai, tieuDe, den, vh }: { du: DuLieuMay; loai: LoaiNoiDung[]; tieuDe: string; den: (m: Man) => void; vh: TrangThaiVanHanh }) {
+  if (loai.length === 1 && loai[0] === 'sach') return <TuSachMh du={du} tieuDe={tieuDe} den={den} />;
+  return <DanhSachThuong du={du} loai={loai} tieuDe={tieuDe} den={den} vh={vh} />;
+}
+
+function DanhSachThuong({ du, loai, tieuDe, den, vh }: { du: DuLieuMay; loai: LoaiNoiDung[]; tieuDe: string; den: (m: Man) => void; vh: TrangThaiVanHanh }) {
   const ds = du.noi_dung.filter((n) => loai.includes(n.loai) && dangHien(n)).sort((a, b) => (b.ngay_duyet ?? '').localeCompare(a.ngay_duyet ?? ''));
   const [dangDocId, setDangDocId] = useDocTheoDong();
   return (
@@ -650,15 +674,50 @@ function DocLanLuot({ ds, vh, onDangDoc }: { ds: NoiDung[]; vh: TrangThaiVanHanh
   );
 }
 
-function NoiDungMh({ du, id, vh }: { du: DuLieuMay; id: number; vh: TrangThaiVanHanh }) {
+/** Nút "Đọc tiếp trên điện thoại": mã QR mở đúng cuốn sách, đúng trang đang đọc. */
+function NutDocTiep({ id, trang }: { id: number; trang: number }) {
+  const [mo, setMo] = useState(false);
+  return (
+    <>
+      <button type="button" className="mh-nut mh-nut-phu" onClick={() => setMo(true)}><BieuTuong ten="qr" co={40} /> Đọc tiếp trên điện thoại</button>
+      {mo && (
+        <div className="mh-lop-qr" role="dialog" aria-label="Mã QR đọc tiếp trên điện thoại" onClick={() => setMo(false)}>
+          <div>
+            <strong>Đọc tiếp trên điện thoại</strong>
+            <MaQr url={qrUrl(`n${id}p${trang}`)} co={420} moTa={`Mã QR mở sách ở trang ${trang}`} />
+            <span>Quét mã: điện thoại mở đúng cuốn này, ở trang {trang}.</span>
+            <button type="button" className="mh-nut mh-nut-chinh">Đóng</button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function DocSachMh({ du, n, vh, lui, dongNguoi, tenAp }: { du: DuLieuMay; n: NoiDung; vh: TrangThaiVanHanh; lui: () => void; dongNguoi: boolean; tenAp?: string }) {
+  const { chuTo, doiChuTo } = useTt();
+  const trang = useMemo(() => du.trang_sach.filter((t) => t.noi_dung_id === n.id).sort((a, b) => a.so_trang - b.so_trang), [du.trang_sach, n.id]);
+  const sach = useMemo(() => ({ ...n, trang }), [n, trang]);
+  const [bia] = useState(() => layBiaVuaChon(n.id));
+  const vhRef = useRef(vh); vhRef.current = vh;
+  const giong = useMemo(() => giongSach(() => vhRef.current.cauHinh.am_luong / 100, `sach-${n.id}`), [n.id]);
+  return (
+    <main className="mh-trang mh-doc-sach">
+      <DocSach sach={sach} manHinh haiTrang choDoiKieu chuTo={chuTo} onChuTo={doiChuTo} tatTieng={dongNguoi} amLuong={vh.cauHinh.am_luong / 100}
+        giong={dongNguoi ? undefined : giong} tuBia={bia} tuDongDongGiay={90} onDong={lui}
+        chanBiaSau={`Tủ sách số · ${tenAp ? `Nhà văn hóa ${TG.coSo} ${tenAp.replace(new RegExp(`^${TG.coSo}\\s+`, 'i'), '')}` : du.don_vi.ten}`}
+        onLat={() => vhRef.current.dem('lat_trang', n.id)} onNghe={() => vhRef.current.dem('nghe_doc', n.id)} loiGiong={loiGiongDoc()}
+        phuTro={(tr) => <><NutLuu ma={`n${n.id}` as MaMuc} /><NutDocTiep id={n.id} trang={tr} /></>} />
+    </main>
+  );
+}
+
+function NoiDungMh({ du, id, vh, lui, dongNguoi, tenAp }: { du: DuLieuMay; id: number; vh: TrangThaiVanHanh; lui: () => void; dongNguoi: boolean; tenAp?: string }) {
   const n = du.noi_dung.find((x) => x.id === id);
   useEffect(() => { if (n) vh.dem('xem_noi_dung', id); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!n) return <main className="mh-trang"><p className="mh-chu-vua">Nội dung đã được gỡ.</p></main>;
   const qr = { url: qrUrl(`n${n.id}`), moTa: 'Mã QR mở bài này trên điện thoại' };
-  if (n.loai === 'sach') {
-    const trang = du.trang_sach.filter((t) => t.noi_dung_id === n.id).sort((a, b) => a.so_trang - b.so_trang);
-    return <main className="mh-trang mh-doc-sach"><TieuDeMh tieuDe={n.tieu_de} phu="Sách điện tử" qr={qr} /><LatSach ten={n.tieu_de} trang={trang} /></main>;
-  }
+  if (n.loai === 'sach') return <DocSachMh du={du} n={n} vh={vh} lui={lui} dongNguoi={dongNguoi} tenAp={tenAp} />;
   const video = n.loai === 'video' ? timVideo(n.than_bai) : {};
   return (
     <main className="mh-trang mh-bai">

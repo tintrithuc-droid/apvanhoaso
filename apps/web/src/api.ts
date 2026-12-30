@@ -1,4 +1,4 @@
-import type { Ap, CauHinh, Diem, HoSoAp, KetQuaChiDuong, KieuDi, LoaiDiem, LoaiNoiDung, NoiDung, SanPham, TrangSach, Tuyen } from './kieu';
+import type { Ap, CauHinh, Diem, HoSoAp, KetQuaChiDuong, KieuDi, LoaiDiem, LoaiNoiDung, NoiDung, SanPham, TrangSach, TuSach, Tuyen } from './kieu';
 
 export class LoiTai extends Error {
   constructor(public status: number, thongBao: string, public ma?: string) { super(thongBao); }
@@ -49,6 +49,8 @@ export const api = {
   noiDung: (l: { ap?: string; loai?: LoaiNoiDung; trang?: number; so_luong?: number } = {}) => lay<NoiDung[]>(`/noi-dung${qs(l)}`),
   motNoiDung: (id: number) => lay<NoiDung>(`/noi-dung/${id}`),
   trangSach: (id: number) => lay<TrangSach[]>(`/noi-dung/${id}/trang`),
+  /** Tủ sách: các kệ và mọi sách đã duyệt (không kèm trang). */
+  tuSach: (ap?: string) => lay<TuSach>(`/ke-sach${qs({ ap })}`),
   diem: async (l: { ap?: string; loai?: LoaiDiem } = {}) => {
     const g = await lay<GeoJsonDiem>(`/diem${qs(l)}`);
     return g.features.map((f) => ({ ...f.properties, kinh_do: f.geometry.coordinates[0], vi_do: f.geometry.coordinates[1] }) as Diem);
