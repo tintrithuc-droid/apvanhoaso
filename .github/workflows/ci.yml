@@ -50,6 +50,25 @@ jobs:
       - name: Dựng ảnh ${{ matrix.ung_dung }}
         run: docker build -f apps/${{ matrix.ung_dung }}/Dockerfile -t apvhs/${{ matrix.ung_dung }}:ci .
 
+  anh-giong-doc:
+    # Máy đọc tiếng Việt (infra/giong-doc): dựng ảnh như máy chủ, chạy thử đọc một câu ra âm thanh WAV.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dựng ảnh giong-doc
+        run: docker build -f infra/giong-doc/Dockerfile -t apvhs/giong-doc:ci .
+      - name: Đọc thử một câu
+        run: |
+          mkdir -p dem && sudo chown 10101 dem
+          docker run -d --name gd --read-only --tmpfs /tmp --cap-drop ALL -v "$PWD/dem:/dem" -p 5100:5100 apvhs/giong-doc:ci
+          for i in $(seq 30); do curl -sf localhost:5100/khoe && break; sleep 2; done
+          curl -sf -X POST localhost:5100/doc -H 'Content-Type: application/json' \
+            -d '{"van_ban":"Xin chào bà con. Họp dân lúc 19:30 ngày 30/12 tại nhà văn hóa ấp.","toc_do":0.95}' -o thu.wav
+          head -c 4 thu.wav | grep -q RIFF && test "$(stat -c %s thu.wav)" -gt 100000
+          test -n "$(ls dem/*.wav)"
+          docker logs gd
+
   man-hinh-android:
     # Máy chạy GitHub đã có Android SDK (ANDROID_HOME) nên dựng được cả ứng dụng, không chỉ thư viện radar.
     runs-on: ubuntu-24.04
