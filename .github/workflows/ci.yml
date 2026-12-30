@@ -37,6 +37,19 @@ jobs:
       - name: Kiểm tra lỗ hổng thư viện
         run: pnpm audit --prod --audit-level high
 
+  anh-docker:
+    # Dựng ảnh Docker đúng như máy chủ (.22) dựng: bắt lỗi Dockerfile thiếu gói mới trong kho trước khi cài.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        ung_dung: [api, admin, web]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dựng ảnh ${{ matrix.ung_dung }}
+        run: docker build -f apps/${{ matrix.ung_dung }}/Dockerfile -t apvhs/${{ matrix.ung_dung }}:ci .
+
   man-hinh-android:
     # Máy chạy GitHub đã có Android SDK (ANDROID_HOME) nên dựng được cả ứng dụng, không chỉ thư viện radar.
     runs-on: ubuntu-24.04
