@@ -114,6 +114,9 @@ export class BoTuongTac {
   cham(bay: number): ViecTuongTac[] {
     const viec: ViecTuongTac[] = [];
     this.lanCham = bay;
+    // Có người đang dùng màn hình thì không phải buổi họp: đếm lại thời gian "có người liên tục" từ đầu,
+    // và tắt chế độ đông người đã TỰ bật (bật tay hoặc theo lịch họp thì giữ nguyên).
+    if (this.coNguoiTu != null) this.coNguoiTu = bay;
     // Người chạm chắc chắn đang đứng gần, kể cả khi radar đặt lệch không thấy.
     this.lanThayGan = bay; this.lanThayXa = bay;
     this.doi('dung', viec, bay);
@@ -171,6 +174,8 @@ export class BoTuongTac {
       lyDo = this.lyDoDong;
       dong = this.dongNguoi && this.lyDoDong === 'tu_dong' && vangXaPhut < c.het_dong_nguoi_phut;
     }
+    // Vừa có người chạm (đang dùng màn hình) thì tắt chế độ đông người tự bật.
+    if (dong && lyDo === 'tu_dong' && this.dongNguoiTay !== true && !this.lichHop && bay - this.lanCham < c.dong_nguoi_phut * 60_000) dong = false;
     if (dong !== this.dongNguoi) { this.dongNguoi = dong; viec.push({ loai: 'dong_nguoi', bat: dong, ly_do: lyDo }); }
     if (dong) this.lyDoDong = lyDo;
 

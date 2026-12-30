@@ -287,3 +287,5 @@ html:has(.mh-goc) { font-size: calc(100vw / 1080 * 16); overflow: hidden; }
 .mh-lop-qr > div { background: var(--be-mat); color: var(--chu); border-radius: 2.5rem; padding: 3rem; display: grid; gap: 1.5rem; justify-items: center; text-align: center; max-width: 48rem; }
 .mh-lop-qr strong { font-size: 2.5rem; }
 .mh-lop-qr span { font-size: 1.75rem; }
+/* Nhãn "Đang họp" khi đang dùng: đặt trên thanh điều hướng, không che nút Trang chính */
+.mh-khung ~ .mh-dang-hop, .mh-goc:has(.mh-thanh-duoi) .mh-dang-hop { bottom: auto; top: 1rem; left: 50%; right: auto; transform: translateX(-50%); }
