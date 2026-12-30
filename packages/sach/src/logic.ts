@@ -84,7 +84,7 @@ export function nhomTheoKe(ke: KeSach[], ds: SachTrenKe[], bay = new Date()): Nh
   const sx = [...ds].sort(moiTruoc);
   const kq: NhomKe[] = [];
   const moi = sx.filter((s) => laSachMoi(s, bay)).slice(0, SO_SACH_MOI);
-  if (moi.length) kq.push({ ma: 'moi', ten: 'Sách mới', phu: 'Vừa được xã duyệt', sach: moi });
+  if (moi.length) kq.push({ ma: 'moi', ten: 'Sách mới', phu: 'Vừa được duyệt', sach: moi });
   const coKe = new Set(ke.map((k) => k.id));
   for (const k of [...ke].sort((a, b) => a.thu_tu - b.thu_tu || a.id - b.id)) {
     const s = sx.filter((x) => x.ke_id === k.id);

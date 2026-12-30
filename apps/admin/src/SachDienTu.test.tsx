@@ -66,7 +66,7 @@ describe('Tải sách từ PDF', () => {
     await screen.findByText('0 trang');
     const nutPdf = screen.getByRole('button', { name: /Tải sách từ tệp PDF/ });
     expect(nutPdf).toBeDisabled();
-    fireEvent.click(screen.getByRole('checkbox', { name: /có quyền phổ biến/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /được phép phổ biến/ }));
     expect(nutPdf).toBeEnabled();
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const tep = new File(['%PDF-1.4'], 'cam-nang.pdf', { type: 'application/pdf' });

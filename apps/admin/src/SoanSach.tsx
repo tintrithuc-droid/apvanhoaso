@@ -83,7 +83,7 @@ export function SoanSach({ sach, onDong }: { sach: NoiDung; onDong: (daLuu: bool
           <>
             <label className="o-chon-gon" title="Sách có bản quyền của người khác không được đưa lên công khai">
               <input type="checkbox" checked={coQuyen} onChange={(e) => setCoQuyen(e.target.checked)} disabled={!!pdf} />
-              Tôi xác nhận xã có quyền phổ biến tài liệu này
+              Tôi xác nhận được phép phổ biến tài liệu này
             </label>
             <button type="button" className="nut nho phu-nut" disabled={!!pdf || !coQuyen} onClick={() => vaoPdf.current?.click()}><BieuTuong ten="taiLen" co={16} /> Tải sách từ tệp PDF</button>
             <input ref={vaoPdf} type="file" accept="application/pdf,.pdf" hidden aria-label="Chọn tệp PDF" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void napPdf(f); }} />
