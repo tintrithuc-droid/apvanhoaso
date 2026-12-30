@@ -288,3 +288,6 @@ html:has(.mh-goc) { font-size: calc(100vw / 1080 * 16); overflow: hidden; }
 .mh-dang-doc { position: relative; border-color: var(--nhan) !important; background: color-mix(in srgb, var(--nhan) 10%, var(--be-mat)) !important; box-shadow: 0 0 0 0.375rem color-mix(in srgb, var(--nhan) 25%, transparent); }
 .mh-dang-doc::after { content: 'Đang đọc'; position: absolute; top: -0.9rem; right: 1.5rem; background: var(--nhan); color: var(--chu-tren-nhan); font-size: 1.25rem; font-weight: 700; padding: 0.2rem 0.9rem; border-radius: 1rem; }
 .mh-loi-doc { font-size: 1.5rem; color: var(--chu-phu, #6b5a00); background: #fff6d6; border-radius: 1rem; padding: 0.5rem 1rem; }
+
+/* Nhãn "Đang họp" khi đang dùng: đặt trên thanh điều hướng, không che nút Trang chính */
+.mh-khung ~ .mh-dang-hop, .mh-goc:has(.mh-thanh-duoi) .mh-dang-hop { bottom: auto; top: 1rem; left: 50%; right: auto; transform: translateX(-50%); }

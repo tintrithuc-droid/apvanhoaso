@@ -92,3 +92,25 @@ describe('Giữ lượt dùng khi đang đọc', () => {
     expect(['tam_biet', 'nghi', 'thu_hut']).toContain(bo.tang);
   });
 });
+
+describe('Chế độ đông người tự bật không làm câm người đang dùng', () => {
+  it('có người liên tục quá 5 phút nhưng đang chạm dùng màn hình: không bật họp', () => {
+    const bo = new BoTuongTac();
+    let hop = false;
+    for (let t = 0; t <= 8 * 60_000; t += 1000) {
+      const v = bo.nhan({ coNguoi: true, khoangCachM: 0.8 }, t, true);
+      if (t % 60_000 === 0) v.push(...bo.cham(t));
+      if (v.some((x) => x.loai === 'dong_nguoi' && x.bat)) hop = true;
+    }
+    expect(hop).toBe(false);
+    expect(bo.dongNguoi).toBe(false);
+  });
+  it('có người liên tục quá 5 phút, không ai chạm (buổi họp): vẫn tự bật họp; chạm vào thì tắt', () => {
+    const bo = new BoTuongTac();
+    for (let t = 0; t <= 6 * 60_000; t += 1000) bo.nhan({ coNguoi: true, khoangCachM: 3 }, t, true);
+    expect(bo.dongNguoi).toBe(true);
+    bo.cham(6 * 60_000 + 500);
+    bo.nhan({ coNguoi: true, khoangCachM: 3 }, 6 * 60_000 + 1000, true);
+    expect(bo.dongNguoi).toBe(false);
+  });
+});
