@@ -27,7 +27,9 @@ beforeAll(async () => {
   await napDuLieuMau(mt.db);
   const kt = await mt.token('ct-kt', ['ky_thuat']);
   await mt.app.inject({ method: 'GET', url: '/api/v1/quan-tri/toi', headers: { host: CT, authorization: `Bearer ${kt}` } });
-  const mh = await mt.app.inject({ method: 'POST', url: '/api/v1/quan-tri/man-hinh', headers: { host: CT, authorization: `Bearer ${kt}` }, payload: { ten: 'Thử giọng' } });
+  const ap = await mt.app.inject({ method: 'GET', url: '/api/v1/ap/nga-sau', headers: { host: CT } });
+  const mh = await mt.app.inject({ method: 'POST', url: '/api/v1/quan-tri/man-hinh', headers: { host: CT, authorization: `Bearer ${kt}` }, payload: { ten: 'Thử giọng', ap_id: ap.json().id } });
+  expect(mh.statusCode).toBe(201);
   const kh = await mt.app.inject({ method: 'POST', url: '/api/v1/may-tram/kich-hoat', headers: { host: CT }, payload: { ma_kich_hoat: mh.json().ma_kich_hoat } });
   khoa = `May-Tram ${kh.json().khoa}`;
 });
