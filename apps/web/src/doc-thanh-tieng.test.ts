@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { chiaDoan, coTheDoc, datDocMayChu, docTo, dungDoc, giuKhoaDoc, khoaDangDoc, trangThaiGiongDoc } from './tien-ich';
+import { chiaDoan, coTheDoc, datDocMayChu, loiPhatMayChu, docTo, dungDoc, giuKhoaDoc, khoaDangDoc, trangThaiGiongDoc } from './tien-ich';
 import { BoTuongTac } from './man-hinh/tuong-tac';
 import { cauDocTin } from './man-hinh/ManHinh';
 import type { NoiDung } from './kieu';
@@ -190,5 +190,43 @@ describe('Máy không có giọng tiếng Việt: nhờ máy chủ đọc', () =
     docTo('Tin mới', 1);
     expect(goi).toHaveLength(1);
     expect(may).not.toHaveBeenCalled();
+  });
+
+  it('có Web Audio thì giải mã và phát bằng Web Audio, âm lượng qua bộ khuếch đại; lỗi phát thì dừng và ghi lỗi', async () => {
+    ganCauNoi('khong_co_bo_doc');
+    const nguon: { onended: (() => void) | null; start: () => void; stop: () => void; daChay: boolean }[] = [];
+    const gain = { value: 1 };
+    let giaiMaLoi = false;
+    vi.stubGlobal('AudioContext', class {
+      state = 'running'; destination = {};
+      resume() { return Promise.resolve(); }
+      decodeAudioData() { return giaiMaLoi ? Promise.reject(new Error('x')) : Promise.resolve({}); }
+      createGain() { return { gain, connect: (d: unknown) => d }; }
+      createBufferSource() {
+        const n = { onended: null as (() => void) | null, buffer: null, daChay: false, connect: (g: { connect: (d: unknown) => unknown }) => g, start() { n.daChay = true; }, stop() { n.daChay = false; } };
+        nguon.push(n); return n;
+      }
+    });
+    datDocMayChu(async (t) => ({ ten: t, arrayBuffer: async () => new ArrayBuffer(8) } as unknown as Blob));
+    const f = vi.fn();
+    docTo('Một câu. Hai câu.', 0.4, f, 'w');
+    for (let k = 0; k < 6; k++) await cho();
+    expect(nguon).toHaveLength(1);
+    expect(nguon[0]!.daChay).toBe(true);
+    expect(gain.value).toBe(0.4);
+    nguon[0]!.onended!();
+    for (let k = 0; k < 6; k++) await cho();
+    expect(nguon).toHaveLength(2);
+    dungDoc();
+    expect(nguon[1]!.daChay).toBe(false);
+    expect(f).not.toHaveBeenCalled();
+    // Giải mã lỗi và thẻ <audio> cũng lỗi: dừng, ghi lỗi để báo về quản trị.
+    giaiMaLoi = true;
+    vi.stubGlobal('Audio', class { onended = null; onerror: (() => void) | null = null; error = { code: 4 }; volume = 1; constructor() { setTimeout(() => this.onerror?.(), 0); } play() { return Promise.resolve(); } pause() {} });
+    URL.createObjectURL = vi.fn(() => 'blob:x'); URL.revokeObjectURL = vi.fn();
+    docTo('Ba câu. Bốn câu.', 1, f, 'w2');
+    for (let k = 0; k < 10; k++) await cho();
+    expect(khoaDangDoc()).toBe(null);
+    expect(loiPhatMayChu()).toBe('audio_4');
   });
 });

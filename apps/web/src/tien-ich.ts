@@ -221,8 +221,56 @@ export function chiaDoan(vanBan: string, toiDa = 400): string[] {
   return kq;
 }
 
-let amDangPhat: HTMLAudioElement | null = null;
+let amDangPhat: { dung(): void } | null = null;
 let huyTai: AbortController | null = null;
+/** Lỗi phát âm thanh gần nhất khi nhờ máy chủ đọc (gửi về quản trị để biết màn hình phát được hay không). */
+let loiPhat: string | null = null;
+export const loiPhatMayChu = () => loiPhat;
+
+// Phát bằng Web Audio (giải mã WAV ngay trong trang): ổn định hơn thẻ <audio> trên WebView của các bo Rockchip,
+// nơi thẻ <audio> với blob WAV chỉ ra tiếng "lụp bụp" rồi dừng. Không có Web Audio thì dùng thẻ <audio>.
+type BoiCanh = AudioContext;
+let boiCanh: BoiCanh | null = null;
+function layBoiCanh(): BoiCanh | null {
+  if (boiCanh) return boiCanh;
+  const C = typeof window !== 'undefined'
+    ? (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext) : undefined;
+  if (!C) return null;
+  try { boiCanh = new C(); } catch { boiCanh = null; }
+  return boiCanh;
+}
+/** Phát một đoạn âm thanh; trả hàm dừng. [xong](loi) chạy khi hết đoạn hoặc khi lỗi. */
+async function phatDoan(blob: Blob, vol: number, xong: (loi: string | null) => void): Promise<{ dung(): void }> {
+  const bc = layBoiCanh();
+  if (bc) {
+    try {
+      if (bc.state === 'suspended') await bc.resume().catch(() => undefined);
+      const buf = await bc.decodeAudioData(await blob.arrayBuffer());
+      const nguon = bc.createBufferSource();
+      const g = bc.createGain();
+      g.gain.value = vol;
+      nguon.buffer = buf;
+      nguon.connect(g).connect(bc.destination);
+      let daDung = false;
+      nguon.onended = () => { if (!daDung) xong(bc.state === 'running' ? null : `web_audio_${bc.state}`); };
+      nguon.start();
+      return { dung() { daDung = true; try { nguon.stop(); } catch { /* đã dừng */ } } };
+    } catch (e) {
+      loiPhat = `giai_ma:${String((e as Error)?.name ?? e).slice(0, 20)}`;
+      // Giải mã lỗi: thử thẻ <audio> bên dưới.
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const am = new Audio(url);
+  am.volume = vol;
+  let daDung = false;
+  const het = (loi: string | null) => { URL.revokeObjectURL(url); if (!daDung) xong(loi); };
+  am.onended = () => het(null);
+  am.onerror = () => het(`audio_${am.error?.code ?? 0}`);
+  am.play().catch((e) => het(`play:${String((e as Error)?.name ?? e).slice(0, 20)}`));
+  return { dung() { daDung = true; am.pause(); URL.revokeObjectURL(url); } };
+}
+
 function docBangMayChu(vanBan: string, vol: number, luot: number, ket: () => void) {
   const doan = chiaDoan(vanBan);
   if (!doan.length || !docMayChu) return false;
@@ -231,6 +279,7 @@ function docBangMayChu(vanBan: string, vol: number, luot: number, ket: () => voi
   const tai: Promise<Blob>[] = [];
   const lay = (i: number) => (tai[i] ??= f(doan[i]!, ac.signal));
   const thoi = () => luot !== soLuot || ac.signal.aborted;
+  const thoiDoc = () => { if (luot === soLuot) { xongLuot = null; datDang(null); } };
   const phat = async (i: number) => {
     if (thoi()) return;
     if (i >= doan.length) { ket(); return; }
@@ -238,18 +287,22 @@ function docBangMayChu(vanBan: string, vol: number, luot: number, ket: () => voi
     try { blob = await lay(i); } catch {
       if (thoi()) return;
       mayChuLoiLuc = Date.now();
-      if (luot === soLuot) { xongLuot = null; datDang(null); }
+      thoiDoc();
       return;
     }
     if (i + 1 < doan.length) lay(i + 1).catch(() => undefined);   // tải trước đoạn sau trong lúc đọc đoạn này
     if (thoi()) return;
-    const url = URL.createObjectURL(blob);
-    const am = new Audio(url);
-    am.volume = vol; amDangPhat = am;
-    const tiep = () => { URL.revokeObjectURL(url); if (amDangPhat === am) amDangPhat = null; void phat(i + 1); };
-    am.onended = tiep;
-    am.onerror = tiep;
-    am.play().catch(() => { URL.revokeObjectURL(url); if (luot === soLuot) { xongLuot = null; datDang(null); } });
+    const bd = Date.now();
+    const p = await phatDoan(blob, vol, (loi) => {
+      if (amDangPhat === p) amDangPhat = null;
+      if (thoi()) return;
+      if (loi) { loiPhat = loi; thoiDoc(); return; }   // phát lỗi: dừng hẳn, không lướt qua các đoạn sau
+      if (Date.now() - bd < 300 && blob.size > 20_000) { loiPhat = 'ket_thuc_som'; thoiDoc(); return; }
+      loiPhat = null;
+      void phat(i + 1);
+    });
+    if (thoi()) { p.dung(); return; }
+    amDangPhat = p;
   };
   void phat(0);
   return true;
@@ -317,7 +370,7 @@ export function giuKhoaDoc(khoa: string) { soLuot++; xongLuot = null; datDang(kh
 export function dungDoc() { soLuot++; xongLuot = null; datDang(null); dungMay(); }
 function dungMay() {
   huyTai?.abort(); huyTai = null;
-  if (amDangPhat) { amDangPhat.pause(); amDangPhat = null; }
+  if (amDangPhat) { amDangPhat.dung(); amDangPhat = null; }
   const a = cauNoiDoc();
   if (a) { try { a.dungDoc(); } catch { /* bỏ qua */ } return; }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();

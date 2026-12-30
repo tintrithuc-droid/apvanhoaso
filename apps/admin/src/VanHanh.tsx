@@ -995,6 +995,6 @@ function chuGiongDoc(tt: string | undefined, phienBan: string | undefined) {
     case 'khong_co_bo_doc': return 'Máy chưa có bộ đọc văn bản: cài "Dịch vụ lời nói của Google"';
     case 'trinh_duyet': return 'Dùng giọng của trình duyệt';
     case undefined: return phienBan?.startsWith('android-') ? 'Ứng dụng bản cũ chưa đọc được: cập nhật lên 1.4.0' : '—';
-    default: return tt;
+    default: return tt?.startsWith('may_chu_loi:') ? `Đang nhờ máy chủ đọc nhưng màn hình phát lỗi (${tt.slice(12)})` : tt;
   }
 }
