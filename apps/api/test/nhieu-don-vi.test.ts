@@ -177,6 +177,9 @@ describe('cổng nhà sản xuất (Superadmin)', () => {
     expect(r.body.han_muc).toMatchObject({ so_man_hinh: 12, dung_luong_gb: 50 });
     expect(mt.capPhat.da[0]).toMatchObject({ lenh: 'tao', yc: { realm: 'apvhs-tan-phu', nguon: [`https://tan-phu.${TEN_MIEN_GOC}`],
       quanTri: { email: 'quantri@tanphu.vi-du.vn', hoTen: 'Lê Thị Hoa' } } });
+    // Xã mới có sẵn 5 kệ sách mặc định để xếp sách ngay.
+    expect((await goi(`tan-phu.${TEN_MIEN_GOC}`, 'GET', '/api/v1/ke-sach')).body.ke.map((k: { ten: string }) => k.ten))
+      .toEqual(['Quê hương – Lịch sử', 'Kỹ năng số', 'Nông nghiệp – OCOP', 'Pháp luật – Đời sống', 'Thiếu nhi']);
     const ap = await goi(`tan-phu.${TEN_MIEN_GOC}`, 'GET', '/api/v1/ap');
     expect(ap.body.map((a: { ten: string }) => a.ten)).toEqual(['Ấp Tân Phú A', 'Ấp Tân Phú B']);
     const qt = await mt.token('tp-xa', ['quan_tri_xa'], { realm: 'apvhs-tan-phu' });

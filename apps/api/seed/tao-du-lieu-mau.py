@@ -139,7 +139,7 @@ NOI_DUNG = [
   {'loai': 'tin', 'ap': 'nga-sau', 'trang_thai': 'nhap', 'nguoi': 'can-bo', 'nguon': GL,
    'tieu_de': 'Gương người tốt việc tốt: ông bà Tư giữ vườn cây trăm tuổi',
    'tom_tat': 'Bản nháp đang soạn.', 'than_bai': ''},
-  {'loai': 'sach', 'ap': 'nga-sau', 'trang_thai': 'da_duyet', 'anh_bia': A['sach1'], 'nguon': f'Tri Thức biên soạn từ: {N_NLD}; {N_WIKI}; {N_DANTRI}',
+  {'loai': 'sach', 'ap': 'nga-sau', 'trang_thai': 'da_duyet', 'ke': 'Quê hương – Lịch sử', 'tac_gia': 'Tri Thức biên soạn', 'anh_bia': A['sach1'], 'nguon': f'Tri Thức biên soạn từ: {N_NLD}; {N_WIKI}; {N_DANTRI}',
    'tieu_de': 'Ngã Sáu – nơi sáu dòng kênh gặp nhau (sách ảnh)',
    'tom_tat': 'Sách điện tử lật trang giới thiệu lịch sử tên đất, dòng kênh, chợ quê và con người ấp Ngã Sáu.',
    'trang': [
@@ -154,7 +154,7 @@ NOI_DUNG = [
      trang('Nhà văn hóa ấp', 'Nhà văn hóa ấp là nơi họp ấp, sinh hoạt câu lạc bộ, đọc sách và tra cứu thông tin trên màn hình cảm ứng.', A['nvh'], 'Ảnh minh họa'),
      trang('Lời kết', 'Mời bà con và các em tiếp tục góp ảnh, câu chuyện về quê hương để cuốn sách ngày càng đầy đặn.\n\nNguồn tư liệu: báo Người Lao Động, Dân trí và các văn bản của Nhà nước.'),
    ]},
-  {'loai': 'sach', 'ap': None, 'trang_thai': 'da_duyet', 'anh_bia': A['sach2'], 'nguon': 'Tri Thức biên soạn, nội dung hướng dẫn chung',
+  {'loai': 'sach', 'ap': None, 'trang_thai': 'da_duyet', 'ke': 'Kỹ năng số', 'tac_gia': 'Tri Thức biên soạn', 'anh_bia': A['sach2'], 'nguon': 'Tri Thức biên soạn, nội dung hướng dẫn chung',
    'tieu_de': 'Sổ tay người dân số', 'tom_tat': 'Hướng dẫn ngắn gọn để dùng điện thoại an toàn, tra cứu thông tin và làm thủ tục trực tuyến.',
    'trang': [
      trang('Sổ tay người dân số', 'Những việc nên biết để dùng điện thoại an toàn và tiện lợi', A['sach2']),
@@ -163,7 +163,7 @@ NOI_DUNG = [
      trang('3. Nhận biết lừa đảo', 'Không cung cấp mã OTP, mật khẩu cho bất kỳ ai. Cơ quan nhà nước không yêu cầu chuyển tiền qua điện thoại.'),
      trang('4. Hỏi ở đâu?', 'Liên hệ Trung tâm Phục vụ hành chính công xã hoặc tổ công nghệ số cộng đồng tại ấp để được hỗ trợ.', A['hcc']),
    ]},
-  {'loai': 'sach', 'ap': None, 'trang_thai': 'cho_duyet', 'nguoi': 'bien-tap', 'anh_bia': A['sach3'], 'nguon': f'{N_HTX}; một phần {GL.lower()}',
+  {'loai': 'sach', 'ap': None, 'trang_thai': 'cho_duyet', 'nguoi': 'bien-tap', 'ke': 'Nông nghiệp – OCOP', 'tac_gia': 'Tri Thức biên soạn', 'anh_bia': A['sach3'], 'nguon': f'{N_HTX}; một phần {GL.lower()}',
    'tieu_de': 'Sản phẩm đặc trưng xã Châu Thành', 'tom_tat': 'Giới thiệu trái cây và sản phẩm đặc trưng của xã.',
    'trang': [
      trang('Sản phẩm đặc trưng', 'Xã Châu Thành, thành phố Cần Thơ', A['sach3']),

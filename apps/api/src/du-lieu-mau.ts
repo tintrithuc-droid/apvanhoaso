@@ -52,15 +52,21 @@ export async function napDuLieuMau(pool: NguonKetNoi, tep = TEP): Promise<string
     let i = 0;
     const moc = () => new Date(Date.now() - (++i) * 9 * 3600_000).toISOString();
 
+    // Kệ của sách mẫu: xã chưa có kệ trùng tên thì thêm (không đụng kệ xã đã đặt).
+    const tenKe = [...new Set(du.noi_dung.map((n) => n.ke).filter((k): k is string => typeof k === 'string'))];
+    for (const [k, ten] of tenKe.entries()) {
+      await c.query(`INSERT INTO ke_sach (ten, thu_tu) SELECT $1::text, $2 WHERE NOT EXISTS (SELECT 1 FROM ke_sach WHERE lower(btrim(ten)) = lower(btrim($1::text)))`, [ten, k + 1]);
+    }
     for (const n of du.noi_dung) {
       const tt = n.trang_thai ?? 'da_duyet';
       const t = moc();
       const r = await c.query<{ id: number }>(
         `INSERT INTO noi_dung (loai, tieu_de, tom_tat, than_bai, ap_id, trang_thai, ly_do, nguoi_gui, nguoi_duyet, ngay_duyet,
-           anh_bia, nguon, du_lieu_mau, ngay_tao, ngay_sua)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, true, $13, $13) RETURNING id`,
+           anh_bia, nguon, du_lieu_mau, ngay_tao, ngay_sua, tac_gia, ke_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, true, $13, $13, $14,
+           (SELECT id FROM ke_sach WHERE lower(btrim(ten)) = lower(btrim($15::text)) ORDER BY id LIMIT 1)) RETURNING id`,
         [n.loai, n.tieu_de, n.tom_tat ?? '', n.than_bai ?? '', ap(n.ap), tt, n.ly_do ?? null, nguoi(n.nguoi), duyet(tt),
-          tt === 'da_duyet' ? t : null, n.anh_bia ?? null, n.nguon ?? '', t]);
+          tt === 'da_duyet' ? t : null, n.anh_bia ?? null, n.nguon ?? '', t, n.tac_gia ?? '', n.ke ?? null]);
       for (const [k, tr] of (n.trang ?? []).entries()) {
         await c.query('INSERT INTO sach_trang (noi_dung_id, so_trang, tieu_de, noi_dung, anh, chu_thich) VALUES ($1, $2, $3, $4, $5, $6)',
           [r.rows[0]!.id, k + 1, tr.tieu_de, tr.noi_dung, tr.anh ?? null, tr.chu_thich ?? '']);

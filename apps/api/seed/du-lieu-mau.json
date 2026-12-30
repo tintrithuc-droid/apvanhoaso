@@ -235,7 +235,9 @@
      "anh": null,
      "chu_thich": ""
     }
-   ]
+   ],
+   "ke": "Quê hương – Lịch sử",
+   "tac_gia": "Tri Thức biên soạn"
   },
   {
    "loai": "sach",
@@ -276,7 +278,9 @@
      "anh": "/api/v1/anh-mau/phuc-vu-hanh-chinh-cong.svg",
      "chu_thich": ""
     }
-   ]
+   ],
+   "ke": "Kỹ năng số",
+   "tac_gia": "Tri Thức biên soạn"
   },
   {
    "loai": "sach",
@@ -312,7 +316,9 @@
      "anh": "/api/v1/anh-mau/mit-thai.svg",
      "chu_thich": ""
     }
-   ]
+   ],
+   "ke": "Nông nghiệp – OCOP",
+   "tac_gia": "Tri Thức biên soạn"
   }
  ],
  "diem": [

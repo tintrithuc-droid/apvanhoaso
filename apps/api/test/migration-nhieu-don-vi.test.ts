@@ -21,12 +21,16 @@ describe('nâng cấp hệ thống một đơn vị lên nhiều đơn vị', ()
       INSERT INTO noi_dung (loai, tieu_de, ap_id, nguoi_gui) VALUES ('tin', 'Bài cũ', 1, 'u1');
       INSERT INTO nhat_ky (nguoi, hanh_dong, doi_tuong) VALUES ('u1', 'them', 'noi_dung:1');`);
     await rm(tam, { recursive: true });
-    expect(await chayMigration(pool)).toEqual(['003_nhieu_don_vi.sql', '004_danh_sach_ten_mien.sql', '005_may_tram_ocop_thong_ke.sql', '006_tep_anh.sql', '007_rang_buoc_anh_nhat_ky.sql', '008_gioi_thieu_diem.sql', '009_tuong_tac.sql']);
+    expect(await chayMigration(pool)).toEqual(['003_nhieu_don_vi.sql', '004_danh_sach_ten_mien.sql', '005_may_tram_ocop_thong_ke.sql', '006_tep_anh.sql', '007_rang_buoc_anh_nhat_ky.sql', '008_gioi_thieu_diem.sql', '009_tuong_tac.sql', '010_ke_sach.sql']);
     const dv = (await pool.query('SELECT id, ma, realm, trang_thai FROM don_vi')).rows;
     expect(dv).toEqual([{ id: 1, ma: 'chau-thanh', realm: 'apvhs', trang_thai: 'chay_thu' }]);
     for (const b of ['ap', 'nguoi_dung', 'noi_dung', 'nhat_ky']) {
       expect((await pool.query(`SELECT count(*)::int AS n FROM ${b} WHERE don_vi_id = 1`)).rows[0].n).toBe(1);
     }
+    // Xã đang chạy nhận sẵn 5 kệ sách mặc định; sách cũ chưa xếp kệ, kiểu soạn trang.
+    expect((await pool.query('SELECT ten FROM ke_sach WHERE don_vi_id = 1 ORDER BY thu_tu')).rows.map((r) => r.ten))
+      .toEqual(['Quê hương – Lịch sử', 'Kỹ năng số', 'Nông nghiệp – OCOP', 'Pháp luật – Đời sống', 'Thiếu nhi']);
+    expect((await pool.query('SELECT ke_id, tac_gia, kieu_sach FROM noi_dung')).rows).toEqual([{ ke_id: null, tac_gia: '', kieu_sach: 'soan' }]);
   });
 
   it('chỉ bảng tệp có dữ liệu vẫn nâng cấp được', async () => {
