@@ -6,6 +6,7 @@ import { LoiCapPhat, LoiKhongCoTaiKhoan, LoiTrungTaiKhoan, VAI_TRO_DON_VI, type 
 import { LoiApi } from '../loi.js';
 import { giaoDich } from './duyet-chung.js';
 import { bam, taoMaKichHoat } from './may-tram.js';
+import { KE_SACH_MAC_DINH } from './schema.js';
 
 declare module 'fastify' {
   interface FastifyRequest { nhaSanXuat?: NguoiDungNsx }
@@ -152,6 +153,8 @@ export const tuyenNhaSanXuat: FastifyPluginAsync<TuyChonNsx> = async (app, tc) =
         for (const [i, a] of (b.ds_ap ?? []).entries()) {
           await c.query('INSERT INTO ap (ma, ten, thu_tu) VALUES ($1, $2, $3)', [a.ma, a.ten, i + 1]);
         }
+        // Tủ sách mặc định; quản trị xã đổi tên, thêm bớt kệ sau.
+        for (const [i, ten] of KE_SACH_MAC_DINH.entries()) await c.query('INSERT INTO ke_sach (ten, thu_tu) VALUES ($1, $2)', [ten, i + 1]);
         await c.query(`SELECT set_config('app.don_vi', '', true)`);
         const sau = (await c.query(`SELECT ${COT_CHI_TIET} FROM don_vi WHERE id = $1`, [id])).rows[0];
         await ghi(c, req, 'tao_don_vi', id, null, { ...sau, so_ap: b.ds_ap?.length ?? 0, quan_tri: b.quan_tri.email });

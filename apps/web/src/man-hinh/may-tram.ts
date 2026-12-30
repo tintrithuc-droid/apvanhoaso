@@ -1,4 +1,4 @@
-import type { Ap, Diem, DonVi, HoSoAp, MaGiaoDien, NoiDung, SanPham, TrangSach } from '../kieu';
+import type { Ap, Diem, DonVi, HoSoAp, KeSach, MaGiaoDien, NoiDung, SanPham, TrangSach } from '../kieu';
 import { dsSuKienSapToi, ngayGioVN, suKienCon, thuVN } from '../tien-ich';
 import { TUONG_TAC_MAC_DINH, type CauHinhTuongTac } from './tuong-tac';
 
@@ -43,6 +43,8 @@ export interface DuLieuMay {
   ap: (HoSoAp & { giao_dien: MaGiaoDien | null })[];
   noi_dung: (NoiDung & CoNgaySua)[];
   trang_sach: TrangSachMay[];
+  /** Kệ sách của xã (máy chủ cũ chưa có thì rỗng: mọi sách vào một kệ). */
+  ke_sach?: KeSach[];
   diem: (Diem & CoNgaySua)[];
   san_pham: (SanPham & CoNgaySua)[];
   tuyen: (TuyenMay & CoNgaySua)[];
@@ -68,7 +70,7 @@ export function hopNhat(cu: DuLieuMay | undefined, moi: GoiDongBo): DuLieuMay {
   return {
     moc: moi.moc, don_vi: moi.don_vi, man_hinh: moi.man_hinh, cau_hinh: moi.cau_hinh, giao_dien: moi.giao_dien,
     ap: moi.ap, lich_phat: moi.lich_phat,
-    noi_dung: noiDung, trang_sach: trangSach,
+    noi_dung: noiDung, trang_sach: trangSach, ke_sach: moi.ke_sach ?? cu?.ke_sach ?? [],
     diem: gop(cu?.diem, moi.diem, moi.con_lai.diem),
     san_pham: gop(cu?.san_pham, moi.san_pham, moi.con_lai.san_pham),
     tuyen: gop(cu?.tuyen, moi.tuyen, moi.con_lai.tuyen),
@@ -166,7 +168,7 @@ export function taoMayTram(khoa: string) {
 export type MayTram = ReturnType<typeof taoMayTram>;
 
 // ======================= Đếm lượt trên máy, gửi theo lô =======================
-export type LoaiDem = 'co_nguoi_den' | 'dung_lai' | 'luot_cham' | 'xem_noi_dung' | 'xem_diem' | 'xem_san_pham' | 'nghe_doc' | 'luu_mang_ve';
+export type LoaiDem = 'co_nguoi_den' | 'dung_lai' | 'luot_cham' | 'xem_noi_dung' | 'xem_diem' | 'xem_san_pham' | 'nghe_doc' | 'luu_mang_ve' | 'lat_trang';
 export interface MucDem { ngay: string; loai: LoaiDem; doi_tuong_id?: number; so_luong: number }
 /** Cộng một lượt vào bảng đếm theo ngày (khóa: ngày + loại + đối tượng). */
 export function demThem(bang: Record<string, MucDem>, loai: LoaiDem, doiTuongId = 0, bay = new Date()) {

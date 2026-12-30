@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { xoaBoNho } from '../api';
 import { datLaiViTri } from '../vi-tri';
 import { KhungDienThoai } from './Khung';
@@ -35,6 +35,16 @@ const DU: Record<string, unknown> = {
   '/api/v1/diem/5': DIEM_NVH,
   '/api/v1/san-pham/3': { id: 3, ten: 'Bưởi Năm Roi', chu_the: 'HTX', ap_id: 1, ap_ten: 'Ấp Ngã Sáu', diem_id: null, hang_sao: 4, nam_cong_nhan: 2025, mua_vu: 'Quanh năm', mo_ta: 'Ngon', gia_tham_khao: '', anh_bia: null, lien_he: '0909 123 456' },
 };
+const SACH = { id: 9, loai: 'sach', tieu_de: 'Sổ tay người dân số', tom_tat: '', than_bai: '', ngay_duyet: '2026-01-02T00:00:00Z', anh_bia: null, ke_id: 2, tac_gia: 'Tổ công nghệ số', kieu_sach: 'soan', so_trang: 2 };
+DU['/api/v1/ke-sach'] = {
+  ke: [{ id: 1, ten: 'Quê hương – Lịch sử', thu_tu: 1 }, { id: 2, ten: 'Kỹ năng số', thu_tu: 2 }],
+  sach: [SACH, { ...SACH, id: 10, tieu_de: 'Ngã Sáu – nơi sáu dòng kênh gặp nhau', ke_id: 1, tac_gia: 'Tri Thức' }],
+};
+DU['/api/v1/noi-dung/9'] = SACH;
+DU['/api/v1/noi-dung/9/trang'] = [
+  { so_trang: 1, tieu_de: 'Cài VNeID', noi_dung: 'Mở kho ứng dụng.', anh: null, chu_thich: '' },
+  { so_trang: 2, tieu_de: 'Đăng nhập', noi_dung: 'Nhập số định danh.', anh: null, chu_thich: '' },
+];
 const dv = { ma: 'chau-thanh', ten: 'Xã Châu Thành', loai: 'xa' as const, ten_goi_co_so: 'ấp', giao_dien: 'A' as const, logo: null };
 
 beforeEach(() => {
@@ -160,5 +170,43 @@ describe('chỉ đường và giới thiệu điểm', () => {
     const nut = screen.getAllByRole('button', { pressed: false }).filter((b) => b.classList.contains('the-dong'));
     expect(nut[0]).toHaveTextContent('Vườn trái cây');
     expect(nut[0]).toHaveTextContent(/\d+ m/);
+  });
+});
+
+describe('tủ sách trên điện thoại', () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 380, height: 560, left: 0, top: 0, right: 380, bottom: 560, x: 0, y: 0, toJSON: () => ({}) });
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as typeof window.matchMedia;
+    vi.stubGlobal('innerWidth', 390); vi.stubGlobal('innerHeight', 844);
+  });
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+  it('mở kệ sách, tìm không dấu, chạm sách thì mở đọc, lật trang, về kệ', async () => {
+    window.history.replaceState(null, '', '/tin?loai=sach');
+    render(<KhungDienThoai dv={dv} />);
+    expect(await screen.findByRole('region', { name: 'Kỹ năng số' })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Tìm sách'), 'nga sau');
+    expect(screen.getByText(/Tìm thấy 1 cuốn/)).toBeInTheDocument();
+    expect(window.location.search).toContain('tim=nga');
+    await userEvent.clear(screen.getByLabelText('Tìm sách'));
+    await userEvent.click(screen.getAllByRole('button', { name: /Mở sách Sổ tay người dân số/ })[0]!);
+    expect(await screen.findByRole('region', { name: 'Đọc sách Sổ tay người dân số' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/noi-dung/9');
+    expect(screen.getByText('Bìa sách')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+    expect(screen.getByText('Trang 1 / 2')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Về kệ sách/ }));
+    await vi.waitFor(() => expect(window.location.pathname).toBe('/tin'));
+  });
+  it('điện thoại xoay ngang, màn hình rộng: mở đôi 2 trang', async () => {
+    vi.stubGlobal('innerWidth', 1024); vi.stubGlobal('innerHeight', 700);
+    window.history.replaceState(null, '', '/noi-dung/9?trang=1');
+    render(<KhungDienThoai dv={dv} />);
+    expect(await screen.findByText('Trang 1–2 / 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Xem 1 trang/ })).toBeInTheDocument();
+  });
+  it('mã QR "đọc tiếp" mở đúng trang', async () => {
+    window.history.replaceState(null, '', '/noi-dung/9?trang=2&qr=1');
+    render(<KhungDienThoai dv={dv} />);
+    expect(await screen.findByText('Trang 2 / 2')).toBeInTheDocument();
   });
 });

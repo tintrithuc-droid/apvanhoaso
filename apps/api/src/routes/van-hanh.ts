@@ -401,10 +401,11 @@ export const tuyenVanHanh: FastifyPluginAsync = async (app) => {
       `SELECT t.loai, t.doi_tuong_id AS id, sum(t.so_luong)::int AS so,
          CASE t.loai WHEN 'xem_noi_dung' THEN (SELECT tieu_de FROM noi_dung WHERE id = t.doi_tuong_id)
                      WHEN 'nghe_doc' THEN (SELECT tieu_de FROM noi_dung WHERE id = t.doi_tuong_id)
+                     WHEN 'lat_trang' THEN (SELECT tieu_de FROM noi_dung WHERE id = t.doi_tuong_id)
                      WHEN 'xem_diem' THEN (SELECT ten FROM diem WHERE id = t.doi_tuong_id)
                      WHEN 'quet_qr' THEN NULL
                      ELSE (SELECT ten FROM san_pham WHERE id = t.doi_tuong_id) END AS ten
-       FROM thong_ke t WHERE ${loc} AND t.loai IN ('xem_noi_dung', 'xem_diem', 'xem_san_pham', 'nghe_doc') AND t.doi_tuong_id > 0
+       FROM thong_ke t WHERE ${loc} AND t.loai IN ('xem_noi_dung', 'xem_diem', 'xem_san_pham', 'nghe_doc', 'lat_trang') AND t.doi_tuong_id > 0
        GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 15`, ts)).rows;
     return { tu, den, ap_id: apId, tong, theo_ngay: theoNgay, theo_ap: theoAp, xem_nhieu: xemNhieu };
   });

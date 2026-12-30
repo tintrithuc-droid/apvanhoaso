@@ -3,8 +3,8 @@ import { TG } from './CauHinhContext';
 import { useUngDung } from './ApContext';
 import { BieuTuong, type TenBieuTuong } from './BieuTuong';
 import { HopThoai } from './HopThoai';
-import { LatTrang } from './LatTrang';
 import { BaoLoi, DangTai, DauTrang, NhanMau, Rong, Sao, ThongBao } from './ThanhPhan';
+import { XemSach } from './XemSach';
 import {
   TEN_KIEU, TEN_LOAI, TEN_LOAI_DIEM, truoc, type Diem, type Kieu, type LoaiDiem, type LoaiNoiDung, type MucCho, type NoiDung,
   type SanPham, type TrangSach,
@@ -112,7 +112,7 @@ export function HangCho() {
             <p className="phu">{tenLoai(xem.m)} · {xem.m.ap_ten ?? `Toàn ${TG.capTren}`} · {xem.m.nguoi_gui_ten}</p>
             {!xem.ct && <DangTai />}
             {xem.ct?.kieu === 'noi_dung' && (
-              xem.ct.d.loai === 'sach' ? <LatTrang trang={xem.ct.trang} ten={xem.ct.d.tieu_de} /> : (
+              xem.ct.d.loai === 'sach' ? (xem.ct.trang.length ? <XemSach sach={xem.ct.d} trang={xem.ct.trang} nhanDong="Đóng" onDong={() => setXem(null)} /> : <p className="canh-bao-chu">Sách chưa có trang nào.</p>) : (
                 <>
                   {xem.ct.d.tom_tat && <p><strong>{xem.ct.d.tom_tat}</strong></p>}
                   <div className="than-bai">{xem.ct.d.than_bai || <em>Chưa có thân bài.</em>}</div>

@@ -57,7 +57,7 @@ declare module 'fastify' {
 }
 
 const COT_ND = `n.id, n.loai, n.tieu_de, n.tom_tat, n.than_bai, n.ap_id, n.lich_dang, n.lich_go, n.ngon_ngu, n.ai_ho_tro, n.anh_bia,
-  n.nguon, n.ngay_duyet, n.ngay_sua, n.bat_dau, n.ket_thuc, n.dia_diem`;
+  n.nguon, n.ngay_duyet, n.ngay_sua, n.bat_dau, n.ket_thuc, n.dia_diem, n.ke_id, n.tac_gia, n.kieu_sach`;
 const LIEN_HE = `CASE WHEN x.cong_khai_lien_he THEN x.lien_he ELSE NULL END AS lien_he`;
 
 /** Gói đồng bộ cho một màn hình (id 0 = màn hình giả lập của môi trường thử radar: không ghi gì vào CSDL). */
@@ -90,6 +90,8 @@ async function goiDongBo(req: FastifyRequest, mh: ManHinh, tu: string) {
        to_char(gio_ket_thuc, 'HH24:MI') AS gio_ket_thuc, ngay_trong_tuan, noi_dung_ids, che_do, uu_tien, khung_hop
      FROM lich_phat WHERE bat AND (ap_id IS NULL OR ap_id = $1) AND (den_ngay IS NULL OR den_ngay >= current_date)
      ORDER BY uu_tien DESC, id`, [mh.ap_id])).rows;
+  // Kệ sách: ít dòng nên gửi đủ mỗi lần (đổi tên, thứ tự kệ không làm đổi ngay_sua của sách).
+  const keSach = (await req.db.query('SELECT id, ten, thu_tu FROM ke_sach ORDER BY thu_tu, id')).rows;
   const ndCongKhai = new Set(noiDung.map((n) => Number(n.id)));
   // Giả lập: lịch phát chỉ giữ id bài đang công khai (không lộ id bài hẹn giờ).
   const lichPhatTra = mh.id > 0 ? lichPhat : lichPhat.map((l) => ({ ...l, noi_dung_ids: (l.noi_dung_ids as number[]).filter((x) => ndCongKhai.has(Number(x))) }));
@@ -108,7 +110,7 @@ async function goiDongBo(req: FastifyRequest, mh: ManHinh, tu: string) {
     man_hinh: { id: mh.id, ten: mh.ten, ap_id: mh.ap_id },
     cau_hinh: hopNhatCauHinh(mh.cau_hinh),
     giao_dien: (mh.cau_hinh as { giao_dien?: string }).giao_dien ?? apCuaMay?.giao_dien ?? dv.giao_dien,
-    ap, noi_dung: noiDung, trang_sach: trangSach, diem, san_pham: sanPham, tuyen, lich_phat: lichPhatTra, con_lai: conLai,
+    ap, noi_dung: noiDung, trang_sach: trangSach, ke_sach: keSach, diem, san_pham: sanPham, tuyen, lich_phat: lichPhatTra, con_lai: conLai,
   };
 }
 
@@ -310,7 +312,7 @@ export const tuyenMayTram: FastifyPluginAsync<{ giongDocUrl?: string }> = async 
               type: 'object', additionalProperties: false, required: ['ngay', 'loai', 'so_luong'],
               properties: {
                 ngay: { type: 'string', format: 'date' },
-                loai: { type: 'string', enum: ['co_nguoi_den', 'dung_lai', 'luot_cham', 'xem_noi_dung', 'xem_diem', 'xem_san_pham', 'nghe_doc', 'luu_mang_ve'] },
+                loai: { type: 'string', enum: ['co_nguoi_den', 'dung_lai', 'luot_cham', 'xem_noi_dung', 'xem_diem', 'xem_san_pham', 'nghe_doc', 'luu_mang_ve', 'lat_trang'] },
                 doi_tuong_id: { type: 'integer', minimum: 0 },
                 so_luong: { type: 'integer', minimum: 0, maximum: 100000 },
               },

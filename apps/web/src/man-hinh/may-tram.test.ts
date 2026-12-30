@@ -13,6 +13,14 @@ const lich = (p: Partial<LichPhat>): LichPhat => ({ id: 1, ten: 'L', tu_ngay: nu
 const T2_9H = new Date('2026-12-21T02:00:00Z');
 
 describe('gộp gói đồng bộ', () => {
+  it('kệ sách: lấy theo gói mới; máy chủ cũ chưa gửi thì giữ kệ đã lưu (hoặc rỗng)', () => {
+    const ke = [{ id: 1, ten: 'Thiếu nhi', thu_tu: 1 }];
+    expect(hopNhat(undefined, goi({})).ke_sach).toEqual([]);
+    const a = hopNhat(undefined, goi({ ke_sach: ke }));
+    expect(a.ke_sach).toEqual(ke);
+    expect(hopNhat(a, goi({})).ke_sach).toEqual(ke);
+    expect(hopNhat(a, goi({ ke_sach: [] })).ke_sach).toEqual([]);
+  });
   it('thêm, sửa, xóa theo danh sách còn lại; thay trang sách', () => {
     const lan1 = hopNhat(undefined, goi({
       noi_dung: [nd(1, 'a'), nd(2, 'b', { loai: 'sach' })], con_lai: { noi_dung: [1, 2], diem: [], san_pham: [], tuyen: [] },
