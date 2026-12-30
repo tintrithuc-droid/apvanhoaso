@@ -217,7 +217,7 @@ function cuonCanBoAp(tg: TenGoiHd, diaChi: string): Cuon {
         P('**Đường dẫn:** menu **Nội dung › Sách điện tử**. Có hai cách làm sách: **soạn từng trang** (chữ và ảnh, tự chia trang vừa màn hình) hoặc **tải tệp PDF** có sẵn (mỗi trang PDF thành một trang sách).'),
         BUOC(
           'Bấm **Tạo sách mới**, nhập tên sách, **Tác giả**, chọn **Kệ** (Quê hương – Lịch sử, Kỹ năng số…), giới thiệu ngắn, ảnh bìa rồi **Lưu bản nháp**.',
-          'Bấm **Soạn trang**. Cách 1: nhập **Tiêu đề trang**, **Nội dung**, **Chọn ảnh** và **Chú thích ảnh**. Cách 2: bấm **Tải sách từ tệp PDF**, chọn tệp (tối đa 500 trang, 100 MB) và chờ thanh tiến độ chạy hết; bấm **Dừng** nếu chọn nhầm tệp.',
+          'Bấm **Soạn trang**. Cách 1: nhập **Tiêu đề trang**, **Nội dung**, **Chọn ảnh** và **Chú thích ảnh**. Cách 2: đánh dấu ô **Tôi xác nhận xã có quyền phổ biến tài liệu này** (sách có bản quyền của người khác không được đưa lên), bấm **Tải sách từ tệp PDF**, chọn tệp (tối đa 500 trang, 100 MB) và chờ thanh tiến độ chạy hết; bấm **Dừng** nếu chọn nhầm tệp.',
           'Dùng **Thêm trang** để thêm; mũi tên lên, xuống để đổi thứ tự; thùng rác để xóa trang. Bấm **Xem thử lật trang** để xem như người dân sẽ thấy.',
           'Bấm **Lưu các trang**, quay lại danh sách và bấm **Gửi duyệt**.',
         ),

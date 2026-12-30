@@ -25,6 +25,7 @@ export function SoanSach({ sach, onDong }: { sach: NoiDung; onDong: (daLuu: bool
   const [loi, setLoi] = useState('');
   const [dangLuu, setDangLuu] = useState(false);
   const [xemThu, setXemThu] = useState(false);
+  const [coQuyen, setCoQuyen] = useState(false);
   const [pdf, setPdf] = useState<{ xong: number; tong: number; cho?: boolean } | null>(null);
   const huyPdf = useRef<AbortController | null>(null);
   const vaoPdf = useRef<HTMLInputElement>(null);
@@ -80,7 +81,11 @@ export function SoanSach({ sach, onDong }: { sach: NoiDung; onDong: (daLuu: bool
         <button type="button" className="nut nho chinh" disabled={!ds.length || !!pdf} onClick={() => setXemThu(true)}><BieuTuong ten="xem" co={16} /> Xem thử lật trang</button>
         {choSua && (
           <>
-            <button type="button" className="nut nho phu-nut" disabled={!!pdf} onClick={() => vaoPdf.current?.click()}><BieuTuong ten="taiLen" co={16} /> Tải sách từ tệp PDF</button>
+            <label className="o-chon-gon" title="Sách có bản quyền của người khác không được đưa lên công khai">
+              <input type="checkbox" checked={coQuyen} onChange={(e) => setCoQuyen(e.target.checked)} disabled={!!pdf} />
+              Tôi xác nhận xã có quyền phổ biến tài liệu này
+            </label>
+            <button type="button" className="nut nho phu-nut" disabled={!!pdf || !coQuyen} onClick={() => vaoPdf.current?.click()}><BieuTuong ten="taiLen" co={16} /> Tải sách từ tệp PDF</button>
             <input ref={vaoPdf} type="file" accept="application/pdf,.pdf" hidden aria-label="Chọn tệp PDF" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void napPdf(f); }} />
             <label className="o-chon-gon">Kiểu sách{' '}
               <select value={kieu} onChange={(e) => setKieu(e.target.value as Kieu)} disabled={!!pdf}>

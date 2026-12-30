@@ -235,6 +235,7 @@ a.the-ap:hover { border-color: var(--nhan); }
 .trang-soan.trang-anh .anh-xem-truoc, .trang-soan.trang-anh img { max-height: 220px; object-fit: contain; }
 .o-chon-gon { display: inline-flex; align-items: center; gap: 6px; font-size: 0.9rem; }
 .o-chon-gon select { width: auto; }
+.o-chon-gon input[type='checkbox'] { width: 20px; min-height: 0; height: 20px; padding: 0; margin: 0; accent-color: var(--nhan); }
 .tien-do-pdf { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .tien-do-pdf progress { flex: 1; min-width: 160px; height: 10px; accent-color: var(--nhan); }
 /* Xem thử lật trang (thành phần @apvhs/sach, giống hệt màn hình tại ấp và điện thoại) */

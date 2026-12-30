@@ -172,7 +172,7 @@ Anh Trí duyệt phương án ngày 30/12/2026 (bản mẫu và tài liệu gi�
   điện thoại mở đúng cuốn ở đúng trang (`/noi-dung/<id>?trang=<n>`). Tủ sách đồng bộ cùng dữ liệu màn hình để đọc khi mất mạng.
 - **Tải PDF** (trang quản trị): trình duyệt của cán bộ chuyển từng trang PDF thành ảnh WebP rộng 1.400 px (pdf.js 6.5, giấy phép Apache-2.0,
   chỉ tải khi bấm), giữ chữ của trang để nghe đọc và tìm kiếm. Giới hạn 500 trang, 100 MB; báo rõ tệp có mật khẩu hoặc hỏng; dừng được giữa chừng;
-  máy chủ bận (429) thì tự chờ rồi tải tiếp. Máy chủ không phải cài thêm phần mềm.
+  máy chủ bận (429) thì tự chờ rồi tải tiếp. Phải đánh dấu ô xác nhận xã có quyền phổ biến tài liệu mới tải được. Máy chủ không phải cài thêm phần mềm.
 
 ## 5. Mô hình dữ liệu (chính)
 
