@@ -9,7 +9,7 @@ import {
 } from './duyet-chung.js';
 import {
   LOAI, LOAI_DIEM, apSchema, banSua, diemDauVao, diemQuanTriSchema, dsTrangDauVao, hoSoApDauVao, hoSoApSchema,
-  idParams, noiDungDauVao, noiDungQuanTriSchema, noiDungSuaDauVao, sanPhamDauVao, sanPhamQuanTriSchema, trangSachSchema,
+  idParams, keSachDauVao, keSachSchema, noiDungDauVao, noiDungQuanTriSchema, noiDungSuaDauVao, sanPhamDauVao, sanPhamQuanTriSchema, trangSachSchema,
 } from './schema.js';
 
 const NGUOI_GUI = `LEFT JOIN ap a ON a.id = x.ap_id LEFT JOIN nguoi_dung g ON g.id = x.nguoi_gui`;
@@ -22,6 +22,20 @@ function kiemLich(b: Record<string, unknown>) {
   if (b.lich_dang && b.lich_go && new Date(b.lich_go as string) <= new Date(b.lich_dang as string)) {
     throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Thời điểm gỡ phải sau thời điểm đăng');
   }
+  if (b.loai === 'su_kien') {
+    b.dia_diem ??= ''; b.ket_thuc ??= null;
+    if (!b.bat_dau) throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Sự kiện cần có thời gian bắt đầu');
+    if (b.ket_thuc && new Date(b.ket_thuc as string) < new Date(b.bat_dau as string)) {
+      throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Thời gian kết thúc phải sau thời gian bắt đầu');
+    }
+  } else if (b.loai !== undefined) {
+    // Chỉ sự kiện có thời gian diễn ra: loại khác bỏ các ô này để không hiện nhầm trong "Tuần này ở ấp".
+    b.bat_dau = null; b.ket_thuc = null; b.dia_diem = '';
+  }
+  // Kệ, tác giả chỉ dùng cho sách; bản quản trị cũ không gửi thì để trống.
+  b.tac_gia = typeof b.tac_gia === 'string' ? b.tac_gia.trim() : '';
+  if (b.loai !== 'sach') b.ke_id = null;
+  b.ke_id ??= null;
 }
 
 const MOT_DONG_VO_HINH = /^[\s\p{Cf}]+|[\s\p{Cf}]+$/gu;
@@ -194,10 +208,11 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
   dangKyTaiNguyen(app, {
     duong: 'noi-dung', bang: 'noi_dung', ten: 'nội dung',
     chon: `x.id, x.loai, x.tieu_de, x.tom_tat, x.than_bai, x.ap_id, a.ma AS ap_ma, a.ten AS ap_ten, x.lich_dang, x.lich_go,
-      x.ngon_ngu, x.ai_ho_tro, x.anh_bia, x.nguon, x.du_lieu_mau,
+      x.ngon_ngu, x.ai_ho_tro, x.anh_bia, x.nguon, x.du_lieu_mau, x.bat_dau, x.ket_thuc, x.dia_diem, x.ke_id, x.tac_gia, x.kieu_sach,
       (SELECT count(*)::int FROM sach_trang s WHERE s.noi_dung_id = x.id) AS so_trang, ${QUY_TRINH}`,
     tu: `FROM noi_dung x ${NGUOI_GUI}`,
-    cotGhi: ['loai', 'tieu_de', 'tom_tat', 'than_bai', 'ap_id', 'lich_dang', 'lich_go', 'ngon_ngu', 'ai_ho_tro', 'anh_bia', 'nguon'],
+    cotGhi: ['loai', 'tieu_de', 'tom_tat', 'than_bai', 'ap_id', 'lich_dang', 'lich_go', 'ngon_ngu', 'ai_ho_tro', 'anh_bia', 'nguon', 'bat_dau', 'ket_thuc', 'dia_diem',
+      'ke_id', 'tac_gia'],
     timTheo: 'x.tieu_de',
     dauVao: noiDungDauVao, dauVaoSua: noiDungSuaDauVao, schemaRa: noiDungQuanTriSchema,
     locThem: {
@@ -205,6 +220,12 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
       la_sach: { schema: { type: 'boolean' }, sql: "(x.loai = 'sach') = ?" },
     },
     kiemTra: kiemLich,
+    // Kệ phải có trong tủ sách của xã (RLS đã lọc theo đơn vị).
+    kiemGhi: async (c, _nd, b) => {
+      if (b.ke_id != null && !(await c.query('SELECT 1 FROM ke_sach WHERE id = $1', [b.ke_id])).rowCount) {
+        throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Kệ sách không còn, đề nghị chọn kệ khác');
+      }
+    },
   });
 
   dangKyTaiNguyen(app, {
@@ -259,8 +280,14 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
     return (await req.db.query('SELECT so_trang, tieu_de, noi_dung, anh, chu_thich FROM sach_trang WHERE noi_dung_id = $1 ORDER BY so_trang', [req.params.id])).rows;
   });
 
-  app.put<{ Params: { id: number }; Body: { tieu_de: string; noi_dung: string; anh: string | null; chu_thich: string }[] }>('/noi-dung/:id/trang', {
-    schema: { tags: ['Quản trị'], summary: 'Thay toàn bộ trang của sách (đánh số lại từ 1)', params: idParams, body: dsTrangDauVao, ...bao },
+  // Sách từ PDF: tới 500 trang, mỗi trang tới 5.000 chữ lấy từ PDF, nên nhận thân lớn hơn mặc định 1 MB.
+  app.put<{ Params: { id: number }; Querystring: { kieu_sach?: 'soan' | 'anh' }; Body: { tieu_de: string; noi_dung: string; anh: string | null; chu_thich: string }[] }>('/noi-dung/:id/trang', {
+    bodyLimit: 8 * 1024 * 1024,
+    schema: {
+      tags: ['Quản trị'], summary: 'Thay toàn bộ trang của sách (đánh số lại từ 1); kieu_sach=anh: mỗi trang là một ảnh (từ PDF)',
+      params: idParams, body: dsTrangDauVao, ...bao,
+      querystring: { type: 'object', additionalProperties: false, properties: { kieu_sach: { type: 'string', enum: ['soan', 'anh'] } } },
+    },
   }, async (req) => {
     const nd = nguoi(req);
     canVaiTro(nd, ...VAI_TRO_SOAN);
@@ -277,11 +304,74 @@ export const tuyenQuanTri: FastifyPluginAsync = async (app) => {
         await c.query('INSERT INTO sach_trang (noi_dung_id, so_trang, tieu_de, noi_dung, anh, chu_thich) VALUES ($1, $2, $3, $4, $5, $6)',
           [s.id, i + 1, tr.tieu_de, tr.noi_dung, tr.anh ?? null, tr.chu_thich ?? '']);
       }
-      await c.query(`UPDATE noi_dung SET nguoi_sua_cuoi = $2, ngay_sua = now(), du_lieu_mau = du_lieu_mau AND $2::text LIKE 'du-lieu-mau:%'
-        WHERE id = $1`, [s.id, nd.id]);
-      await ghiNhatKy(c, nd.id, 'sua_trang', `noi_dung:${s.id}`, truoc, { so_trang: req.body.length });
+      const kieu = req.query.kieu_sach;
+      if (kieu === 'anh' && req.body.some((tr) => !tr.anh)) throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Sách dạng ảnh trang: trang nào cũng cần có ảnh');
+      await c.query(`UPDATE noi_dung SET nguoi_sua_cuoi = $2, ngay_sua = now(), du_lieu_mau = du_lieu_mau AND $2::text LIKE 'du-lieu-mau:%',
+        kieu_sach = coalesce($3, kieu_sach) WHERE id = $1`, [s.id, nd.id, kieu ?? null]);
+      await ghiNhatKy(c, nd.id, 'sua_trang', `noi_dung:${s.id}`, truoc, { so_trang: req.body.length, ...(kieu ? { kieu_sach: kieu } : {}) });
       return { so_trang: req.body.length };
     });
+  });
+
+  // ---- Kệ sách: mọi vai trò soạn xem được (để chọn kệ), chỉ quản trị xã thêm, sửa, xóa ----
+  const COT_KE = `k.id, k.ten, k.thu_tu, (SELECT count(*)::int FROM noi_dung n WHERE n.ke_id = k.id) AS so_sach`;
+  app.get('/ke-sach', {
+    schema: { tags: ['Quản trị'], summary: 'Các kệ của tủ sách', response: { 200: { type: 'array', items: keSachSchema } }, ...bao },
+  }, async (req) => {
+    canVaiTro(nguoi(req), ...VAI_TRO_SOAN);
+    return (await req.db.query(`SELECT ${COT_KE} FROM ke_sach k ORDER BY k.thu_tu, k.id`)).rows;
+  });
+  const tenKe = (ten: string) => {
+    const t = ten.trim().replace(/\s+/g, ' ');
+    if (t.length < 2 || t.length > 60) throw new LoiApi(400, 'du_lieu_khong_hop_le', 'Tên kệ cần từ 2 đến 60 ký tự');
+    return t;
+  };
+  const trungTen = (e: unknown) => {
+    if ((e as { code?: string }).code === '23505') throw new LoiApi(409, 'trung_ten', 'Đã có kệ trùng tên');
+    throw e;
+  };
+  app.post<{ Body: { ten: string; thu_tu: number } }>('/ke-sach', {
+    schema: { tags: ['Quản trị'], summary: 'Thêm kệ sách', body: keSachDauVao, response: { 201: keSachSchema }, ...bao },
+  }, async (req, reply) => {
+    const nd = nguoi(req);
+    canVaiTro(nd, 'quan_tri_xa');
+    const ke = await giaoDich(req.db, async (c) => {
+      if (Number((await c.query('SELECT count(*) AS n FROM ke_sach')).rows[0].n) >= 30) throw new LoiApi(400, 'qua_nhieu', 'Tủ sách tối đa 30 kệ');
+      const { rows } = await c.query('INSERT INTO ke_sach (ten, thu_tu) VALUES ($1, $2) RETURNING id', [tenKe(req.body.ten), req.body.thu_tu]).catch(trungTen);
+      const moi = (await c.query(`SELECT ${COT_KE} FROM ke_sach k WHERE k.id = $1`, [rows[0].id])).rows[0];
+      await ghiNhatKy(c, nd.id, 'them_ke_sach', `ke_sach:${moi.id}`, null, moi);
+      return moi;
+    });
+    return reply.status(201).send(ke);
+  });
+  app.put<{ Params: { id: number }; Body: { ten: string; thu_tu: number } }>('/ke-sach/:id', {
+    schema: { tags: ['Quản trị'], summary: 'Đổi tên, thứ tự kệ sách', params: idParams, body: keSachDauVao, response: { 200: keSachSchema }, ...bao },
+  }, async (req) => {
+    const nd = nguoi(req);
+    canVaiTro(nd, 'quan_tri_xa');
+    return giaoDich(req.db, async (c) => {
+      const cu = (await c.query(`SELECT ${COT_KE} FROM ke_sach k WHERE k.id = $1 FOR UPDATE`, [req.params.id])).rows[0];
+      if (!cu) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy kệ sách');
+      await c.query('UPDATE ke_sach SET ten = $2, thu_tu = $3 WHERE id = $1', [cu.id, tenKe(req.body.ten), req.body.thu_tu]).catch(trungTen);
+      const sau = (await c.query(`SELECT ${COT_KE} FROM ke_sach k WHERE k.id = $1`, [cu.id])).rows[0];
+      await ghiNhatKy(c, nd.id, 'sua_ke_sach', `ke_sach:${cu.id}`, cu, sau);
+      return sau;
+    });
+  });
+  app.delete<{ Params: { id: number } }>('/ke-sach/:id', {
+    schema: { tags: ['Quản trị'], summary: 'Xóa kệ sách (sách trên kệ chuyển về "Sách khác", không xóa sách)', params: idParams, ...bao },
+  }, async (req, reply) => {
+    const nd = nguoi(req);
+    canVaiTro(nd, 'quan_tri_xa');
+    await giaoDich(req.db, async (c) => {
+      const cu = (await c.query(`SELECT ${COT_KE} FROM ke_sach k WHERE k.id = $1 FOR UPDATE`, [req.params.id])).rows[0];
+      if (!cu) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy kệ sách');
+      // Báo màn hình tại ấp đồng bộ lại các sách vừa rời kệ (ngay_sua đổi), không đụng trạng thái duyệt.
+      await c.query('UPDATE noi_dung SET ke_id = NULL, ngay_sua = now() WHERE ke_id = $1', [cu.id]);
+      await c.query('DELETE FROM ke_sach WHERE id = $1', [cu.id]);
+      await ghiNhatKy(c, nd.id, 'xoa_ke_sach', `ke_sach:${cu.id}`, cu, null);
+    });
+    return reply.status(204).send();
   });
 
   // ---- Nhật ký ----

@@ -4,6 +4,7 @@ import { useUngDung } from './ApContext';
 import { BieuMauDiem, BieuMauNoiDung, BieuMauSanPham } from './CacBieuMau';
 import { BieuTuong } from './BieuTuong';
 import { HopThoai } from './HopThoai';
+import { QuanLyKe, useKeSach } from './QuanLyKe';
 import { SoanSach } from './SoanSach';
 import { Sao } from './ThanhPhan';
 import { TrangQuyTrinh } from './TrangQuyTrinh';
@@ -40,17 +41,27 @@ export function TrangNoiDung() {
 }
 
 export function TrangSachDienTu() {
-  const { api } = useUngDung();
+  const { api, toi } = useUngDung();
   const [soan, setSoan] = useState<{ sach: NoiDung; taiLai: () => void } | null>(null);
+  const [moKe, setMoKe] = useState(false);
+  const { ke, taiLai: taiKe } = useKeSach();
+  const tenKe = (id: number | null | undefined) => (id ? ke?.find((k) => k.id === id)?.ten ?? 'Sách khác' : 'Sách khác');
   return (
     <>
+      {toi.vai_tro.includes('quan_tri_xa') && (
+        <div className="thanh-ke-sach">
+          <span><BieuTuong ten="sach" co={18} /> Tủ sách có {ke ? ke.length : '…'} kệ{ke?.length ? `: ${ke.map((k) => k.ten).join(', ')}` : ''}</span>
+          <button type="button" className="nut nho phu-nut" onClick={() => setMoKe(true)}>Quản lý kệ sách</button>
+        </div>
+      )}
       <TrangQuyTrinh<NoiDung>
-        tieuDe="Sách điện tử" moTa="Sách lật trang về lịch sử, văn hóa, kiến thức; mỗi sách gồm nhiều trang có chữ và ảnh."
+        tieuDe="Sách điện tử" moTa="Tủ sách lật trang về lịch sử, văn hóa, kiến thức: soạn từng trang có chữ và ảnh, hoặc tải nguyên cuốn từ tệp PDF."
         tenMuc="sách" nutTao="Tạo sách mới" bo={api.noiDung} locCoDinh={{ la_sach: true }} ten={(d) => d.tieu_de}
         cot={[
-          { tieuDe: 'Tên sách', rong: '40%', hien: (d) => (
-            <span className="o-anh">{d.anh_bia && <img src={d.anh_bia} alt="" className="anh-nho" />}<strong>{d.tieu_de}</strong></span>) },
-          { tieuDe: 'Số trang', hien: (d) => (d.so_trang ? `${d.so_trang} trang` : <span className="canh-bao-chu">Chưa có trang</span>) },
+          { tieuDe: 'Tên sách', rong: '34%', hien: (d) => (
+            <span className="o-anh">{d.anh_bia && <img src={d.anh_bia} alt="" className="anh-nho" />}<span><strong>{d.tieu_de}</strong>{d.tac_gia && <span className="phu nho-chu"><br />{d.tac_gia}</span>}</span></span>) },
+          { tieuDe: 'Kệ', hien: (d) => tenKe(d.ke_id) },
+          { tieuDe: 'Số trang', hien: (d) => (d.so_trang ? `${d.so_trang} trang${d.kieu_sach === 'anh' ? ' (PDF)' : ''}` : <span className="canh-bao-chu">Chưa có trang</span>) },
           { tieuDe: 'Phạm vi', hien: phamVi },
         ]}
         thaoTacThem={(d, taiLai) => (
@@ -62,6 +73,9 @@ export function TrangSachDienTu() {
       />
       <HopThoai mo={!!soan} rong tieuDe={soan ? `Trang sách: ${soan.sach.tieu_de}` : ''} onDong={() => setSoan(null)}>
         {soan && <SoanSach sach={soan.sach} onDong={(daLuu) => { if (daLuu) soan.taiLai(); setSoan(null); }} />}
+      </HopThoai>
+      <HopThoai mo={moKe} tieuDe="Kệ sách của tủ sách" onDong={() => setMoKe(false)}>
+        {moKe && <QuanLyKe onDoi={taiKe} />}
       </HopThoai>
     </>
   );

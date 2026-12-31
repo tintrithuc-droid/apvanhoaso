@@ -27,6 +27,7 @@ const app = await taoUngDung({
   taiLieuApi: process.env.MO_TAI_LIEU_API === '1',
   logger: { level: ch.logLevel },
   chiDuong: ch.chiDuong,
+  giongDocUrl: ch.giongDocUrl,
 });
 ghiLoiCsdl = (e) => app.log.warn({ err: e }, 'Kết nối CSDL rỗi bị đóng, sẽ mở kết nối mới');
 const dung = async () => { await app.close(); await pool.end(); process.exit(0); };

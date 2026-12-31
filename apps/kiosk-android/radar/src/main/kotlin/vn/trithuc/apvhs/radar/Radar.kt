@@ -168,6 +168,26 @@ class BoLocCoNguoi(
     }
 }
 
+/**
+ * Nhịp gửi khoảng cách liên tục (ứng dụng 1.3.0, thang tương tác 5 tầng): khi đang có người, báo khoảng cách cho giao diện
+ * tối đa [toiDaLanGiay] lần mỗi giây; đổi đáng kể (≥ [nguongM]) thì báo ngay, không cần chờ hết nhịp.
+ */
+class NhipLuong(private val toiDaLanGiay: Int = 2, private val nguongM: Double = 0.3) {
+    private var lanCuoiMs = Long.MIN_VALUE / 2
+    private var kcCuoi: Double? = null
+
+    /** true nếu nên báo số đo này. */
+    fun nenBao(kc: Double, bayGioMs: Long): Boolean {
+        val khoang = 1000L / toiDaLanGiay.coerceIn(1, 10)
+        val doiNhieu = kcCuoi?.let { kotlin.math.abs(it - kc) >= nguongM } ?: true
+        if (bayGioMs - lanCuoiMs < khoang && !(doiNhieu && bayGioMs - lanCuoiMs >= khoang / 2)) return false
+        lanCuoiMs = bayGioMs; kcCuoi = kc
+        return true
+    }
+
+    fun datLai() { lanCuoiMs = Long.MIN_VALUE / 2; kcCuoi = null }
+}
+
 /** Chuyển đổi chuỗi hex ("F0", "fd fc 01", "0xF0,0x01") ⇄ mảng byte, dùng cho lệnh thử và mẫu trả lời. */
 object Hex {
     /** Trả null nếu chuỗi không phải hex hợp lệ (số chữ số lẻ, ký tự lạ). Chuỗi rỗng ⇒ mảng rỗng. */

@@ -38,6 +38,14 @@
 		root * /
 		@ds path /ung-dung/phien-ban.json
 		header @ds Cache-Control "no-cache"
+		# Liên kết cố định ap-van-hoa-so.apk chuyển sang tệp có số phiên bản (moi-nhat.txt do tao-phien-ban.sh ghi),
+		# để tệp tải về mang tên ap-van-hoa-so-<phiên bản>.apk. Chưa có moi-nhat.txt thì phục vụ tệp tên cố định như cũ.
+		@moiNhat {
+			path /ung-dung/ap-van-hoa-so.apk
+			file /ung-dung/moi-nhat.txt
+		}
+		header @moiNhat Cache-Control "no-cache"
+		redir @moiNhat /ung-dung/{file./ung-dung/moi-nhat.txt} 302
 		@apk path *.apk
 		header @apk Content-Type application/vnd.android.package-archive
 		file_server

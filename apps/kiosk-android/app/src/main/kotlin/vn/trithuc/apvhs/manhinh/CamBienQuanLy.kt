@@ -8,6 +8,7 @@ import androidx.lifecycle.LifecycleOwner
 import org.json.JSONObject
 import vn.trithuc.apvhs.radar.BoLocCoNguoi
 import vn.trithuc.apvhs.radar.KetQuaRadar
+import vn.trithuc.apvhs.radar.NhipLuong
 
 /**
  * Điều phối nguồn nhận biết người đến (radar qua cổng serial trên bo hoặc USB–UART mặc định, camera tùy chọn) theo cấu hình
@@ -26,9 +27,12 @@ class CamBienQuanLy(private val ctx: Context) {
     private var camera: CameraChuyenDong? = null
     private var chuSoHuu: LifecycleOwner? = null
     private var khoangCachCuoi: Double? = null
-    var baoThayDoi: ((coNguoi: Boolean, khoangCachM: Double?) -> Unit)? = null
+    /** luong = true: giao diện đã bật thang 5 tầng, báo khoảng cách liên tục khi có người (không chỉ lúc đổi có/không). */
+    var baoThayDoi: ((coNguoi: Boolean, khoangCachM: Double?, luong: Boolean) -> Unit)? = null
+    @Volatile private var luong = false
+    private val nhipLuong = NhipLuong()
 
-    private val loc = BoLocCoNguoi { co -> chinh.post { baoThayDoi?.invoke(co, khoangCachCuoi) } }
+    private val loc = BoLocCoNguoi { co -> nhipLuong.datLai(); chinh.post { baoThayDoi?.invoke(co, khoangCachCuoi, luong) } }
 
     private val nhip = object : Runnable {
         override fun run() { loc.kiemHet(SystemClock.elapsedRealtime()); chinh.postDelayed(this, 1000) }
@@ -53,6 +57,7 @@ class CamBienQuanLy(private val ctx: Context) {
         loc.khoangCachM = j.optDouble("khoang_cach_m", 1.5).coerceIn(0.3, 6.0)
         loc.giuGiay = j.optInt("giu_giay", 45).coerceIn(5, 600)
         loc.doNhay = j.optInt("do_nhay", 5).coerceIn(1, 9)
+        luong = j.optBoolean("luong", false)
         camera?.doNhay = loc.doNhay
         val n = j.optString("nguon", "radar")
         val chMoi = CauHinhCong.tu(j, ud().caiDat.cauHinhCongTaiMay?.let { runCatching { JSONObject(it) }.getOrNull() })
@@ -82,7 +87,16 @@ class CamBienQuanLy(private val ctx: Context) {
 
     private fun nhan(kq: KetQuaRadar) {
         if (kq.coNguoi && kq.khoangCachM != null) khoangCachCuoi = kq.khoangCachM
-        chinh.post { loc.nhan(kq, SystemClock.elapsedRealtime()) }
+        chinh.post {
+            val bay = SystemClock.elapsedRealtime()
+            val truoc = loc.coNguoi
+            loc.nhan(kq, bay)
+            // Đang có người (đã qua bộ lọc) và vẫn trong vùng: báo khoảng cách để giao diện chuyển Thu hút ⇄ Mời.
+            val kc = kq.khoangCachM
+            if (luong && truoc && loc.coNguoi && kq.coNguoi && kc != null && kc <= loc.khoangCachM && nhipLuong.nenBao(kc, bay)) {
+                baoThayDoi?.invoke(true, kc, true)
+            }
+        }
     }
 
     private fun capNhatTrangThai(ketNoi: Boolean, loi: String?, moTa: String? = null) { trangThai = TrangThai(nguon, ketNoi, loi, moTa) }

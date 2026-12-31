@@ -37,6 +37,38 @@ jobs:
       - name: Kiểm tra lỗ hổng thư viện
         run: pnpm audit --prod --audit-level high
 
+  anh-docker:
+    # Dựng ảnh Docker đúng như máy chủ (.22) dựng: bắt lỗi Dockerfile thiếu gói mới trong kho trước khi cài.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        ung_dung: [api, admin, web]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dựng ảnh ${{ matrix.ung_dung }}
+        run: docker build -f apps/${{ matrix.ung_dung }}/Dockerfile -t apvhs/${{ matrix.ung_dung }}:ci .
+
+  anh-giong-doc:
+    # Máy đọc tiếng Việt (infra/giong-doc): dựng ảnh như máy chủ, chạy thử đọc một câu ra âm thanh WAV.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dựng ảnh giong-doc
+        run: docker build -f infra/giong-doc/Dockerfile -t apvhs/giong-doc:ci .
+      - name: Đọc thử một câu
+        run: |
+          mkdir -p dem && sudo chown 10101 dem
+          docker run -d --name gd --read-only --tmpfs /tmp --cap-drop ALL -v "$PWD/dem:/dem" -p 5100:5100 apvhs/giong-doc:ci
+          for i in $(seq 30); do curl -sf localhost:5100/khoe && break; sleep 2; done
+          curl -sf -X POST localhost:5100/doc -H 'Content-Type: application/json' \
+            -d '{"van_ban":"Xin chào bà con. Họp dân lúc 19:30 ngày 30/12 tại nhà văn hóa ấp.","toc_do":0.95}' -o thu.wav
+          head -c 4 thu.wav | grep -q RIFF && test "$(stat -c %s thu.wav)" -gt 100000
+          test -n "$(ls dem/*.wav)"
+          docker logs gd
+
   man-hinh-android:
     # Máy chạy GitHub đã có Android SDK (ANDROID_HOME) nên dựng được cả ứng dụng, không chỉ thư viện radar.
     runs-on: ubuntu-24.04
@@ -67,25 +99,38 @@ jobs:
           else
             echo "::warning::Chưa có khóa ký thử nghiệm: APK dùng khóa gỡ lỗi ngẫu nhiên, màn hình không tự cập nhật đè được."
           fi
-      - name: Dựng ứng dụng (bản gỡ lỗi) và kiểm tra lint
+      - name: Dựng ứng dụng (bản gỡ lỗi, bản phát hành) và kiểm tra lint
         env:
           APVHS_MAT_KHAU_THU_NGHIEM: ${{ secrets.APVHS_MAT_KHAU_THU_NGHIEM }}
-        run: ./gradlew --no-daemon :app:assembleDebug :app:lintDebug
+        run: ./gradlew --no-daemon :app:assembleDebug :app:lintDebug :app:assembleRelease
       - name: Lưu bản cài gỡ lỗi (để thử trên màn hình thật)
         uses: actions/upload-artifact@v4
         with:
           name: ap-van-hoa-so-debug-apk
-          path: apps/kiosk-android/app/build/outputs/apk/debug/*.apk
+          path: |
+            apps/kiosk-android/app/build/outputs/apk/debug/*.apk
+            apps/kiosk-android/app/build/outputs/apk/release/*.apk
           retention-days: 30
       - name: Phát hành bản cài thử nghiệm (tải công khai, chỉ khi đẩy lên nhánh)
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk ap-van-hoa-so-thu-nghiem.apk
-          if [ -n "${APVHS_KHOA_THU_NGHIEM_TEP:-}" ]; then khoa="Ký bằng khóa thử nghiệm cố định"; else khoa="CHƯA có khóa thử nghiệm: ký bằng khóa tạm, bản sau khác chữ ký phải gỡ ra cài lại"; fi
-          ghi="Bản gỡ lỗi để thử trên màn hình thật, dựng từ ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. ${khoa}; chạy chính thức dùng bản ký khóa phát hành."
+          # Bản phát hành (không gỡ lỗi, ký khóa cố định của các màn hình đang chạy nên tự cập nhật đè được).
+          # Kho chưa có khóa (bản phát hành không ký) thì đăng tạm bản gỡ lỗi.
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then cp app/build/outputs/apk/release/app-release.apk ap-van-hoa-so-thu-nghiem.apk; kieu="Bản phát hành"
+          else cp app/build/outputs/apk/debug/app-debug.apk ap-van-hoa-so-thu-nghiem.apk; kieu="Bản gỡ lỗi"; fi
+          # Thêm một tệp mang số phiên bản để nhìn tên là biết bản nào; giữ tên cố định cho liên kết cũ trong hướng dẫn.
+          ten=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+          tep_pb="ap-van-hoa-so-${ten}.apk"
+          cp ap-van-hoa-so-thu-nghiem.apk "$tep_pb"
+          if [ -n "${APVHS_KHOA_THU_NGHIEM_TEP:-}" ]; then khoa="Ký bằng khóa cố định của các màn hình đang chạy (tự cập nhật đè được)"; else khoa="CHƯA có khóa thử nghiệm: ký bằng khóa tạm, bản sau khác chữ ký phải gỡ ra cài lại"; fi
+          ghi="${kieu} ${ten}, dựng từ ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. ${khoa}."
           gh release view man-hinh-thu-nghiem >/dev/null 2>&1 || gh release create man-hinh-thu-nghiem --prerelease --title "Màn hình tại ấp – bản thử nghiệm" --notes "$ghi" --target "$GITHUB_SHA"
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/man-hinh-thu-nghiem" -f sha="$GITHUB_SHA" -F force=true >/dev/null
           gh release edit man-hinh-thu-nghiem --notes "$ghi"
-          gh release upload man-hinh-thu-nghiem ap-van-hoa-so-thu-nghiem.apk --clobber
+          # Bỏ tệp phiên bản khác của lần dựng trước (chỉ giữ bản vừa dựng và tên cố định cho liên kết cũ).
+          for cu in $(gh release view man-hinh-thu-nghiem --json assets --jq '.assets[].name' | grep -E '^ap-van-hoa-so-.+\.apk$' | grep -vxF ap-van-hoa-so-thu-nghiem.apk | grep -vxF "$tep_pb" || true); do
+            gh release delete-asset man-hinh-thu-nghiem "$cu" --yes
+          done
+          gh release upload man-hinh-thu-nghiem ap-van-hoa-so-thu-nghiem.apk "$tep_pb" --clobber

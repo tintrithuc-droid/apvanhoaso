@@ -6,10 +6,12 @@ WORKDIR /src
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY packages/ui-tokens/package.json packages/ui-tokens/
 COPY packages/huong-dan/package.json packages/huong-dan/
+COPY packages/sach/package.json packages/sach/
 COPY apps/admin/package.json apps/admin/
 RUN pnpm install --frozen-lockfile --filter @apvhs/admin...
 COPY packages/ui-tokens packages/ui-tokens
 COPY packages/huong-dan packages/huong-dan
+COPY packages/sach packages/sach
 COPY apps/admin apps/admin
 RUN pnpm --filter @apvhs/ui-tokens build && pnpm --filter @apvhs/huong-dan build && pnpm --filter @apvhs/admin exec vite build
 

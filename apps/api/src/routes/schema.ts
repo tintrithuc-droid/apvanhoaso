@@ -1,4 +1,4 @@
-export const LOAI = ['tin', 'lich_su', 'sach', 'anh', 'video'] as const;
+export const LOAI = ['tin', 'lich_su', 'sach', 'anh', 'video', 'su_kien'] as const;
 export const TRANG_THAI = ['nhap', 'cho_duyet', 'da_duyet', 'tra_lai', 'go'] as const;
 
 export const loiSchema = {
@@ -32,6 +32,14 @@ export const noiDungCongKhaiSchema = {
     nguon: { type: 'string' },
     du_lieu_mau: { type: 'boolean' },
     so_trang: { type: 'integer' },
+    // Sự kiện (lịch họp, tiêm chủng, chi trả…): thời gian diễn ra và địa điểm; loại khác để trống.
+    bat_dau: ngay,
+    ket_thuc: ngay,
+    dia_diem: { type: 'string' },
+    // Sách: kệ trong tủ sách, tác giả, kiểu sách (soan: soạn từng trang; anh: mỗi trang một ảnh, thường từ tệp PDF).
+    ke_id: { type: ['integer', 'null'] },
+    tac_gia: { type: 'string' },
+    kieu_sach: { type: 'string', enum: ['soan', 'anh'] },
   },
 } as const;
 
@@ -69,6 +77,11 @@ export const noiDungDauVao = {
     ai_ho_tro: { type: 'boolean', default: false },
     anh_bia: { type: ['string', 'null'], maxLength: 300, pattern: ANH, default: null },
     nguon: { type: 'string', maxLength: 2000, default: '' },
+    bat_dau: { type: ['string', 'null'], format: 'date-time', default: null },
+    ket_thuc: { type: ['string', 'null'], format: 'date-time', default: null },
+    dia_diem: { type: 'string', maxLength: 300, default: '' },
+    ke_id: { type: ['integer', 'null'], minimum: 1, maximum: 2147483647, default: null },
+    tac_gia: { type: 'string', maxLength: 200, default: '' },
   },
 } as const;
 
@@ -97,7 +110,10 @@ export function banSua(s: { properties: Record<string, object> }) {
     })),
   };
 }
-export const noiDungSuaDauVao = banSua(noiDungDauVao);
+const suaNd = banSua(noiDungDauVao);
+/** Ba ô của sự kiện thêm sau: phần mềm cũ không gửi vẫn sửa được nội dung loại khác. */
+/** Kệ, tác giả của sách thêm sau nữa (30/12/2026): cũng không bắt buộc gửi. */
+export const noiDungSuaDauVao = { ...suaNd, required: suaNd.required.filter((k) => !['bat_dau', 'ket_thuc', 'dia_diem', 'ke_id', 'tac_gia'].includes(k)) };
 
 const quyTrinh = {
   trang_thai: { type: 'string', enum: TRANG_THAI },
@@ -211,6 +227,22 @@ export const trangSachSchema = {
     anh: { type: ['string', 'null'] }, chu_thich: { type: 'string' },
   },
 } as const;
+/** Kệ mặc định của tủ sách khi tạo xã phường mới (giống migration 010). Kệ "Sách mới" do phần mềm tự xếp. */
+export const KE_SACH_MAC_DINH = ['Quê hương – Lịch sử', 'Kỹ năng số', 'Nông nghiệp – OCOP', 'Pháp luật – Đời sống', 'Thiếu nhi'];
+
+/** Kệ của tủ sách (mỗi xã phường tự đặt). */
+export const keSachSchema = {
+  type: 'object',
+  properties: { id: { type: 'integer' }, ten: { type: 'string' }, thu_tu: { type: 'integer' }, so_sach: { type: 'integer' } },
+} as const;
+export const keSachDauVao = {
+  type: 'object', additionalProperties: false, required: ['ten'],
+  properties: {
+    ten: { type: 'string', minLength: 2, maxLength: 60, pattern: '\\S' },
+    thu_tu: { type: 'integer', minimum: 0, maximum: 1000, default: 0 },
+  },
+} as const;
+
 export const dsTrangDauVao = {
   type: 'array', maxItems: 500,
   items: {
@@ -223,6 +255,7 @@ export const dsTrangDauVao = {
     },
   },
 } as const;
+
 
 export const hoSoApSchema = {
   type: 'object',

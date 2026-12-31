@@ -18,6 +18,19 @@ class RadarTest {
         assertEquals(listOf(KetQuaRadar(true, 0.9, 60)), kq)
     }
 
+    @Test fun nhipLuongToiDaHaiLanMoiGiay() {
+        val n = NhipLuong()
+        assertTrue(n.nenBao(2.0, 0))
+        assertEquals(false, n.nenBao(2.05, 100))
+        assertEquals(false, n.nenBao(2.1, 400))
+        assertTrue(n.nenBao(2.1, 520))
+        // Đổi nhiều (≥ 0,3 m) thì báo sớm hơn, nhưng vẫn cách nhau ít nhất 250 ms.
+        assertEquals(false, n.nenBao(1.0, 600))
+        assertTrue(n.nenBao(1.0, 780))
+        n.datLai()
+        assertTrue(n.nenBao(1.0, 790))
+    }
+
     @Test fun ld2410KhongCoNguoi() {
         assertEquals(listOf(KetQuaRadar(false)), BoDocLd2410().nap(khung(0, 0, 0, 0, 0)))
     }

@@ -59,6 +59,9 @@ class ManHinhActivity : ComponentActivity() {
         private set
     private var dangHienThi = false
     private var lanChamDau = 0L
+    /** Đọc thành tiếng cho nút "Nghe đọc" (WebView không có speechSynthesis). Tạo cùng WebView. */
+    var docTieng: DocThanhTieng? = null
+        private set
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,11 +83,13 @@ class ManHinhActivity : ComponentActivity() {
 
         // Chưa cấu hình: onResume mở màn hình Cài đặt (một lần, không mở chồng hai màn).
         if (ud.caiDat.diaChiManHinh == null || !ud.caiDat.coPin) return
+        docTieng = DocThanhTieng(this) { luot, loi -> chinh.post { baoDocXong(luot, loi) } }
         taoWebView()
         khung.addView(lopToi, FrameLayout.LayoutParams(-1, -1))
-        ud.camBien.baoThayDoi = { co, kc -> guiCamBien(co, kc) }
+        ud.camBien.baoThayDoi = { co, kc, luong -> guiCamBien(co, kc, luong) }
         ud.camBien.ganVao(this)
         chinh.post(nhipDem)
+        TuCapNhat.batDau(this)
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -137,16 +142,38 @@ class ManHinhActivity : ComponentActivity() {
         w.loadUrl(ud.caiDat.diaChiManHinh!!)
     }
 
-    private fun guiCamBien(co: Boolean, kc: Double?) {
-        val d = JSONObject().apply { put("co_nguoi", co); kc?.let { put("khoang_cach_m", it) } }
+    private fun guiCamBien(co: Boolean, kc: Double?, luong: Boolean) {
+        val d = JSONObject().apply { put("co_nguoi", co); kc?.let { put("khoang_cach_m", it) }; if (luong) put("luong", true) }
         web?.evaluateJavascript("window.dispatchEvent(new CustomEvent('apvhs:cam-bien',{detail:$d}))", null)
+    }
+
+    private fun baoDocXong(luot: String, loi: Boolean) {
+        val d = JSONObject().apply { put("luot", luot); put("loi", loi) }
+        web?.evaluateJavascript("window.dispatchEvent(new CustomEvent('apvhs:doc-xong',{detail:$d}))", null)
     }
 
     /** Tắt/bật màn hình: phủ nền đen và hạ độ sáng về 0 (ứng dụng vẫn chạy để tự bật lại theo lịch hoặc khi có người). */
     fun datManHinh(bat: Boolean) {
+        manHinhBat = bat
         lopToi.visibility = if (bat) View.GONE else View.VISIBLE
+        apDoSang()
+    }
+
+    /** Giảm sáng ở tầng Nghỉ (1–100 %), -1 = theo hệ thống. Không bật màn hình khi đang tắt. */
+    fun datDoSang(phanTram: Int) {
+        doSang = if (phanTram < 0) -1 else phanTram.coerceIn(1, 100)
+        apDoSang()
+    }
+
+    private var manHinhBat = true
+    private var doSang = -1
+    private fun apDoSang() {
         window.attributes = window.attributes.apply {
-            screenBrightness = if (bat) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else 0f
+            screenBrightness = when {
+                !manHinhBat -> 0f
+                doSang < 0 -> WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                else -> doSang / 100f
+            }
         }
     }
 
@@ -159,14 +186,15 @@ class ManHinhActivity : ComponentActivity() {
         finishAffinity(); exitProcess(0)
     }
 
-    /** Mỗi phút: giữ chế độ khóa; 03:30 tải lại trang (giải phóng bộ nhớ khi chạy nhiều ngày) và kiểm tra bản cập nhật. */
+    /** Mỗi phút: giữ chế độ khóa; 03:30 tải lại trang (giải phóng bộ nhớ khi chạy nhiều ngày) và kiểm tra bản cập nhật; định kỳ 6 giờ kiểm tra bản mới. */
     private val nhipDem = object : Runnable {
         override fun run() {
             val c = Calendar.getInstance()
             if (c.get(Calendar.HOUR_OF_DAY) == 3 && c.get(Calendar.MINUTE) >= 30 && ngayTaiLaiDem != c.get(Calendar.DAY_OF_YEAR)) {
                 ngayTaiLaiDem = c.get(Calendar.DAY_OF_YEAR); web?.reload()
-                ud.caiDat.tenMien?.let { CapNhat.batDau(this@ManHinhActivity, it) }
+                TuCapNhat.thu(this@ManHinhActivity, "03:30", batBuoc = true)
             }
+            TuCapNhat.nhip(this@ManHinhActivity)
             vaoCheDoKhoa()
             chinh.postDelayed(this, 60_000)
         }
@@ -203,6 +231,8 @@ class ManHinhActivity : ComponentActivity() {
     override fun onDestroy() {
         chinh.removeCallbacksAndMessages(null)
         ud.camBien.thao(); ud.camBien.baoThayDoi = null
+        docTieng?.dong(); docTieng = null
+        TuCapNhat.dung(this)
         web?.destroy(); web = null
         super.onDestroy()
     }
@@ -220,6 +250,7 @@ class ManHinhActivity : ComponentActivity() {
     /** Lối vào ẩn cho kỹ thuật viên: 7 chạm vào góc trên trái trong 4 giây. Không chặn thao tác của trang web. */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            TuCapNhat.lanChamCuoi = SystemClock.elapsedRealtime()
             val goc = resources.displayMetrics.density * 80
             if (ev.x < goc && ev.y < goc) {
                 val bayGio = SystemClock.elapsedRealtime()

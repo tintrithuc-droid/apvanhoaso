@@ -6,7 +6,7 @@ import { BieuTuong } from './BieuTuong';
 import { ChonAnh, thuNhoAnh } from './ChonAnh';
 import {
   TEN_LOAI, TEN_LOAI_DIEM, laNguoiDuyet, type AnhDiem, type Ap, type Diem, type KetQuaThuDuong, type LoaiDiem, type LoaiNoiDung, type LoiXeLan,
-  type NoiDung, type SanPham,
+  type KeSach, type NoiDung, type SanPham,
 } from './kieu';
 
 const THU_TUAN = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'];
@@ -141,11 +141,26 @@ export function BieuMauNoiDung(p: { cu: NoiDung | null; laSach?: boolean; onXong
   const [aiHoTro, setAiHoTro] = useState(p.cu?.ai_ho_tro ?? false);
   const [nguon, setNguon] = useState(p.cu?.nguon ?? '');
   const [anhBia, setAnhBia] = useState<string | null>(p.cu?.anh_bia ?? null);
+  const [batDau, setBatDau] = useState(sangLocal(p.cu?.bat_dau ?? null));
+  const [ketThuc, setKetThuc] = useState(sangLocal(p.cu?.ket_thuc ?? null));
+  const [diaDiem, setDiaDiem] = useState(p.cu?.dia_diem ?? '');
+  const [keId, setKeId] = useState(p.cu?.ke_id ? String(p.cu.ke_id) : '');
+  const [tacGia, setTacGia] = useState(p.cu?.tac_gia ?? '');
+  const [dsKe, setDsKe] = useState<KeSach[] | null>(null);
+  const laSuKien = loai === 'su_kien';
+  useEffect(() => {
+    if (loai !== 'sach') return;
+    let con = true;
+    api.keSach().then((k) => { if (con) setDsKe(k); }).catch(() => { if (con) setDsKe([]); });
+    return () => { con = false; };
+  }, [api, loai]);
 
   function gui(e: React.FormEvent) {
     e.preventDefault();
     const l: Record<string, string> = {};
     if (tieuDe.trim().length < 3) l.tieuDe = 'Tiêu đề cần ít nhất 3 ký tự.';
+    if (laSuKien && !batDau) l.batDau = 'Sự kiện cần có thời gian bắt đầu.';
+    if (laSuKien && batDau && ketThuc && new Date(ketThuc) < new Date(batDau)) l.ketThuc = 'Thời gian kết thúc phải sau thời gian bắt đầu.';
     if (tomTat.length > 500) l.tomTat = 'Tóm tắt tối đa 500 ký tự.';
     if (lichDang && lichGo && new Date(lichGo) <= new Date(lichDang)) l.lichGo = 'Thời điểm gỡ phải sau thời điểm đăng.';
     if (!kiem(l)) return;
@@ -154,6 +169,8 @@ export function BieuMauNoiDung(p: { cu: NoiDung | null; laSach?: boolean; onXong
         loai, tieu_de: tieuDe.trim(), tom_tat: tomTat, than_bai: thanBai, ap_id: apId ? Number(apId) : null,
         lich_dang: sangIso(lichDang), lich_go: sangIso(lichGo), ngon_ngu: p.cu?.ngon_ngu ?? 'vi', ai_ho_tro: aiHoTro,
         anh_bia: anhBia, nguon,
+        bat_dau: laSuKien ? sangIso(batDau) : null, ket_thuc: laSuKien ? sangIso(ketThuc) : null, dia_diem: laSuKien ? diaDiem.trim() : '',
+        ke_id: loai === 'sach' && keId ? Number(keId) : null, tac_gia: loai === 'sach' ? tacGia.trim() : '',
       };
       p.onXong(p.cu ? await api.noiDung.sua(p.cu.id, b) : await api.noiDung.tao(b));
     });
@@ -181,12 +198,41 @@ export function BieuMauNoiDung(p: { cu: NoiDung | null; laSach?: boolean; onXong
           <textarea id="bm-tomTat" rows={2} value={tomTat} onChange={(e) => setTomTat(e.target.value)} maxLength={500} {...aria('tomTat')} />
           <span className="dem-ky-tu" aria-hidden="true">{tomTat.length}/500</span>
         </O>
+        {laSuKien && (
+          <div className="hai-cot">
+            <O id="batDau" nhan="Bắt đầu" batBuoc baoLoi={baoLoi('batDau')} goiY={`Màn hình hiện ở mục Tuần này ở ${TG.coSo} trong 7 ngày trước sự kiện.`}>
+              <input id="bm-batDau" type="datetime-local" value={batDau} onChange={(e) => setBatDau(e.target.value)} {...aria('batDau')} />
+            </O>
+            <O id="ketThuc" nhan="Kết thúc" baoLoi={baoLoi('ketThuc')} goiY="Để trống: tự ẩn sau giờ bắt đầu 3 tiếng.">
+              <input id="bm-ketThuc" type="datetime-local" value={ketThuc} onChange={(e) => setKetThuc(e.target.value)} {...aria('ketThuc')} />
+            </O>
+          </div>
+        )}
+        {laSuKien && (
+          <O id="diaDiem" nhan="Địa điểm" goiY={`Ví dụ: Nhà văn hóa ${TG.coSo}, Trạm Y tế ${TG.capTren}.`}>
+            <input id="bm-diaDiem" value={diaDiem} onChange={(e) => setDiaDiem(e.target.value)} maxLength={300} />
+          </O>
+        )}
         {!laSach && (
-          <O id="thanBai" nhan="Thân bài">
+          <O id="thanBai" nhan={laSuKien ? 'Nội dung chi tiết' : 'Thân bài'}>
             <textarea id="bm-thanBai" rows={9} value={thanBai} onChange={(e) => setThanBai(e.target.value)} />
           </O>
         )}
-        {laSach && <p className="goi-y khung-goi-y"><BieuTuong ten="sach" co={18} /> Lưu thông tin sách trước, sau đó bấm <strong>Soạn trang</strong> ở danh sách để thêm các trang lật.</p>}
+        {laSach && (
+          <div className="hai-cot">
+            <O id="ke" nhan="Kệ sách" goiY="Sách nằm trên kệ nào trong tủ sách. Sách mới duyệt tự hiện thêm ở kệ Sách mới.">
+              <select id="bm-ke" value={keId} onChange={(e) => setKeId(e.target.value)} disabled={dsKe === null}>
+                <option value="">{dsKe === null ? 'Đang tải…' : 'Chưa xếp kệ (vào kệ Sách khác)'}</option>
+                {(dsKe ?? []).map((k) => <option key={k.id} value={k.id}>{k.ten}</option>)}
+                {p.cu?.ke_id && dsKe && !dsKe.some((k) => k.id === p.cu!.ke_id) && <option value={p.cu.ke_id}>(kệ đã xóa)</option>}
+              </select>
+            </O>
+            <O id="tacGia" nhan="Tác giả, đơn vị biên soạn" goiY="Ví dụ: Hội Nông dân xã, Sưu tầm. Bà con tìm được sách theo tên này.">
+              <input id="bm-tacGia" value={tacGia} onChange={(e) => setTacGia(e.target.value)} maxLength={200} />
+            </O>
+          </div>
+        )}
+        {laSach && <p className="goi-y khung-goi-y"><BieuTuong ten="sach" co={18} /> Lưu thông tin sách trước, sau đó bấm <strong>Soạn trang</strong> ở danh sách để soạn từng trang hoặc tải nguyên cuốn từ tệp PDF.</p>}
       </fieldset>
       <fieldset>
         <legend>Lịch đăng và nguồn</legend>

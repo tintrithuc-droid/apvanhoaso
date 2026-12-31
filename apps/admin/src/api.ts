@@ -1,6 +1,6 @@
 import type {
-  CauHinhManHinh, DeNghi, DongLenh, LenhManHinh, LichPhat, LichPhatVao, ManHinh, MucCuaToi, ThongKe, Tuyen, TuyenVao,
-  Ap, Diem, DiemVao, DongNhatKy, HoSoAp, KetQuaThuDuong, MucCho, NoiDung, NoiDungVao, SanPham, SanPhamVao, Toi, TongQuan, TrangSach, TrangThai,
+  CauHinhManHinh, DeNghi, DongCamBien, DongLenh, LenhManHinh, LichPhat, LichPhatVao, ManHinh, MucCuaToi, ThongKe, Tuyen, TuyenVao,
+  Ap, Diem, DiemVao, DongNhatKy, HoSoAp, KeSach, KetQuaThuDuong, MucCho, NoiDung, NoiDungVao, SanPham, SanPhamVao, Toi, TongQuan, TrangSach, TrangThai,
 } from './kieu';
 
 export class LoiGoiApi extends Error {
@@ -73,6 +73,7 @@ export function taoApi(layToken: LayToken, goc = '/api/v1') {
     voHieuManHinh: (id: number) => goi<{ ok: true }>('POST', `/quan-tri/man-hinh/${id}/vo-hieu`),
     guiLenh: (id: number, lenh: LenhManHinh) => goi<unknown>('POST', `/quan-tri/man-hinh/${id}/lenh`, { lenh }),
     dsLenh: (id: number) => goi<DongLenh[]>('GET', `/quan-tri/man-hinh/${id}/lenh`),
+    nhatKyCamBien: (id: number, sau = 0, phut = 10) => goi<{ bat: boolean; su_kien: DongCamBien[] }>('GET', `/quan-tri/man-hinh/${id}/nhat-ky-cam-bien${qs({ sau, phut })}`),
     giaoDien: () => goi<{ xa: string; ap: { id: number; ma: string; ten: string; giao_dien: string | null }[] }>('GET', '/quan-tri/giao-dien'),
     luuGiaoDien: (b: { xa?: string; ap?: { id: number; giao_dien: string | null }[] }) => goi<{ ok: true }>('PUT', '/quan-tri/giao-dien', b),
     lichPhat: () => goi<LichPhat[]>('GET', '/quan-tri/lich-phat'),
@@ -108,8 +109,14 @@ export function taoApi(layToken: LayToken, goc = '/api/v1') {
       if (!r.ok) throw new LoiGoiApi(r.status, du.loi ?? 'loi', du.thong_bao ?? (r.status === 413 ? 'Ảnh quá lớn (tối đa 5 MB)' : 'Không tải được ảnh'));
       return du as { duong_dan: string; kieu: string; kich_thuoc: number };
     },
-    luuTrangSach: (id: number, ds: TrangSach[]) => goi<{ so_trang: number }>('PUT', `/quan-tri/noi-dung/${id}/trang`,
+    /** Lưu toàn bộ trang; kieu "anh": sách ảnh trang (từ PDF), trang nào cũng phải có ảnh. */
+    luuTrangSach: (id: number, ds: TrangSach[], kieu?: 'soan' | 'anh') => goi<{ so_trang: number }>('PUT', `/quan-tri/noi-dung/${id}/trang${qs({ kieu_sach: kieu })}`,
       ds.map(({ tieu_de, noi_dung, anh, chu_thich }) => ({ tieu_de, noi_dung, anh, chu_thich }))),
+    // ---- Kệ sách (tủ sách): mọi vai trò soạn xem để chọn kệ; quản trị xã thêm, sửa, xóa ----
+    keSach: () => goi<KeSach[]>('GET', '/quan-tri/ke-sach'),
+    themKeSach: (b: { ten: string; thu_tu: number }) => goi<KeSach>('POST', '/quan-tri/ke-sach', b),
+    suaKeSach: (id: number, b: { ten: string; thu_tu: number }) => goi<KeSach>('PUT', `/quan-tri/ke-sach/${id}`, b),
+    xoaKeSach: (id: number) => goi<void>('DELETE', `/quan-tri/ke-sach/${id}`),
   };
 }
 export type Api = ReturnType<typeof taoApi>;

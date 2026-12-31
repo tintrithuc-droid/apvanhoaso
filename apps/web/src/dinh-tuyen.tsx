@@ -3,9 +3,9 @@ import { useEffect, useState, type AnchorHTMLAttributes, type MouseEvent } from 
 /** Định tuyến theo đường dẫn thật (/diem/12) để mã QR, chia sẻ và nút quay lại của trình duyệt hoạt động tự nhiên. */
 const SU_KIEN = 'apvhs:doi-trang';
 
-export function dieuHuong(den: string, thay = false) {
+export function dieuHuong(den: string, thay = false, trangThai: Record<string, unknown> | null = null) {
   if (den === window.location.pathname + window.location.search) return;
-  if (thay) window.history.replaceState(null, '', den); else window.history.pushState(null, '', den);
+  if (thay) window.history.replaceState(trangThai, '', den); else window.history.pushState(trangThai, '', den);
   window.dispatchEvent(new Event(SU_KIEN));
   window.scrollTo({ top: 0 });
 }

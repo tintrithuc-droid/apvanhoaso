@@ -6,7 +6,7 @@ import { LoiApi } from '../loi.js';
 import { ghiThongKe } from './may-tram.js';
 import { tuyenDocTep } from './tep.js';
 import {
-  LOAI, LOAI_DIEM, apSchema, diemCongKhaiSchema, hoSoApSchema, idParams, noiDungCongKhaiSchema, sanPhamCongKhaiSchema, trangSachSchema,
+  LOAI, LOAI_DIEM, apSchema, diemCongKhaiSchema, hoSoApSchema, idParams, keSachSchema, noiDungCongKhaiSchema, sanPhamCongKhaiSchema, trangSachSchema,
 } from './schema.js';
 
 const THU_MUC_ANH_MAU = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../seed/anh');
@@ -14,7 +14,10 @@ const KIEU_ANH: Record<string, string> = { svg: 'image/svg+xml', jpg: 'image/jpe
 
 /** Danh sách không trả thân bài (nặng); trang chi tiết trả đủ. */
 const COT_ND_DS = `n.id, n.loai, n.tieu_de, n.tom_tat, a.ma AS ap_ma, n.ngay_duyet, n.ngon_ngu, n.ai_ho_tro, n.anh_bia,
-  n.nguon, n.du_lieu_mau, (SELECT count(*)::int FROM sach_trang s WHERE s.noi_dung_id = n.id) AS so_trang`;
+  n.nguon, n.du_lieu_mau, (SELECT count(*)::int FROM sach_trang s WHERE s.noi_dung_id = n.id) AS so_trang,
+  n.bat_dau, n.ket_thuc, n.dia_diem, n.ke_id, n.tac_gia, n.kieu_sach`;
+/** Sự kiện còn hiệu lực: chưa kết thúc (không ghi giờ kết thúc thì tính 3 giờ sau khi bắt đầu). */
+const SU_KIEN_CON = `coalesce(n.ket_thuc, n.bat_dau + interval '3 hours') >= now()`;
 const COT_ND = `${COT_ND_DS.replace('n.tom_tat,', 'n.tom_tat, n.than_bai,')}`;
 const DANG_HIEN = `n.trang_thai = 'da_duyet'
   AND (n.lich_dang IS NULL OR n.lich_dang <= now())
@@ -64,10 +67,12 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
     const ts: unknown[] = [];
     if (ap) { ts.push(ap); dk.push(`(n.ap_id IS NULL OR a.ma = $${ts.length})`); }
     if (loai) { ts.push(loai); dk.push(`n.loai = $${ts.length}`); }
+    // Sự kiện: chỉ việc sắp tới hoặc đang diễn ra, gần nhất trước ("Tuần này ở ấp").
+    if (loai === 'su_kien') dk.push(SU_KIEN_CON);
     ts.push(so_luong, (trang - 1) * so_luong);
     return (await req.db.query(
       `SELECT ${COT_ND_DS} FROM noi_dung n LEFT JOIN ap a ON a.id = n.ap_id
-       WHERE ${dk.join(' AND ')} ORDER BY n.ngay_duyet DESC, n.id DESC
+       WHERE ${dk.join(' AND ')} ORDER BY ${loai === 'su_kien' ? 'n.bat_dau ASC, n.id ASC' : 'n.ngay_duyet DESC, n.id DESC'}
        LIMIT $${ts.length - 1} OFFSET $${ts.length}`, ts)).rows;
   });
 
@@ -86,6 +91,31 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
     const ok = await req.db.query(`SELECT 1 FROM noi_dung n WHERE n.id = $1 AND n.loai = 'sach' AND ${DANG_HIEN}`, [req.params.id]);
     if (!ok.rowCount) throw new LoiApi(404, 'khong_tim_thay', 'Không tìm thấy sách');
     return (await req.db.query('SELECT so_trang, tieu_de, noi_dung, anh, chu_thich FROM sach_trang WHERE noi_dung_id = $1 ORDER BY so_trang', [req.params.id])).rows;
+  });
+
+  // Tủ sách: mọi kệ và mọi sách đang đăng (không kèm trang) trong một lần gọi; lọc theo ấp thì gồm cả sách chung của xã.
+  app.get<{ Querystring: { ap?: string } }>('/ke-sach', {
+    schema: {
+      ...tag, summary: 'Tủ sách: các kệ và sách đang đăng',
+      querystring: { type: 'object', additionalProperties: false, properties: { ap: ma } },
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            ke: { type: 'array', items: keSachSchema },
+            sach: { type: 'array', items: noiDungCongKhaiSchema },
+          },
+        },
+      },
+    },
+  }, async (req) => {
+    const ts: unknown[] = [];
+    let dk = `${DANG_HIEN} AND n.loai = 'sach'`;
+    if (req.query.ap) { ts.push(req.query.ap); dk += ' AND (n.ap_id IS NULL OR a.ma = $1)'; }
+    const sach = (await req.db.query(
+      `SELECT ${COT_ND_DS} FROM noi_dung n LEFT JOIN ap a ON a.id = n.ap_id WHERE ${dk} ORDER BY n.ngay_duyet DESC, n.id DESC LIMIT 1000`, ts)).rows;
+    const ke = (await req.db.query('SELECT id, ten, thu_tu FROM ke_sach ORDER BY thu_tu, id')).rows;
+    return { ke, sach };
   });
 
   // Bản đồ: GeoJSON FeatureCollection (RFC 7946), tọa độ [kinh độ, vĩ độ].
@@ -204,7 +234,7 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
 
   // ---- Mã QR dán tại điểm, sản phẩm, nhà văn hóa: /d/<mã> (Caddy chuyển về đây) ----
   app.get<{ Params: { ma: string } }>('/qr/:ma', {
-    schema: { ...tag, summary: 'Chuyển mã QR tới trang tương ứng và đếm lượt quét', params: { type: 'object', required: ['ma'], properties: { ma: { type: 'string', pattern: '^[dsnac][a-z0-9-]{1,60}$' } } } },
+    schema: { ...tag, summary: 'Chuyển mã QR tới trang tương ứng và đếm lượt quét', params: { type: 'object', required: ['ma'], properties: { ma: { type: 'string', pattern: '^([dsnac][a-z0-9-]{1,60}|t[nsd][0-9]{1,15}(\\.[nsd][0-9]{1,15}){0,11}(_[a-z0-9-]{2,40})?)$' } } } },
   }, async (req, reply) => {
     const loai = req.params.ma[0]!;
     const phan = req.params.ma.slice(1);
@@ -213,6 +243,23 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
     let apId = 0;
     // c<id điểm>-<mã ấp>: mã QR "mang đường đi theo" trên màn hình tại ấp, mở chỉ đường từ nhà văn hóa ấp đó.
     const cd = loai === 'c' ? /^(\d{1,15})(?:-([a-z0-9-]{2,40}))?$/.exec(phan) : null;
+    // t<n|s|d><id>.<…>_<mã ấp>: "Mang về điện thoại" – một mã cho mọi mục bà con đã lưu trên màn hình tại ấp.
+    const tui = loai === 't' ? /^([nsd0-9.]+)(?:_([a-z0-9-]{2,40}))?$/.exec(phan) : null;
+    if (tui) {
+      const muc = [...new Set(tui[1]!.split('.'))].slice(0, 12).map((m) => ({ loai: m[0]!, id: Number(m.slice(1)) }));
+      const BANG: Record<string, string> = { d: 'diem', s: 'san_pham', n: 'noi_dung' };
+      const hop: string[] = [];
+      for (const m of muc) {
+        const dk = m.loai === 'n' ? `n.trang_thai = 'da_duyet' AND (n.lich_go IS NULL OR n.lich_go > now())` : `n.trang_thai = 'da_duyet'`;
+        if ((await req.db.query(`SELECT 1 FROM ${BANG[m.loai]} n WHERE n.id = $1 AND ${dk}`, [m.id])).rowCount) hop.push(`${m.loai}${m.id}`);
+      }
+      const ap = tui[2] ? (await req.db.query<{ id: number }>('SELECT id FROM ap WHERE ma = $1', [tui[2]])).rows[0] : undefined;
+      if (hop.length) {
+        const ngay = (await req.db.query<{ d: string }>(`SELECT (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date::text AS d`)).rows[0]!.d;
+        await ghiThongKe(req.db, hop.map((m) => ({ ngay, ap_id: ap?.id ?? 0, nguon: 'dien_thoai', loai: 'quet_qr', doi_tuong_id: Number(m.slice(1)), so_luong: 1 })), 1);
+      }
+      return reply.header('Cache-Control', 'no-store').redirect(`/mang-ve?ds=${hop.join('.')}&qr=1`, 302);
+    }
     if (cd) {
       const r = (await req.db.query<{ ap_id: number | null }>(`SELECT ap_id FROM diem WHERE id = $1 AND trang_thai = 'da_duyet'`, [Number(cd[1])])).rows[0];
       if (r) {
@@ -224,6 +271,11 @@ export const tuyenCongKhai: FastifyPluginAsync = async (app) => {
     } else if (loai === 'a') {
       const a = (await req.db.query<{ id: number }>('SELECT id FROM ap WHERE ma = $1', [phan])).rows[0];
       if (a) { dich = `/ap/${phan}`; apId = a.id; doiTuong = a.id; }
+    } else if (loai === 'n' && /^\d{1,15}p\d{1,3}$/.test(phan)) {
+      // n<id>p<trang>: "Đọc tiếp trên điện thoại" từ màn hình tại ấp, mở sách đúng trang đang đọc.
+      const [id, trang] = phan.split('p').map(Number) as [number, number];
+      const r = (await req.db.query<{ ap_id: number | null }>(`SELECT ap_id FROM noi_dung WHERE id = $1 AND trang_thai = 'da_duyet'`, [id])).rows[0];
+      if (r) { dich = `/noi-dung/${id}?trang=${trang}&`; doiTuong = id; apId = r.ap_id ?? 0; }
     } else if (/^\d{1,15}$/.test(phan)) {
       const bang = { d: 'diem', s: 'san_pham', n: 'noi_dung' }[loai]!;
       const duong = { d: 'diem', s: 'san-pham', n: 'noi-dung' }[loai]!;

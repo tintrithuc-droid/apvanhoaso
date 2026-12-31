@@ -5,6 +5,7 @@ import '@fontsource/be-vietnam-pro/vietnamese-600.css';
 import '@fontsource/be-vietnam-pro/latin-400.css';
 import '@fontsource/be-vietnam-pro/latin-600.css';
 import '@apvhs/ui-tokens/themes.css';
+import '@apvhs/sach/sach.css';
 import './app.css';
 import { App } from './App';
 import { datTenGoi } from './CauHinhContext';

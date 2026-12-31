@@ -159,21 +159,254 @@ export function timVideo(thanBai: string): { tep?: string; lien?: string } {
 }
 
 // ---------------- Đọc to bằng giọng tiếng Việt có sẵn trên máy ----------------
-export function coTheDoc() { return typeof window !== 'undefined' && 'speechSynthesis' in window; }
-export function docTo(vanBan: string, amLuong = 1, xong?: () => void) {
-  if (!coTheDoc()) return false;
+// Trình duyệt thường: window.speechSynthesis. Ứng dụng màn hình Android (WebView KHÔNG có speechSynthesis):
+// từ bản 1.4.0 dùng cầu nối window.ApvhsAndroid.docTo/dungDoc/trangThaiDoc, đọc xong báo sự kiện apvhs:doc-xong.
+type CauNoiDoc = { docTo(vanBan: string, luot: string, amLuong: number): boolean; dungDoc(): void; trangThaiDoc?(): string };
+const cauNoiDoc = (): CauNoiDoc | undefined => {
+  if (typeof window === 'undefined') return undefined;
+  const a = (window as unknown as { ApvhsAndroid?: Partial<CauNoiDoc> }).ApvhsAndroid;
+  return a?.docTo && a.dungDoc ? (a as CauNoiDoc) : undefined;
+};
+/** Trạng thái bộ đọc của ứng dụng Android: dang_khoi_dong | san_sang | khong_co_giong_viet | khong_co_bo_doc; trình duyệt: trinh_duyet. */
+function trangThaiMay(): string {
+  const a = cauNoiDoc();
+  if (!a) return typeof window !== 'undefined' && 'speechSynthesis' in window ? 'trinh_duyet' : 'khong_ho_tro';
+  try { return String((JSON.parse(a.trangThaiDoc?.() ?? '{}') as { trang_thai?: string }).trang_thai ?? 'khong_ro'); } catch { return 'khong_ro'; }
+}
+/** Giọng cài trên máy đọc được (hoặc đang khởi động, sắp đọc được). */
+function giongMayDung(): boolean {
+  const tt = trangThaiMay();
+  if (tt === 'san_sang' || tt === 'dang_khoi_dong' || tt === 'khong_ro') return true;
+  if (tt !== 'trinh_duyet') return false;
+  // Trình duyệt: chưa nạp danh sách giọng thì cứ thử; đã nạp mà không có giọng Việt thì nhờ máy chủ (nếu có).
+  const ds = window.speechSynthesis.getVoices();
+  return ds.length === 0 || ds.some((v) => v.lang.toLowerCase().startsWith('vi')) || !docMayChu;
+}
+
+// Máy chủ đọc (Piper trên máy chủ dự án): dùng khi máy không có giọng tiếng Việt. Màn hình đã kích hoạt đăng ký hàm gọi.
+type DocMayChu = (vanBan: string, tin?: AbortSignal) => Promise<Blob>;
+let docMayChu: DocMayChu | null = null;
+let mayChuLoiLuc = 0;
+const NGHI_SAU_LOI_MS = 5 * 60_000;
+const mayChuDung = () => !!docMayChu && Date.now() - mayChuLoiLuc > NGHI_SAU_LOI_MS;
+export function datDocMayChu(f: DocMayChu | null) { docMayChu = f; mayChuLoiLuc = 0; }
+
+/**
+ * Trạng thái bộ đọc: dang_khoi_dong | san_sang | khong_co_giong_viet | khong_co_bo_doc (ứng dụng Android), trinh_duyet,
+ * hoặc may_chu khi máy không có giọng tiếng Việt và đang nhờ máy chủ đọc.
+ */
+export function trangThaiGiongDoc(): string {
+  const tt = trangThaiMay();
+  return !giongMayDung() && mayChuDung() ? 'may_chu' : tt;
+}
+export function coTheDoc() { return !!cauNoiDoc() || (typeof window !== 'undefined' && 'speechSynthesis' in window) || !!docMayChu; }
+
+/** Chia bài thành đoạn ≤ [toiDa] ký tự theo câu (máy chủ đọc từng đoạn, đoạn đầu ngắn để bắt đầu nói sớm). */
+export function chiaDoan(vanBan: string, toiDa = 400): string[] {
+  const cau = vanBan.match(/[^.!?\n]+[.!?]?/g)?.map((c) => c.trim()).filter(Boolean) ?? [];
+  const kq: string[] = [];
+  for (const c0 of cau) {
+    // Câu quá dài: cắt ở dấu phẩy hoặc khoảng trắng.
+    let c = c0;
+    while (c.length > toiDa) {
+      const cat = Math.max(c.lastIndexOf(',', toiDa), c.lastIndexOf(' ', toiDa));
+      const i = cat > toiDa / 2 ? cat + 1 : toiDa;
+      kq.push(c.slice(0, i).trim()); c = c.slice(i).trim();
+    }
+    const cuoi = kq.length ? kq[kq.length - 1]! : null;
+    // Gộp câu ngắn, trừ đoạn đầu (để bắt đầu đọc nhanh).
+    if (cuoi != null && kq.length > 1 && cuoi.length + 1 + c.length <= toiDa) kq[kq.length - 1] = `${cuoi} ${c}`;
+    else if (c) kq.push(c);
+  }
+  return kq;
+}
+
+let amDangPhat: { dung(): void } | null = null;
+let huyTai: AbortController | null = null;
+/** Lỗi phát âm thanh gần nhất khi nhờ máy chủ đọc (gửi về quản trị để biết màn hình phát được hay không). */
+let loiPhat: string | null = null;
+export const loiPhatMayChu = () => loiPhat;
+
+// Phát bằng Web Audio (giải mã WAV ngay trong trang): ổn định hơn thẻ <audio> trên WebView của các bo Rockchip,
+// nơi thẻ <audio> với blob WAV chỉ ra tiếng "lụp bụp" rồi dừng. Không có Web Audio thì dùng thẻ <audio>.
+type BoiCanh = AudioContext;
+let boiCanh: BoiCanh | null = null;
+function layBoiCanh(): BoiCanh | null {
+  if (boiCanh) return boiCanh;
+  const C = typeof window !== 'undefined'
+    ? (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext) : undefined;
+  if (!C) return null;
+  try { boiCanh = new C(); } catch { boiCanh = null; }
+  return boiCanh;
+}
+/** Phát một đoạn âm thanh; trả hàm dừng. [xong](loi) chạy khi hết đoạn hoặc khi lỗi. */
+async function phatDoan(blob: Blob, vol: number, xong: (loi: string | null) => void): Promise<{ dung(): void }> {
+  const bc = layBoiCanh();
+  if (bc) {
+    try {
+      if (bc.state === 'suspended') await bc.resume().catch(() => undefined);
+      const buf = await bc.decodeAudioData(await blob.arrayBuffer());
+      const nguon = bc.createBufferSource();
+      const g = bc.createGain();
+      g.gain.value = vol;
+      nguon.buffer = buf;
+      nguon.connect(g).connect(bc.destination);
+      let daDung = false;
+      nguon.onended = () => { if (!daDung) xong(bc.state === 'running' ? null : `web_audio_${bc.state}`); };
+      nguon.start();
+      return { dung() { daDung = true; try { nguon.stop(); } catch { /* đã dừng */ } } };
+    } catch (e) {
+      loiPhat = `giai_ma:${String((e as Error)?.name ?? e).slice(0, 20)}`;
+      // Giải mã lỗi: thử thẻ <audio> bên dưới.
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const am = new Audio(url);
+  am.volume = vol;
+  let daDung = false;
+  const het = (loi: string | null) => { URL.revokeObjectURL(url); if (!daDung) xong(loi); };
+  am.onended = () => het(null);
+  am.onerror = () => het(`audio_${am.error?.code ?? 0}`);
+  am.play().catch((e) => het(`play:${String((e as Error)?.name ?? e).slice(0, 20)}`));
+  return { dung() { daDung = true; am.pause(); URL.revokeObjectURL(url); } };
+}
+
+function docBangMayChu(vanBan: string, vol: number, luot: number, ket: () => void) {
+  const doan = chiaDoan(vanBan);
+  if (!doan.length || !docMayChu) return false;
+  const f = docMayChu;
+  const ac = new AbortController(); huyTai = ac;
+  const tai: Promise<Blob>[] = [];
+  const lay = (i: number) => (tai[i] ??= f(doan[i]!, ac.signal));
+  const thoi = () => luot !== soLuot || ac.signal.aborted;
+  const thoiDoc = () => { if (luot === soLuot) { xongLuot = null; datDang(null); } };
+  const phat = async (i: number) => {
+    if (thoi()) return;
+    if (i >= doan.length) { ket(); return; }
+    let blob: Blob;
+    try { blob = await lay(i); } catch {
+      if (thoi()) return;
+      mayChuLoiLuc = Date.now();
+      thoiDoc();
+      return;
+    }
+    if (i + 1 < doan.length) lay(i + 1).catch(() => undefined);   // tải trước đoạn sau trong lúc đọc đoạn này
+    if (thoi()) return;
+    const bd = Date.now();
+    const p = await phatDoan(blob, vol, (loi) => {
+      if (amDangPhat === p) amDangPhat = null;
+      if (thoi()) return;
+      if (loi) { loiPhat = loi; thoiDoc(); return; }   // phát lỗi: dừng hẳn, không lướt qua các đoạn sau
+      if (Date.now() - bd < 300 && blob.size > 20_000) { loiPhat = 'ket_thuc_som'; thoiDoc(); return; }
+      loiPhat = null;
+      void phat(i + 1);
+    });
+    if (thoi()) { p.dung(); return; }
+    amDangPhat = p;
+  };
+  void phat(0);
+  return true;
+}
+
+/** Đang đọc gì: khóa do nút đặt (để chỉ nút đó hiện "Dừng đọc"). Các thành phần theo dõi bằng useDangDoc. */
+let dangDocKhoa: string | null = null;
+let soLuot = 0;
+let xongLuot: { luot: number; ket: (loi: boolean) => void } | null = null;
+const nguoiNghe = new Set<() => void>();
+const bao = () => nguoiNghe.forEach((f) => f());
+function datDang(k: string | null) { if (dangDocKhoa !== k) { dangDocKhoa = k; bao(); } }
+export const theoDoiDoc = (f: () => void) => { nguoiNghe.add(f); return () => { nguoiNghe.delete(f); }; };
+export const khoaDangDoc = () => dangDocKhoa;
+if (typeof window !== 'undefined') {
+  window.addEventListener('apvhs:doc-xong', (e) => {
+    const d = (e as CustomEvent<{ luot?: string; loi?: boolean }>).detail ?? {};
+    if (xongLuot && String(xongLuot.luot) === d.luot) xongLuot.ket(!!d.loi);
+  });
+}
+
+/**
+ * Đọc [vanBan] (thay mọi lượt đang đọc). [xong] chạy khi đọc hết (không chạy khi bị dừng giữa chừng).
+ * [khoa] cho biết nút nào đang đọc. Trả false nếu máy không đọc được (không có giọng tiếng Việt…).
+ */
+export function docTo(vanBan: string, amLuong = 1, xong?: () => void, khoa = 'chung') {
+  dungMay(); xongLuot = null;
+  const luot = ++soLuot;
+  // Gọi [xong] trước: nếu nó đọc tiếp hoặc giữ khóa (đọc lần lượt) thì không tắt trạng thái "đang đọc".
+  const ket = () => { if (luot !== soLuot) return; xongLuot = null; xong?.(); if (luot === soLuot) datDang(null); };
+  const vol = Math.max(0, Math.min(1, amLuong));
+  // Máy không có giọng tiếng Việt: nhờ máy chủ đọc rồi phát âm thanh.
+  if (!giongMayDung() && mayChuDung()) {
+    if (!docBangMayChu(vanBan, vol, luot, ket)) { datDang(null); return false; }
+    datDang(khoa);
+    return true;
+  }
+  const a = cauNoiDoc();
+  if (a) {
+    let ok = false;
+    try { ok = a.docTo(vanBan, String(luot), Math.round(vol * 100)); } catch { ok = false; }
+    if (!ok) { datDang(null); return false; }
+    xongLuot = { luot, ket };
+    datDang(khoa);
+    return true;
+  }
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) { datDang(null); return false; }
   const s = window.speechSynthesis;
-  s.cancel();
   // Chia câu để trình đọc không bị ngắt với bài dài (một số máy Android giới hạn độ dài).
   const cau = vanBan.match(/[^.!?\n]+[.!?]?/g)?.map((c) => c.trim()).filter(Boolean) ?? [vanBan];
+  if (!cau.length) { datDang(null); return false; }
   const giong = s.getVoices().find((v) => v.lang.toLowerCase().startsWith('vi'));
   cau.forEach((c, i) => {
     const u = new SpeechSynthesisUtterance(c);
-    u.lang = 'vi-VN'; u.rate = 0.95; u.volume = Math.max(0, Math.min(1, amLuong));
+    u.lang = 'vi-VN'; u.rate = 0.95; u.volume = vol;
     if (giong) u.voice = giong;
-    if (i === cau.length - 1 && xong) u.onend = xong;
+    if (i === cau.length - 1) { u.onend = ket; u.onerror = ket; }
     s.speak(u);
   });
+  datDang(khoa);
   return true;
 }
-export function dungDoc() { if (coTheDoc()) window.speechSynthesis.cancel(); }
+/** Giữ trạng thái "đang đọc" của [khoa] trong lúc nghỉ giữa hai đoạn (không phát tiếng). */
+export function giuKhoaDoc(khoa: string) { soLuot++; xongLuot = null; datDang(khoa); }
+export function dungDoc() { soLuot++; xongLuot = null; datDang(null); dungMay(); }
+function dungMay() {
+  huyTai?.abort(); huyTai = null;
+  if (amDangPhat) { amDangPhat.dung(); amDangPhat = null; }
+  const a = cauNoiDoc();
+  if (a) { try { a.dungDoc(); } catch { /* bỏ qua */ } return; }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+}
+
+// ---------------- Sự kiện: "Tuần này ở ấp" ----------------
+type CoGio = { bat_dau?: string | null; ket_thuc?: string | null };
+/** Sự kiện chưa kết thúc (không ghi giờ kết thúc thì tính 3 giờ sau khi bắt đầu), giống máy chủ. */
+export function suKienCon(n: CoGio, bay = new Date()) {
+  if (!n.bat_dau) return false;
+  const het = n.ket_thuc ? new Date(n.ket_thuc) : new Date(new Date(n.bat_dau).getTime() + 3 * 3600_000);
+  return het >= bay;
+}
+/** Sự kiện sắp tới hoặc đang diễn ra trong [soNgay] ngày, gần nhất trước. */
+export function dsSuKienSapToi<T extends CoGio & { loai: string }>(ds: T[], bay = new Date(), soNgay = 7): T[] {
+  const den = bay.getTime() + soNgay * 86_400_000;
+  return ds.filter((n) => n.loai === 'su_kien' && suKienCon(n, bay) && new Date(n.bat_dau!).getTime() <= den)
+    .sort((a, b) => a.bat_dau!.localeCompare(b.bat_dau!));
+}
+
+/** "Hôm nay", "Ngày mai" hoặc "Thứ Bảy 03/01" theo giờ Việt Nam. */
+export function chuNgaySuKien(iso: string, bay = new Date()) {
+  const d = new Date(iso);
+  const n = ngayGioVN(d).ngay;
+  if (n === ngayGioVN(bay).ngay) return 'Hôm nay';
+  if (n === ngayGioVN(new Date(bay.getTime() + 86_400_000)).ngay) return 'Ngày mai';
+  return `${TEN_THU.vi[thuVN(d)]} ${n.slice(8, 10)}/${n.slice(5, 7)}`;
+}
+/** Giờ diễn ra: "19:00" hoặc "19:00–21:00"; sự kiện nhiều ngày ghi thêm ngày kết thúc. */
+export function chuGioSuKien(n: CoGio) {
+  if (!n.bat_dau) return '';
+  const a = new Date(n.bat_dau);
+  if (!n.ket_thuc) return gioVN(a);
+  const b = new Date(n.ket_thuc);
+  const cungNgay = ngayGioVN(a).ngay === ngayGioVN(b).ngay;
+  return `${gioVN(a)}–${gioVN(b)}${cungNgay ? '' : ` ${ngayVN(n.ket_thuc).slice(0, 5)}`}`;
+}
+/** Đang diễn ra lúc này. */
+export const suKienDangDien = (n: CoGio, bay = new Date()) => !!n.bat_dau && new Date(n.bat_dau) <= bay && suKienCon(n, bay);

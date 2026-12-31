@@ -1,7 +1,9 @@
 /**
  * Cầu nối với ứng dụng Android chạy màn hình tại ấp (xem apps/kiosk-android).
  * Ứng dụng gắn đối tượng window.ApvhsAndroid (JavascriptInterface) và báo sự kiện cảm biến bằng
- * window.dispatchEvent(new CustomEvent('apvhs:cam-bien', { detail: { co_nguoi, khoang_cach_m } })).
+ * window.dispatchEvent(new CustomEvent('apvhs:cam-bien', { detail: { co_nguoi, khoang_cach_m, luong } })).
+ * Từ bản 1.3.0 (thongTinMay().luong_khoang_cach = true) ứng dụng báo khoảng cách liên tục khi có người (luong: true),
+ * để màn hình phân vùng xa, vùng gần theo thang tương tác 5 tầng; bản cũ chỉ báo khi đổi có/không có người.
  * Mở trên trình duyệt thường (không có ứng dụng) thì mọi hàm có phương án thay thế: chỉ nhận biết bằng chạm.
  */
 export interface CauNoiAndroid {
@@ -13,6 +15,10 @@ export interface CauNoiAndroid {
   trangThaiCamBien(): string;            // JSON {nguon, ket_noi, loi, mo_ta}
   dungLuongTrongMb(): number;
   datAmLuong(phanTram: number): void;
+  datDoSang(phanTram: number): void;     // từ 1.3.0: giảm sáng ở tầng Nghỉ (0–100, âm = theo hệ thống)
+  docTo(vanBan: string, luot: string, amLuong: number): boolean; // từ 1.4.0: đọc thành tiếng (xem tien-ich.ts docTo)
+  dungDoc(): void;
+  trangThaiDoc(): string;                // JSON {trang_thai, bo_may}
   luuKhoa(khoa: string): void;           // lưu khóa thiết bị vào kho mã hóa của Android
   docKhoa(): string;
 }
@@ -41,13 +47,21 @@ export const cauNoi = {
   },
   dungLuongTrongMb: () => thu(() => an()?.dungLuongTrongMb?.(), undefined),
   datAmLuong: (p: number) => thu(() => an()?.datAmLuong?.(p), undefined),
+  datDoSang: (p: number) => thu(() => an()?.datDoSang?.(p), undefined),
+  /** Ứng dụng báo được khoảng cách liên tục (1.3.0 trở lên). */
+  coLuongKhoangCach: () => String(cauNoi.thongTinMay().luong_khoang_cach) === 'true',
   luuKhoa: (k: string) => thu(() => an()?.luuKhoa?.(k), undefined),
   docKhoa: () => thu(() => an()?.docKhoa?.() || undefined, undefined),
 };
 
+export interface BaoCamBien { coNguoi: boolean; khoangCachM: number | null; luong: boolean }
 /** Lắng nghe cảm biến (radar). Trả hàm hủy. */
-export function ngheCamBien(f: (coNguoi: boolean) => void) {
-  const h = (e: Event) => f(!!(e as CustomEvent<{ co_nguoi?: boolean }>).detail?.co_nguoi);
+export function ngheCamBien(f: (b: BaoCamBien) => void) {
+  const h = (e: Event) => {
+    const d = (e as CustomEvent<{ co_nguoi?: boolean; khoang_cach_m?: number | null; luong?: boolean }>).detail ?? {};
+    const kc = typeof d.khoang_cach_m === 'number' && Number.isFinite(d.khoang_cach_m) ? d.khoang_cach_m : null;
+    f({ coNguoi: !!d.co_nguoi, khoangCachM: kc, luong: d.luong === true });
+  };
   window.addEventListener('apvhs:cam-bien', h);
   return () => window.removeEventListener('apvhs:cam-bien', h);
 }
