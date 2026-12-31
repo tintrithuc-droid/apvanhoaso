@@ -172,7 +172,8 @@ export class BoTuongTac {
     else {
       // Hết khung giờ họp, bị tắt tay, hoặc phòng vắng đủ lâu thì về bình thường.
       lyDo = this.lyDoDong;
-      dong = this.dongNguoi && this.lyDoDong === 'tu_dong' && vangXaPhut < c.het_dong_nguoi_phut;
+      // dong_nguoi_phut = 0: quản trị vừa tắt chế độ tự bật thì tắt ngay, không chờ phòng vắng.
+      dong = this.dongNguoi && this.lyDoDong === 'tu_dong' && c.dong_nguoi_phut > 0 && vangXaPhut < c.het_dong_nguoi_phut;
     }
     // Vừa có người chạm (đang dùng màn hình) thì tắt chế độ đông người tự bật.
     if (dong && lyDo === 'tu_dong' && this.dongNguoiTay !== true && !this.lichHop && bay - this.lanCham < c.dong_nguoi_phut * 60_000) dong = false;

@@ -230,3 +230,20 @@ describe('Máy không có giọng tiếng Việt: nhờ máy chủ đọc', () =
     expect(loiPhatMayChu()).toBe('audio_4');
   });
 });
+
+describe('Quản trị tắt chế độ họp tự bật (dong_nguoi_phut = 0)', () => {
+  it('đang tự vào họp thì tắt ngay; người bước tới được chào', () => {
+    const bo = new BoTuongTac();
+    let t = 0;
+    for (; t <= 6 * 60_000; t += 1000) bo.nhan({ coNguoi: true, khoangCachM: 3 }, t, true);
+    expect(bo.dongNguoi).toBe(true);
+    bo.ch = { ...bo.ch, dong_nguoi_phut: 0 };
+    bo.nhip(t);
+    expect(bo.dongNguoi).toBe(false);
+    for (; t <= 30 * 60_000; t += 1000) bo.nhan({ coNguoi: true, khoangCachM: 3 }, t, true);
+    expect(bo.dongNguoi).toBe(false);
+    const v = [];
+    for (let k = 0; k < 4; k++, t += 1000) v.push(...bo.nhan({ coNguoi: true, khoangCachM: 0.9 }, t, true));
+    expect(v.some((x) => x.loai === 'chao')).toBe(true);
+  });
+});
